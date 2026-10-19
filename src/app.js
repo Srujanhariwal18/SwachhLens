@@ -1,6 +1,8 @@
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
+import wardsRouter from './routes/wards.js';
+import categoriesRouter from './routes/categories.js';
 
 const app = express();
 
@@ -66,6 +68,10 @@ app.get('/ready', async (req, res, next) => {
     next(err);
   }
 });
+
+// API Routes
+app.use('/api/v1/wards', wardsRouter);
+app.use('/api/v1/categories', categoriesRouter);
 
 // 404 Not Found handler for unmatched routes
 app.use((req, res) => {
