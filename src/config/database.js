@@ -1,4 +1,4 @@
-﻿import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -75,6 +75,14 @@ export function getPool() {
     defaultPool = createPool();
   }
   return defaultPool;
+}
+
+/**
+ * Set the default pool instance. Used primarily in automated tests for mock injection.
+ * @param {pg.Pool | null} customPool
+ */
+export function setPool(customPool) {
+  defaultPool = customPool;
 }
 
 /**

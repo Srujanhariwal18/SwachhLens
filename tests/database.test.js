@@ -1,6 +1,6 @@
-﻿import { test, describe } from 'node:test';
+import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPoolConfig, createPool, closePool } from '../src/config/database.js';
+import { buildPoolConfig, createPool, closePool, setPool, query } from '../src/config/database.js';
 
 describe('buildPoolConfig', () => {
   const originalEnv = { ...process.env };
@@ -97,5 +97,53 @@ describe('Database pool lifecycle', () => {
     await assert.doesNotReject(async () => {
       await closePool();
     });
+  });
+});
+
+describe('query(text, params) with mock pool', () => {
+  test('delegates query text and parameters to the underlying pool', async () => {
+    let capturedText = null;
+    let capturedParams = null;
+
+    const mockPool = {
+      query: async (text, params) => {
+        capturedText = text;
+        capturedParams = params;
+        return { rows: [{ id: 'mock-1', name: 'Central Ward' }], rowCount: 1 };
+      },
+      end: async () => {},
+    };
+
+    setPool(mockPool);
+
+    try {
+      const result = await query('SELECT * FROM wards WHERE id = $1', ['ward-123']);
+      assert.equal(capturedText, 'SELECT * FROM wards WHERE id = $1');
+      assert.deepEqual(capturedParams, ['ward-123']);
+      assert.equal(result.rowCount, 1);
+      assert.equal(result.rows[0].name, 'Central Ward');
+    } finally {
+      await closePool();
+    }
+  });
+
+  test('propagates query rejection on database error', async () => {
+    const mockPool = {
+      query: async () => {
+        throw new Error('relation "unknown" does not exist');
+      },
+      end: async () => {},
+    };
+
+    setPool(mockPool);
+
+    try {
+      await assert.rejects(
+        async () => query('SELECT * FROM unknown'),
+        /relation "unknown" does not exist/
+      );
+    } finally {
+      await closePool();
+    }
   });
 });

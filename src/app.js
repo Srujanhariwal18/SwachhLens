@@ -1,4 +1,4 @@
-﻿import express from 'express';
+import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 
@@ -65,6 +65,14 @@ app.get('/ready', async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+// 404 Not Found handler for unmatched routes
+app.use((req, res) => {
+  res.status(404).json({
+    status: 'error',
+    message: 'Not Found',
+  });
 });
 
 /**

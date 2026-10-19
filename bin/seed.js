@@ -1,4 +1,4 @@
-﻿/**
+/**
  * bin/seed.js
  *
  * Development seed runner for Public Waste Collection Monitoring System.
@@ -26,39 +26,41 @@ import { createPool } from '../src/config/database.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 /**
- * Run all four safety checks. Abort if any check fails.
- * @returns {void}
+ * Run all four safety checks against the provided environment.
+ * Pure function: does not perform network operations or exit processes.
+ * @param {Record<string, string | undefined>} [env=process.env]
+ * @returns {{ passed: boolean, checks: string[] }}
  */
-function runSafetyChecks() {
+export function runSafetyChecks(env = process.env) {
   const checks = [];
   let passed = true;
 
   // Check 1: NODE_ENV
-  if (process.env.NODE_ENV !== 'development') {
-    checks.push(`[FAIL] NODE_ENV must be 'development' (current: '${process.env.NODE_ENV ?? 'unset'}')`);
+  if (env.NODE_ENV !== 'development') {
+    checks.push(`[FAIL] NODE_ENV must be 'development' (current: '${env.NODE_ENV ?? 'unset'}')`);
     passed = false;
   } else {
     checks.push("[PASS] NODE_ENV === 'development'");
   }
 
   // Check 2: ALLOW_DEV_SEED
-  if (process.env.ALLOW_DEV_SEED !== 'true') {
-    checks.push(`[FAIL] ALLOW_DEV_SEED must be 'true' (current: '${process.env.ALLOW_DEV_SEED ?? 'unset'}')`);
+  if (env.ALLOW_DEV_SEED !== 'true') {
+    checks.push(`[FAIL] ALLOW_DEV_SEED must be 'true' (current: '${env.ALLOW_DEV_SEED ?? 'unset'}')`);
     passed = false;
   } else {
     checks.push("[PASS] ALLOW_DEV_SEED === 'true'");
   }
 
   // Check 3: DATABASE_DEV_TARGET_ID presence
-  if (!process.env.DATABASE_DEV_TARGET_ID) {
+  if (!env.DATABASE_DEV_TARGET_ID) {
     checks.push('[FAIL] DATABASE_DEV_TARGET_ID is not set. Set it to the development database name.');
     passed = false;
   } else {
-    checks.push(`[PASS] DATABASE_DEV_TARGET_ID is configured: '${process.env.DATABASE_DEV_TARGET_ID}'`);
+    checks.push(`[PASS] DATABASE_DEV_TARGET_ID is configured: '${env.DATABASE_DEV_TARGET_ID}'`);
   }
 
   // Check 4: Hostname keyword safeguard
-  const url = process.env.DATABASE_URL || '';
+  const url = env.DATABASE_URL || '';
   const hostname = (() => {
     try { return new URL(url).hostname; } catch { return url; }
   })();
@@ -71,7 +73,29 @@ function runSafetyChecks() {
     checks.push('[PASS] DATABASE_URL hostname does not contain known production indicators.');
   }
 
-  // Print results
+  return { passed, checks };
+}
+
+/**
+ * Authoritative target verification: compare current_database() to expected target ID.
+ * @param {import('pg').PoolClient} client
+ * @param {string} expectedTarget
+ * @returns {Promise<string>} Actual database name
+ */
+export async function verifyDatabaseTarget(client, expectedTarget) {
+  const dbResult = await client.query('SELECT current_database() AS db_name');
+  const actualDb = dbResult.rows[0].db_name;
+  if (actualDb !== expectedTarget) {
+    throw new Error(
+      `Database target mismatch: Expected (DATABASE_DEV_TARGET_ID) '${expectedTarget}', connected to '${actualDb}'`
+    );
+  }
+  return actualDb;
+}
+
+export async function run() {
+  const { passed, checks } = runSafetyChecks(process.env);
+
   console.log('\nSeed safety checks:');
   for (const check of checks) {
     console.log(' ', check);
@@ -84,30 +108,12 @@ function runSafetyChecks() {
     );
     process.exit(1);
   }
-}
-
-async function run() {
-  runSafetyChecks();
 
   const pool = createPool();
   const client = await pool.connect();
 
   try {
-    // Authoritative target verification: compare current_database() to configured target ID.
-    const dbResult = await client.query('SELECT current_database() AS db_name');
-    const actualDb = dbResult.rows[0].db_name;
-    const expectedDb = process.env.DATABASE_DEV_TARGET_ID;
-
-    if (actualDb !== expectedDb) {
-      console.error(
-        `\nERROR: Database target mismatch.\n` +
-        `  Expected (DATABASE_DEV_TARGET_ID): '${expectedDb}'\n` +
-        `  Connected to                      : '${actualDb}'\n\n` +
-        'Seed execution aborted to prevent running against an unintended database.'
-      );
-      process.exit(1);
-    }
-
+    const actualDb = await verifyDatabaseTarget(client, process.env.DATABASE_DEV_TARGET_ID);
     console.log(`\nTarget database verified: '${actualDb}'. Proceeding with seed...\n`);
 
     const seedSql = readFileSync(
@@ -131,7 +137,11 @@ async function run() {
   }
 }
 
-run().catch((err) => {
-  console.error('Seed run failed:', err.message);
-  process.exit(1);
-});
+// Execute when invoked directly
+const isDirectExecution = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
+if (isDirectExecution) {
+  run().catch((err) => {
+    console.error('Seed run failed:', err.message);
+    process.exit(1);
+  });
+}

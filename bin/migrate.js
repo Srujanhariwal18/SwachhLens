@@ -1,4 +1,4 @@
-﻿/**
+/**
  * bin/migrate.js
  *
  * Database migration runner for Public Waste Collection Monitoring System.
@@ -6,6 +6,7 @@
  * Safety properties:
  * - Acquires a PostgreSQL session-level advisory lock on a single dedicated client
  *   before inspecting or applying any migration.
+ * - Tracks lock acquisition status explicitly; unlocks only if acquired.
  * - Verifies SHA-256 checksums of previously applied migrations; aborts on drift.
  * - Executes each migration in an isolated transaction (BEGIN / DDL / INSERT INTO
  *   schema_migrations / COMMIT) on the same dedicated client connection.
@@ -23,13 +24,15 @@ import { createHash } from 'node:crypto';
 import { createPool } from '../src/config/database.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const MIGRATIONS_DIR = resolve(__dirname, '..', 'migrations');
+export const MIGRATIONS_DIR = resolve(__dirname, '..', 'migrations');
 
 /**
  * 64-bit signed integer used as an advisory lock key.
  * Unique to this application; must not collide with other pg_advisory_lock users.
  */
-const ADVISORY_LOCK_ID = 847291038572019482n;
+export const ADVISORY_LOCK_ID = 847291038572019482n;
+
+const MIGRATION_FILE_PATTERN = /^(\d+)_([a-zA-Z0-9_]+)\.sql$/;
 
 /**
  * Compute a SHA-256 hex digest for the given file content.
@@ -38,27 +41,67 @@ const ADVISORY_LOCK_ID = 847291038572019482n;
  * @param {string} content - Raw file content.
  * @returns {string} 64-character hex string.
  */
-function computeChecksum(content) {
+export function computeChecksum(content) {
   const normalized = content.replace(/\r\n/g, '\n');
   return createHash('sha256').update(normalized, 'utf8').digest('hex');
 }
 
 /**
- * Load and sort all .sql files from the migrations directory.
- * Files are sorted strictly by the numeric prefix (e.g. 001, 002).
- * @returns {{ version: string, name: string, file: string, sql: string, checksum: string }[]}
+ * Validate migration filenames, sort them numerically by version, and check for duplicates.
+ * @param {string[]} filenames - List of migration filenames.
+ * @returns {{ version: string, versionNumber: number, name: string, file: string }[]}
  */
-function loadMigrationFiles() {
-  const files = readdirSync(MIGRATIONS_DIR)
-    .filter((f) => f.endsWith('.sql'))
-    .sort();
+export function parseAndSortMigrationFiles(filenames) {
+  const parsed = [];
+  const seenVersions = new Map();
 
-  return files.map((file) => {
-    const version = file.split('_')[0];
-    const name = file.replace(/^\d+_/, '').replace(/\.sql$/, '');
-    const sql = readFileSync(join(MIGRATIONS_DIR, file), 'utf8');
+  for (const file of filenames) {
+    if (!file.endsWith('.sql')) continue;
+
+    const match = file.match(MIGRATION_FILE_PATTERN);
+    if (!match) {
+      throw new Error(
+        `Invalid migration filename format: '${file}'. Expected format: <version>_<description>.sql (e.g. 001_create_table.sql)`
+      );
+    }
+
+    const versionStr = match[1];
+    const versionNumber = parseInt(versionStr, 10);
+    const name = match[2];
+
+    if (seenVersions.has(versionNumber)) {
+      throw new Error(
+        `Duplicate migration version detected: version ${versionNumber} in files '${seenVersions.get(versionNumber)}' and '${file}'`
+      );
+    }
+    seenVersions.set(versionNumber, file);
+
+    parsed.push({
+      version: versionStr,
+      versionNumber,
+      name,
+      file,
+    });
+  }
+
+  parsed.sort((a, b) => a.versionNumber - b.versionNumber);
+  return parsed;
+}
+
+/**
+ * Load and sort all .sql files from the migrations directory.
+ * Files are validated, sorted strictly by numeric version, and checked for duplicates.
+ * @param {string} [dir=MIGRATIONS_DIR]
+ * @returns {{ version: string, versionNumber: number, name: string, file: string, sql: string, checksum: string }[]}
+ */
+export function loadMigrationFiles(dir = MIGRATIONS_DIR) {
+  const rawFiles = readdirSync(dir);
+  const parsed = parseAndSortMigrationFiles(rawFiles);
+
+  return parsed.map((m) => {
+    const sql = readFileSync(join(dir, m.file), 'utf8');
     const checksum = computeChecksum(sql);
-    return { version, name, file, sql, checksum };
+    return { ...m, sql, checksum };
   });
 }
 
@@ -67,7 +110,7 @@ function loadMigrationFiles() {
  * Uses IF NOT EXISTS to be safe when re-running after an interrupted first migration.
  * @param {import('pg').PoolClient} client
  */
-async function ensureTrackingTable(client) {
+export async function ensureTrackingTable(client) {
   await client.query(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       version    VARCHAR(50)  PRIMARY KEY,
@@ -83,7 +126,7 @@ async function ensureTrackingTable(client) {
  * @param {import('pg').PoolClient} client
  * @returns {Promise<Map<string, { name: string, checksum: string }>>}
  */
-async function fetchAppliedMigrations(client) {
+export async function fetchAppliedMigrations(client) {
   const result = await client.query(
     'SELECT version, name, checksum FROM schema_migrations ORDER BY version'
   );
@@ -94,10 +137,22 @@ async function fetchAppliedMigrations(client) {
   return map;
 }
 
-async function run() {
-  const pool = createPool();
+/**
+ * Run migrations using the given pool or a new pool.
+ * @param {object} [options]
+ * @param {import('pg').Pool} [options.pool]
+ * @param {boolean} [options.closePoolOnFinish=true]
+ * @param {string} [options.migrationsDir]
+ * @returns {Promise<{ appliedCount: number }>}
+ */
+export async function runMigrations(options = {}) {
+  const pool = options.pool || createPool();
+  const shouldClosePool = options.closePoolOnFinish !== false;
+  const dir = options.migrationsDir || MIGRATIONS_DIR;
+
   let client = null;
-  let originalError = null;
+  let lockAcquired = false;
+  let inTransaction = false;
 
   try {
     client = await pool.connect();
@@ -107,20 +162,19 @@ async function run() {
       'SELECT pg_try_advisory_lock($1::bigint) AS acquired',
       [ADVISORY_LOCK_ID.toString()]
     );
-    if (!lockResult.rows[0].acquired) {
-      console.error(
-        'ERROR: Another migration runner is currently active ' +
-        `(advisory lock ${ADVISORY_LOCK_ID} is held). Aborting to prevent concurrent migrations.`
+    if (!lockResult.rows?.[0]?.acquired) {
+      throw new Error(
+        `Another migration runner is currently active (advisory lock ${ADVISORY_LOCK_ID} is held). Aborting to prevent concurrent migrations.`
       );
-      process.exit(1);
     }
+    lockAcquired = true;
     console.log('Advisory lock acquired.');
 
     // --- Ensure tracking table exists ---
     await ensureTrackingTable(client);
 
     // --- Load migration files ---
-    const migrations = loadMigrationFiles();
+    const migrations = loadMigrationFiles(dir);
     console.log(`Found ${migrations.length} migration file(s).`);
 
     // --- Load applied migrations and validate checksums ---
@@ -130,13 +184,12 @@ async function run() {
       if (applied.has(migration.version)) {
         const record = applied.get(migration.version);
         if (record.checksum !== migration.checksum) {
-          console.error(
-            `\nERROR: Checksum mismatch in applied migration ${migration.file}.\n` +
+          throw new Error(
+            `Checksum mismatch in applied migration ${migration.file}.\n` +
             `  Recorded : ${record.checksum}\n` +
             `  Local    : ${migration.checksum}\n\n` +
             'Applied migrations must not be modified. Create a new sequential migration instead.'
           );
-          process.exit(1);
         }
       }
     }
@@ -153,6 +206,7 @@ async function run() {
     for (const migration of pending) {
       console.log(`  Applying ${migration.version}: ${migration.name}...`);
       await client.query('BEGIN');
+      inTransaction = true;
       try {
         await client.query(migration.sql);
         await client.query(
@@ -160,11 +214,12 @@ async function run() {
           [migration.version, migration.name, migration.checksum]
         );
         await client.query('COMMIT');
+        inTransaction = false;
         console.log(`  ✔ ${migration.version}: ${migration.name}`);
       } catch (err) {
         await client.query('ROLLBACK');
-        console.error(`\nERROR in migration ${migration.file}:`, err.message);
-        throw err;
+        inTransaction = false;
+        throw new Error(`Failed to apply migration ${migration.file}: ${err.message}`);
       }
     }
 
@@ -172,30 +227,49 @@ async function run() {
       console.log(`\nAll ${pending.length} migration(s) applied successfully.`);
     }
 
-  } catch (err) {
-    originalError = err;
+    return { appliedCount: pending.length };
   } finally {
     if (client) {
-      // Release advisory lock on the same connection, in the finally block.
-      try {
-        await client.query(
-          'SELECT pg_advisory_unlock($1::bigint)',
-          [ADVISORY_LOCK_ID.toString()]
-        );
-        console.log('Advisory lock released.');
-      } catch (unlockErr) {
-        // Log but do not suppress the original migration error.
-        console.error('Warning: Failed to release advisory lock:', unlockErr.message);
+      if (inTransaction) {
+        try {
+          await client.query('ROLLBACK');
+        } catch (rollbackErr) {
+          console.error('Warning: Failed to rollback active transaction:', rollbackErr.message);
+        }
+      }
+      if (lockAcquired) {
+        try {
+          await client.query(
+            'SELECT pg_advisory_unlock($1::bigint)',
+            [ADVISORY_LOCK_ID.toString()]
+          );
+          console.log('Advisory lock released.');
+        } catch (unlockErr) {
+          console.error('Warning: Failed to release advisory lock:', unlockErr.message);
+        }
       }
       client.release();
     }
-    await pool.end();
-  }
-
-  if (originalError) {
-    console.error('\nMigration run failed:', originalError.message);
-    process.exit(1);
+    if (shouldClosePool && pool) {
+      await pool.end();
+    }
   }
 }
 
-run();
+export async function run() {
+  try {
+    await runMigrations();
+  } catch (err) {
+    console.error('\nMigration run failed:', err.message);
+    process.exitCode = 1;
+    throw err;
+  }
+}
+
+// Execute when invoked directly
+const isDirectExecution = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
+if (isDirectExecution) {
+  run().catch(() => {
+    process.exit(1);
+  });
+}
