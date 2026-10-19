@@ -36,4 +36,25 @@ app.get('/health', (req, res) => {
   });
 });
 
+/**
+ * Mount a database readiness endpoint.
+ * Accepts a checkConnection function so the route is testable without a real database.
+ * @param {() => Promise<boolean>} checkConnectionFn
+ */
+export function mountReadiness(checkConnectionFn) {
+  app.get('/ready', async (req, res) => {
+    const dbReady = await checkConnectionFn();
+    const status = dbReady ? 'ready' : 'unavailable';
+    const httpStatus = dbReady ? 200 : 503;
+
+    res.status(httpStatus).json({
+      status,
+      timestamp: new Date().toISOString(),
+      checks: {
+        database: dbReady ? 'connected' : 'disconnected',
+      },
+    });
+  });
+}
+
 export default app;
