@@ -4,34 +4,34 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
 const { Pool } = pg;
-
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 /**
  * Build PostgreSQL pool configuration from environment variables.
  *
- * Supports two modes:
- *   1. DATABASE_URL connection string (preferred for Supabase).
- *   2. Individual PGHOST / PGPORT / PGDATABASE / PGUSER / PGPASSWORD variables.
+ * Separation of concerns:
+ * - This function is pure and has no network side-effects.
+ * - Certificate verification is strictly enforced (rejectUnauthorized: true).
+ * - It never disables certificate verification, regardless of NODE_ENV.
  *
- * TLS is always required unless NODE_ENV is explicitly "test".
- * When a CA certificate file exists at DATABASE_CA_PATH (or the default
- * certs/supabase-ca.crt), it is loaded so that the Supabase root CA
- * is trusted without disabling certificate verification.
+ * @param {Record<string, string | undefined>} [env=process.env]
+ * @returns {pg.PoolConfig}
  */
-function buildPoolConfig() {
+export function buildPoolConfig(env = process.env) {
   const config = {};
 
-  if (process.env.DATABASE_URL) {
-    config.connectionString = process.env.DATABASE_URL;
+  if (env.DATABASE_URL) {
+    config.connectionString = env.DATABASE_URL;
   }
 
-  // Require TLS for all environments except test (which uses mocks).
-  if (process.env.NODE_ENV !== 'test') {
+  // Explicit opt-out for local unencrypted Postgres only (e.g. DATABASE_SSL=false or PGSSLMODE=disable).
+  // When TLS is enabled, rejectUnauthorized is strictly true to prevent MITM attacks.
+  const isSslDisabled = env.DATABASE_SSL === 'false' || env.PGSSLMODE === 'disable';
+
+  if (!isSslDisabled) {
     const ssl = { rejectUnauthorized: true };
 
-    // Load the Supabase root CA certificate if available.
-    const caPath = process.env.DATABASE_CA_PATH
+    const caPath = env.DATABASE_CA_PATH
       || resolve(__dirname, '..', '..', 'certs', 'supabase-ca.crt');
 
     if (existsSync(caPath)) {
@@ -41,42 +41,82 @@ function buildPoolConfig() {
     config.ssl = ssl;
   }
 
-  // Connection pool limits
-  config.max = Number(process.env.PG_POOL_MAX) || 10;
-  config.idleTimeoutMillis = Number(process.env.PG_IDLE_TIMEOUT) || 30000;
-  config.connectionTimeoutMillis = Number(process.env.PG_CONNECT_TIMEOUT) || 5000;
+  config.max = Number(env.PG_POOL_MAX) || 10;
+  config.idleTimeoutMillis = Number(env.PG_IDLE_TIMEOUT) || 30000;
+  config.connectionTimeoutMillis = Number(env.PG_CONNECT_TIMEOUT) || 5000;
 
   return config;
 }
 
-const pool = new Pool(buildPoolConfig());
-
-// Log connection errors without exposing credentials.
-pool.on('error', (err) => {
-  console.error('Unexpected database pool error:', err.message);
-});
-
 /**
- * Execute a parameterized SQL query.
- * @param {string} text   SQL statement with $1, $2, … placeholders.
- * @param {any[]}  params Bind parameters.
- * @returns {Promise<pg.QueryResult>}
+ * Factory function to create a new pg.Pool with safe error logging.
+ *
+ * @param {pg.PoolConfig} [customConfig]
+ * @returns {pg.Pool}
  */
-async function query(text, params) {
-  return pool.query(text, params);
+export function createPool(customConfig) {
+  const poolConfig = customConfig || buildPoolConfig();
+  const newPool = new Pool(poolConfig);
+
+  newPool.on('error', (err) => {
+    // Log message only; never log connection string, queries, or credentials.
+    console.error('Unexpected database pool error:', err.message);
+  });
+
+  return newPool;
+}
+
+// Lazy singleton pool: only instantiated when explicitly accessed.
+// Prevents active pool creation during unit tests.
+let defaultPool = null;
+
+export function getPool() {
+  if (!defaultPool) {
+    defaultPool = createPool();
+  }
+  return defaultPool;
 }
 
 /**
- * Verify database connectivity with a lightweight query.
- * @returns {Promise<boolean>} true when the database is reachable.
+ * Safely close the default pool and reset the singleton reference.
  */
-async function checkConnection() {
+export async function closePool() {
+  if (defaultPool) {
+    const p = defaultPool;
+    defaultPool = null;
+    await p.end();
+  }
+}
+
+/**
+ * Execute a parameterized SQL query on the default pool.
+ * @param {string} text - Parameterized SQL statement ($1, $2, ...)
+ * @param {any[]} [params] - Query parameters
+ * @returns {Promise<pg.QueryResult>}
+ */
+export async function query(text, params) {
+  return getPool().query(text, params);
+}
+
+/**
+ * Lightweight connectivity check.
+ * @param {pg.Pool} [poolInstance] - Optional pool instance for dependency injection.
+ * @returns {Promise<boolean>}
+ */
+export async function checkConnection(poolInstance) {
   try {
-    await pool.query('SELECT 1');
+    const p = poolInstance || getPool();
+    await p.query('SELECT 1');
     return true;
   } catch {
     return false;
   }
 }
 
-export { pool, query, checkConnection, buildPoolConfig };
+// Backward-compatible Proxy: accessing pool properties triggers lazy initialization.
+// Merely importing { pool } will NOT instantiate a database pool.
+export const pool = new Proxy({}, {
+  get(target, prop, receiver) {
+    return Reflect.get(getPool(), prop, receiver);
+  },
+});

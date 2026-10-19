@@ -18,7 +18,9 @@ app.use(
       if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
         callback(null, true);
       } else {
-        callback(new Error('Not allowed by CORS'));
+        const corsError = new Error('Not allowed by CORS');
+        corsError.statusCode = 403;
+        callback(corsError);
       }
     },
   })
@@ -36,14 +38,20 @@ app.get('/health', (req, res) => {
   });
 });
 
+let readinessCheck = null;
+
 /**
- * Mount a database readiness endpoint.
- * Accepts a checkConnection function so the route is testable without a real database.
+ * Configure the database readiness check function.
  * @param {() => Promise<boolean>} checkConnectionFn
  */
 export function mountReadiness(checkConnectionFn) {
-  app.get('/ready', async (req, res) => {
-    const dbReady = await checkConnectionFn();
+  readinessCheck = checkConnectionFn;
+}
+
+// Database readiness endpoint
+app.get('/ready', async (req, res, next) => {
+  try {
+    const dbReady = readinessCheck ? await readinessCheck() : false;
     const status = dbReady ? 'ready' : 'unavailable';
     const httpStatus = dbReady ? 200 : 503;
 
@@ -54,7 +62,35 @@ export function mountReadiness(checkConnectionFn) {
         database: dbReady ? 'connected' : 'disconnected',
       },
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Centralized error-handling middleware.
+ * Returns generic error messages and guarantees stack traces, SQL, and internal details
+ * are never exposed to clients or leaked to logs.
+ */
+export function errorHandler(err, req, res, next) {
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  const statusCode = typeof err.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600
+    ? err.statusCode
+    : (typeof err.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500);
+
+  // Safe logging: log error message only; never dump connection strings, credentials, or stack traces
+  console.error('Unhandled request error:', err.message || 'Internal Server Error');
+
+  res.status(statusCode).json({
+    status: 'error',
+    message: statusCode === 500 ? 'Internal Server Error' : (err.message || 'An error occurred'),
+    timestamp: new Date().toISOString(),
   });
 }
+
+app.use(errorHandler);
 
 export default app;

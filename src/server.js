@@ -1,14 +1,16 @@
 ﻿import 'dotenv/config';
 import app, { mountReadiness } from './app.js';
-import { pool, checkConnection } from './config/database.js';
+import { closePool, checkConnection } from './config/database.js';
+import { createShutdownHandler } from './shutdown.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const NODE_ENV = process.env.NODE_ENV || 'development';
+const SHUTDOWN_TIMEOUT_MS = Number(process.env.SHUTDOWN_TIMEOUT_MS) || 10000;
 
 // Mount the database readiness endpoint
 mountReadiness(checkConnection);
 
-// Verify database connectivity at startup (non-fatal)
+// Verify database connectivity at startup (non-fatal warning if unavailable)
 try {
   const dbReady = await checkConnection();
   if (dbReady) {
@@ -29,19 +31,9 @@ server.on('error', (error) => {
   process.exit(1);
 });
 
-// Graceful shutdown: close the database pool when the process is terminated.
-async function shutdown(signal) {
-  console.log(`${signal} received. Shutting down gracefully...`);
-  server.close(async () => {
-    try {
-      await pool.end();
-      console.log('Database pool closed.');
-    } catch (err) {
-      console.error('Error closing database pool:', err.message);
-    }
-    process.exit(0);
-  });
-}
+const shutdown = createShutdownHandler(server, closePool, {
+  timeoutMs: SHUTDOWN_TIMEOUT_MS,
+});
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));

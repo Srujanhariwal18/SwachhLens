@@ -1,81 +1,101 @@
 ﻿import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPoolConfig } from '../src/config/database.js';
+import { buildPoolConfig, createPool, closePool } from '../src/config/database.js';
 
 describe('buildPoolConfig', () => {
-  // Save original env values to restore after each test
   const originalEnv = { ...process.env };
 
   test('uses DATABASE_URL when provided', () => {
-    process.env.DATABASE_URL = 'postgresql://user:pass@host:5432/db';
-    process.env.NODE_ENV = 'test';
-
-    const config = buildPoolConfig();
+    const config = buildPoolConfig({
+      DATABASE_URL: 'postgresql://user:pass@host:5432/db',
+      NODE_ENV: 'test',
+    });
     assert.equal(config.connectionString, 'postgresql://user:pass@host:5432/db');
-
-    // Restore
-    process.env = { ...originalEnv };
   });
 
-  test('enables TLS with rejectUnauthorized=true outside test env', () => {
-    process.env.NODE_ENV = 'production';
-
-    const config = buildPoolConfig();
+  test('strictly enforces rejectUnauthorized=true in production', () => {
+    const config = buildPoolConfig({
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql://user:pass@host:5432/db',
+    });
+    assert.ok(config.ssl);
     assert.equal(config.ssl.rejectUnauthorized, true);
-    // The ca property may or may not be present depending on whether the cert file exists.
-    assert.ok(typeof config.ssl === 'object');
-
-    // Restore
-    process.env = { ...originalEnv };
   });
 
-  test('disables TLS in test environment for mock usage', () => {
-    process.env.NODE_ENV = 'test';
+  test('strictly enforces rejectUnauthorized=true even in test environment', () => {
+    const config = buildPoolConfig({
+      NODE_ENV: 'test',
+      DATABASE_URL: 'postgresql://user:pass@host:5432/db',
+    });
+    assert.ok(config.ssl);
+    assert.equal(config.ssl.rejectUnauthorized, true);
+  });
 
-    const config = buildPoolConfig();
+  test('never sets rejectUnauthorized to false', () => {
+    const config = buildPoolConfig({
+      NODE_ENV: 'development',
+    });
+    if (config.ssl) {
+      assert.notEqual(config.ssl.rejectUnauthorized, false);
+      assert.equal(config.ssl.rejectUnauthorized, true);
+    }
+  });
+
+  test('allows explicit opt-out of TLS via DATABASE_SSL=false for local dev', () => {
+    const config = buildPoolConfig({
+      DATABASE_SSL: 'false',
+    });
     assert.equal(config.ssl, undefined);
+  });
 
-    // Restore
-    process.env = { ...originalEnv };
+  test('allows explicit opt-out of TLS via PGSSLMODE=disable for local dev', () => {
+    const config = buildPoolConfig({
+      PGSSLMODE: 'disable',
+    });
+    assert.equal(config.ssl, undefined);
   });
 
   test('applies default pool settings', () => {
-    process.env.NODE_ENV = 'test';
-
-    const config = buildPoolConfig();
+    const config = buildPoolConfig({});
     assert.equal(config.max, 10);
     assert.equal(config.idleTimeoutMillis, 30000);
     assert.equal(config.connectionTimeoutMillis, 5000);
-
-    // Restore
-    process.env = { ...originalEnv };
   });
 
   test('respects custom pool tuning variables', () => {
-    process.env.NODE_ENV = 'test';
-    process.env.PG_POOL_MAX = '20';
-    process.env.PG_IDLE_TIMEOUT = '60000';
-    process.env.PG_CONNECT_TIMEOUT = '10000';
-
-    const config = buildPoolConfig();
-    assert.equal(config.max, 20);
-    assert.equal(config.idleTimeoutMillis, 60000);
-    assert.equal(config.connectionTimeoutMillis, 10000);
-
-    // Restore
-    process.env = { ...originalEnv };
+    const config = buildPoolConfig({
+      PG_POOL_MAX: '25',
+      PG_IDLE_TIMEOUT: '45000',
+      PG_CONNECT_TIMEOUT: '8000',
+    });
+    assert.equal(config.max, 25);
+    assert.equal(config.idleTimeoutMillis, 45000);
+    assert.equal(config.connectionTimeoutMillis, 8000);
   });
 
-  test('loads CA certificate when cert file exists and env is not test', () => {
-    process.env.NODE_ENV = 'production';
-
-    const config = buildPoolConfig();
-    // If certs/supabase-ca.crt exists in the project, ca should be populated
-    if (config.ssl.ca) {
+  test('loads CA certificate when cert file exists', () => {
+    const config = buildPoolConfig({});
+    if (config.ssl && config.ssl.ca) {
       assert.match(config.ssl.ca, /BEGIN CERTIFICATE/);
     }
+  });
+});
 
-    // Restore
-    process.env = { ...originalEnv };
+describe('Database pool lifecycle', () => {
+  test('createPool instantiates a pool with given config and can be closed cleanly', async () => {
+    const customPool = createPool({
+      max: 1,
+      idleTimeoutMillis: 1000,
+    });
+    assert.ok(customPool);
+    assert.equal(typeof customPool.query, 'function');
+    assert.equal(typeof customPool.end, 'function');
+    await customPool.end();
+  });
+
+  test('closePool safely handles empty/null pool without error', async () => {
+    await assert.doesNotReject(async () => {
+      await closePool();
+    });
   });
 });
