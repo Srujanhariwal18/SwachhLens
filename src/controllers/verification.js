@@ -1,4 +1,8 @@
 import { query, withTransaction } from '../config/database.js';
+import {
+  resolveCollectionWard,
+  assertActorAuthorizedForWard,
+} from '../services/wardAuthorization.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -7,7 +11,10 @@ function isValidUUID(id) {
 }
 
 /**
- * Get the pending collection verification queue with pagination and filtering.
+ * Get the pending collection verification queue with pagination, filtering, and ward-level authorization.
+ * - Active supervisors: can only view pending collections for wards explicitly assigned to them.
+ * - Active admins: have global access across all wards.
+ * - Non-staff roles: rejected with 403 Forbidden.
  */
 export async function getPendingVerifications(req, res, next) {
   try {
@@ -17,6 +24,7 @@ export async function getPendingVerifications(req, res, next) {
       assignment_id,
       driver_id,
       vehicle_id,
+      ward_id,
     } = req.query || {};
 
     const page = parseInt(rawPage, 10);
@@ -34,12 +42,61 @@ export async function getPendingVerifications(req, res, next) {
       return next(err);
     }
 
+    // 1. Authentication check
+    const actor = req.user;
+    if (!actor || !actor.id || !isValidUUID(actor.id)) {
+      const authErr = new Error('Authentication required. Valid authenticated credentials are required.');
+      authErr.statusCode = 401;
+      return next(authErr);
+    }
+
+    // 2. Authoritative role & active status verification from database
+    const profileResult = await query(
+      'SELECT id, role, is_active FROM profiles WHERE id = $1',
+      [actor.id]
+    );
+
+    if (
+      profileResult.rows.length === 0 ||
+      !profileResult.rows[0].is_active ||
+      !['supervisor', 'admin'].includes(profileResult.rows[0].role)
+    ) {
+      const err = new Error('Forbidden. Only authorized supervisors and admins can verify collection records.');
+      err.statusCode = 403;
+      return next(err);
+    }
+
+    const dbActor = profileResult.rows[0];
+
     const conditions = [
       "cr.verification_status = 'pending'",
       '(a.report_id IS NULL OR r.id IS NOT NULL)',
+      '(a.report_id IS NULL OR a.bin_id IS NULL OR r.ward_id = b.ward_id)',
     ];
     const params = [];
     let paramIdx = 1;
+
+    // Ward Authorization Predicate:
+    // Supervisors can ONLY access records in wards explicitly assigned to them.
+    // Admins retain global access across all wards.
+    if (dbActor.role === 'supervisor') {
+      conditions.push(`EXISTS (
+        SELECT 1 FROM supervisor_ward_assignments swa
+        WHERE swa.supervisor_id = $${paramIdx++}
+          AND swa.ward_id = COALESCE(r.ward_id, b.ward_id)
+      )`);
+      params.push(dbActor.id);
+    }
+
+    if (ward_id) {
+      if (!isValidUUID(ward_id)) {
+        const err = new Error('Invalid ward_id filter. Expected a valid UUID.');
+        err.statusCode = 400;
+        return next(err);
+      }
+      conditions.push(`COALESCE(r.ward_id, b.ward_id) = $${paramIdx++}`);
+      params.push(ward_id);
+    }
 
     if (assignment_id) {
       if (!isValidUUID(assignment_id)) {
@@ -73,11 +130,13 @@ export async function getPendingVerifications(req, res, next) {
 
     const whereClause = `WHERE ${conditions.join(' AND ')}`;
 
+    // Identical tables and predicates for countSql and dataSql
     const countSql = `
       SELECT COUNT(*)::int AS total
       FROM collection_records cr
       JOIN collection_assignments a ON cr.assignment_id = a.id
       LEFT JOIN waste_reports r ON a.report_id = r.id AND r.deleted_at IS NULL
+      LEFT JOIN bins b ON a.bin_id = b.id
       ${whereClause}
     `;
     const countResult = await query(countSql, params);
@@ -96,6 +155,9 @@ export async function getPendingVerifications(req, res, next) {
         cr.collected_at,
         cr.verification_status,
         cr.created_at,
+        COALESCE(r.ward_id, b.ward_id) AS ward_id,
+        w.ward_number,
+        w.name AS ward_name,
         a.assignment_code,
         a.status AS assignment_status,
         a.scheduled_date,
@@ -113,10 +175,11 @@ export async function getPendingVerifications(req, res, next) {
         b.address_description AS bin_address
       FROM collection_records cr
       JOIN collection_assignments a ON cr.assignment_id = a.id
-      LEFT JOIN profiles p_drv ON a.driver_id = p_drv.id
-      LEFT JOIN collection_vehicles v ON a.vehicle_id = v.id
       LEFT JOIN waste_reports r ON a.report_id = r.id AND r.deleted_at IS NULL
       LEFT JOIN bins b ON a.bin_id = b.id
+      LEFT JOIN wards w ON w.id = COALESCE(r.ward_id, b.ward_id)
+      LEFT JOIN profiles p_drv ON a.driver_id = p_drv.id
+      LEFT JOIN collection_vehicles v ON a.vehicle_id = v.id
       ${whereClause}
       ORDER BY cr.collected_at ASC
       LIMIT $${paramIdx++} OFFSET $${paramIdx++}
@@ -143,6 +206,7 @@ export async function getPendingVerifications(req, res, next) {
 /**
  * Approve a collection record.
  * Transition: verification_status pending -> approved.
+ * Ward-level authorization enforced: supervisors can only approve records in their assigned wards.
  * If report-linked: atomically transitions waste_reports from in_progress -> resolved,
  * sets resolved_at, and writes to report_status_history.
  */
@@ -187,6 +251,8 @@ export async function approveVerification(req, res, next) {
         throw err;
       }
 
+      const dbActor = profileResult.rows[0];
+
       // Step B: Lock collection record and join assignment
       const selectRecordSql = `
         SELECT
@@ -213,7 +279,11 @@ export async function approveVerification(req, res, next) {
 
       const record = recordResult.rows[0];
 
-      // Step C: Validate pending status and completed assignment
+      // Step C: Resolve collection's ward and enforce ward-level authorization
+      const { wardId } = await resolveCollectionWard(client, record);
+      await assertActorAuthorizedForWard(client, dbActor, wardId);
+
+      // Step D: Validate pending status and completed assignment
       if (record.verification_status !== 'pending') {
         const err = new Error(
           `Cannot approve collection record with status '${record.verification_status}'. Only pending records can be approved.`
@@ -230,7 +300,7 @@ export async function approveVerification(req, res, next) {
         throw err;
       }
 
-      // Step D: If report attached, lock report, verify in_progress, update to resolved and insert audit entry
+      // Step E: If report attached, lock report FOR UPDATE, verify in_progress, update to resolved and insert audit entry
       if (record.report_id) {
         const selectReportSql = `
           SELECT id, status, deleted_at FROM waste_reports WHERE id = $1 FOR UPDATE
@@ -279,12 +349,12 @@ export async function approveVerification(req, res, next) {
           record.report_id,
           'in_progress',
           'resolved',
-          actor.id,
+          dbActor.id,
           supervisorRemarks || `Collection verified and approved by supervisor (${record.assignment_code})`,
         ]);
       }
 
-      // Step E: Update collection record to approved
+      // Step F: Update collection record to approved
       const updateRecordSql = `
         UPDATE collection_records
         SET verification_status = 'approved',
@@ -307,7 +377,7 @@ export async function approveVerification(req, res, next) {
           created_at
       `;
       const updateResult = await client.query(updateRecordSql, [
-        actor.id,
+        dbActor.id,
         supervisorRemarks,
         recordId,
       ]);
@@ -333,6 +403,7 @@ export async function approveVerification(req, res, next) {
 /**
  * Reject a collection record.
  * Transition: verification_status pending -> rejected.
+ * Ward-level authorization enforced: supervisors can only reject records in their assigned wards.
  * Requires non-empty rejection reason stored in supervisor_notes.
  * Does NOT resolve the waste report.
  */
@@ -384,6 +455,8 @@ export async function rejectVerification(req, res, next) {
         throw err;
       }
 
+      const dbActor = profileResult.rows[0];
+
       // Step B: Lock collection record and join assignment
       const selectRecordSql = `
         SELECT
@@ -392,7 +465,8 @@ export async function rejectVerification(req, res, next) {
           cr.verification_status,
           a.id AS assignment_pk,
           a.status AS assignment_status,
-          a.report_id
+          a.report_id,
+          a.bin_id
         FROM collection_records cr
         JOIN collection_assignments a ON cr.assignment_id = a.id
         WHERE cr.id = $1
@@ -408,7 +482,11 @@ export async function rejectVerification(req, res, next) {
 
       const record = recordResult.rows[0];
 
-      // Step C: Status checks
+      // Step C: Resolve collection's ward and enforce ward-level authorization
+      const { wardId } = await resolveCollectionWard(client, record);
+      await assertActorAuthorizedForWard(client, dbActor, wardId);
+
+      // Step D: Status checks
       if (record.verification_status !== 'pending') {
         const err = new Error(
           `Cannot reject collection record with status '${record.verification_status}'. Only pending records can be rejected.`
@@ -425,7 +503,7 @@ export async function rejectVerification(req, res, next) {
         throw err;
       }
 
-      // Step D: Update collection record to rejected with supervisor_notes
+      // Step E: Update collection record to rejected with supervisor_notes
       const updateRecordSql = `
         UPDATE collection_records
         SET verification_status = 'rejected',
@@ -448,7 +526,7 @@ export async function rejectVerification(req, res, next) {
           created_at
       `;
       const updateResult = await client.query(updateRecordSql, [
-        actor.id,
+        dbActor.id,
         rejectionReason,
         recordId,
       ]);

@@ -8,6 +8,7 @@ import reportsRouter from './routes/reports.js';
 import assignmentsRouter from './routes/assignments.js';
 import verificationRouter from './routes/verification.js';
 import webhooksRouter from './routes/webhooks.js';
+import adminRouter from './routes/admin.js';
 
 const app = express();
 
@@ -92,6 +93,7 @@ app.use('/api/v1/reports', reportsRouter);
 app.use('/api/v1/assignments', assignmentsRouter);
 app.use('/api/v1/verification', verificationRouter);
 app.use('/api/v1/webhooks', webhooksRouter);
+app.use('/api/v1/admin', adminRouter);
 
 // 404 Not Found handler for unmatched routes
 app.use((req, res) => {
