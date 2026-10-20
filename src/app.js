@@ -1,9 +1,11 @@
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
+import { extractAuth } from './middlewares/auth.js';
 import wardsRouter from './routes/wards.js';
 import categoriesRouter from './routes/categories.js';
 import reportsRouter from './routes/reports.js';
+import assignmentsRouter from './routes/assignments.js';
 
 const app = express();
 
@@ -31,6 +33,9 @@ app.use(
 
 // JSON body parser with reasonable size limit
 app.use(express.json({ limit: '1mb' }));
+
+// Authentication context extraction middleware
+app.use(extractAuth);
 
 // Health check endpoint
 app.get('/health', (req, res) => {
@@ -74,6 +79,7 @@ app.get('/ready', async (req, res, next) => {
 app.use('/api/v1/wards', wardsRouter);
 app.use('/api/v1/categories', categoriesRouter);
 app.use('/api/v1/reports', reportsRouter);
+app.use('/api/v1/assignments', assignmentsRouter);
 
 // 404 Not Found handler for unmatched routes
 app.use((req, res) => {
