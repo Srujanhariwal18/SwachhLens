@@ -1,0 +1,103 @@
+name: ECO-WATCH Production Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_target:
+        description: 'Component to deploy'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - frontend
+          - supabase_edge_functions
+      confirmation:
+        description: 'Type "DEPLOY" to confirm manual production deployment'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production_deployment
+  cancel-in-progress: false
+
+jobs:
+  validate-confirmation:
+    name: Validate Manual Confirmation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check confirmation input
+        run: |
+          if [ "${{ github.event.inputs.confirmation }}" != "DEPLOY" ]; then
+            echo "::error::Deployment cancelled. Confirmation string must be exactly 'DEPLOY'."
+            exit 1
+          fi
+
+  deploy-supabase:
+    name: Deploy Supabase Edge Functions
+    needs: validate-confirmation
+    if: github.event.inputs.deploy_target == 'all' || github.event.inputs.deploy_target == 'supabase_edge_functions'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://hcvvkufstsecrklodobo.supabase.co
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Deploy Edge Functions to Supabase
+        run: |
+          echo "Deploying Supabase Edge Functions to project ${{ secrets.SUPABASE_PROJECT_ID }}..."
+          npx supabase functions deploy --project-ref "${{ secrets.SUPABASE_PROJECT_ID }}"
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+
+  deploy-frontend:
+    name: Deploy Frontend to Vercel
+    needs: validate-confirmation
+    if: github.event.inputs.deploy_target == 'all' || github.event.inputs.deploy_target == 'frontend'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://waste-monitoring.vercel.app
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: ECO-WATCH-Frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm --prefix ECO-WATCH-Frontend ci
+
+      - name: Build frontend production bundle
+        run: npm --prefix ECO-WATCH-Frontend run build
+        env:
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY || 'pk_test_c2F2aW5nLXBlbGljYW4tMzg5OS5jbGVyay5hY2NvdW50cy5kZXYk' }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://hcvvkufstsecrklodobo.supabase.co/functions/v1' }}
+
+      - name: Deploy to Vercel Production
+        uses: amondnet/vercel-action@v25
+        with:
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          working-directory: ./ECO-WATCH-Frontend
+          vercel-args: '--prod'

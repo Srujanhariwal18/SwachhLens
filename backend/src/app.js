@@ -1,0 +1,164 @@
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import { extractAuth } from './middlewares/auth.js';
+import wardsRouter from './routes/wards.js';
+import categoriesRouter from './routes/categories.js';
+import reportsRouter from './routes/reports.js';
+import assignmentsRouter from './routes/assignments.js';
+import verificationRouter from './routes/verification.js';
+import webhooksRouter from './routes/webhooks.js';
+import adminRouter from './routes/admin.js';
+import driverRouter from './routes/driver.js';
+
+const app = express();
+
+// Secure HTTP headers
+app.use(helmet());
+
+// CORS configuration using environment-based allowlist
+const defaultDevOrigins = ['http://localhost:3000', 'http://localhost:5173'];
+const configuredOrigins = (process.env.FRONTEND_ORIGINS || process.env.CORS_ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+const allowedOrigins =
+  process.env.NODE_ENV === 'production'
+    ? configuredOrigins
+    : Array.from(new Set([...defaultDevOrigins, ...configuredOrigins]));
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests with no origin (e.g. server-to-server, curl, mobile apps)
+      if (!origin) {
+        return callback(null, true);
+      }
+
+      // In non-production only, allow wildcard if explicitly configured
+      if (process.env.NODE_ENV !== 'production' && allowedOrigins.includes('*')) {
+        return callback(null, true);
+      }
+
+      // Check against explicit allowlist
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      const corsError = new Error('Not allowed by CORS');
+      corsError.statusCode = 403;
+      callback(corsError);
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'x-test-role',
+      'svix-id',
+      'svix-timestamp',
+      'svix-signature',
+    ],
+    exposedHeaders: ['Content-Range', 'X-Total-Count'],
+    maxAge: 86400,
+  })
+);
+
+// JSON body parser with reasonable size limit
+// JSON body parser with reasonable size limit, preserving raw body for webhook verification
+app.use(
+  express.json({
+    limit: '1mb',
+    verify: (req, res, buf) => {
+      req.rawBody = buf.toString('utf8');
+    },
+  })
+);
+
+// Authentication context extraction middleware
+app.use(extractAuth);
+
+// Health check endpoint
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+  });
+});
+
+let readinessCheck = null;
+
+/**
+ * Configure the database readiness check function.
+ * @param {() => Promise<boolean>} checkConnectionFn
+ */
+export function mountReadiness(checkConnectionFn) {
+  readinessCheck = checkConnectionFn;
+}
+
+// Database readiness endpoint
+app.get('/ready', async (req, res, next) => {
+  try {
+    const dbReady = readinessCheck ? await readinessCheck() : false;
+    const status = dbReady ? 'ready' : 'unavailable';
+    const httpStatus = dbReady ? 200 : 503;
+
+    res.status(httpStatus).json({
+      status,
+      timestamp: new Date().toISOString(),
+      checks: {
+        database: dbReady ? 'connected' : 'disconnected',
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// API Routes
+app.use('/api/v1/wards', wardsRouter);
+app.use('/api/v1/categories', categoriesRouter);
+app.use('/api/v1/reports', reportsRouter);
+app.use('/api/v1/assignments', assignmentsRouter);
+app.use('/api/v1/verification', verificationRouter);
+app.use('/api/v1/webhooks', webhooksRouter);
+app.use('/api/v1/admin', adminRouter);
+app.use('/api/v1/driver', driverRouter);
+
+// 404 Not Found handler for unmatched routes
+app.use((req, res) => {
+  res.status(404).json({
+    status: 'error',
+    message: 'Not Found',
+  });
+});
+
+/**
+ * Centralized error-handling middleware.
+ * Returns generic error messages and guarantees stack traces, SQL, and internal details
+ * are never exposed to clients or leaked to logs.
+ */
+export function errorHandler(err, req, res, next) {
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  const statusCode = typeof err.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600
+    ? err.statusCode
+    : (typeof err.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500);
+
+  // Safe logging: log error message only; never dump connection strings, credentials, or stack traces
+  console.error('Unhandled request error:', err.message || 'Internal Server Error');
+
+  res.status(statusCode).json({
+    status: 'error',
+    message: statusCode === 500 ? 'Internal Server Error' : (err.message || 'An error occurred'),
+    timestamp: new Date().toISOString(),
+  });
+}
+
+app.use(errorHandler);
+
+export default app;
