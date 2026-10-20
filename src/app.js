@@ -17,17 +17,16 @@ const app = express();
 app.use(helmet());
 
 // CORS configuration using environment-based allowlist
-const rawOrigins =
-  process.env.FRONTEND_ORIGINS ||
-  process.env.CORS_ALLOWED_ORIGINS ||
-  (process.env.NODE_ENV === 'production'
-    ? ''
-    : 'http://localhost:3000,http://localhost:5173');
-
-const allowedOrigins = rawOrigins
+const defaultDevOrigins = ['http://localhost:3000', 'http://localhost:5173'];
+const configuredOrigins = (process.env.FRONTEND_ORIGINS || process.env.CORS_ALLOWED_ORIGINS || '')
   .split(',')
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
   .filter(Boolean);
+
+const allowedOrigins =
+  process.env.NODE_ENV === 'production'
+    ? configuredOrigins
+    : Array.from(new Set([...defaultDevOrigins, ...configuredOrigins]));
 
 app.use(
   cors({
