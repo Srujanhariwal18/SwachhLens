@@ -590,3 +590,369 @@ export async function getAssignmentById(req, res, next) {
   }
 }
 
+
+/**
+ * Start an assignment.
+ * Transition: assigned -> in_progress.
+ * Only the assigned driver or authorized supervisor/admin may start the assignment.
+ * If report is attached, updates report status to in_progress and writes to report_status_history.
+ */
+export async function startAssignment(req, res, next) {
+  try {
+    const { id } = req.params;
+
+    // 1. Validate ID format
+    if (!isValidUUID(id)) {
+      const err = new Error('Invalid assignment ID format. Expected a valid UUID.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    // 2. Authentication check
+    const actor = req.user;
+    if (!actor || !actor.id || !isValidUUID(actor.id)) {
+      const authErr = new Error('Authentication required. Valid authenticated credentials are required.');
+      authErr.statusCode = 401;
+      return next(authErr);
+    }
+
+    // 3. Atomic transition
+    const updatedAssignment = await withTransaction(async (client) => {
+      // Step A: Lock assignment row
+      const selectAsnSql = `
+        SELECT id, assignment_code, report_id, bin_id, vehicle_id, driver_id, status FROM collection_assignments WHERE id = $1 FOR UPDATE
+      `;
+      const asnResult = await client.query(selectAsnSql, [id]);
+
+      if (asnResult.rows.length === 0) {
+        const err = new Error('Collection assignment not found');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      const assignment = asnResult.rows[0];
+
+      // Step B: Authorization verification
+      const isAssignedDriver = actor.id === assignment.driver_id;
+      let isStaff = actor.role === 'supervisor' || actor.role === 'admin';
+
+      if (!isAssignedDriver) {
+        const profileResult = await client.query(
+          'SELECT id, role, is_active FROM profiles WHERE id = $1',
+          [actor.id]
+        );
+        if (profileResult.rows.length > 0 && profileResult.rows[0].is_active) {
+          const role = profileResult.rows[0].role;
+          isStaff = role === 'supervisor' || role === 'admin';
+        } else {
+          isStaff = false;
+        }
+      }
+
+      if (!isAssignedDriver && !isStaff) {
+        const err = new Error('Forbidden. You are not authorized to start this assignment.');
+        err.statusCode = 403;
+        throw err;
+      }
+
+      // Step C: Validate assignment status
+      if (assignment.status !== 'assigned') {
+        const err = new Error(
+          `Cannot start assignment with status '${assignment.status}'. Assignments must be in 'assigned' status to start.`
+        );
+        err.statusCode = 409;
+        throw err;
+      }
+
+      // Step D: Validate target report if attached
+      if (assignment.report_id) {
+        const selectReportSql = `
+          SELECT id, status, deleted_at FROM waste_reports WHERE id = $1 FOR UPDATE
+        `;
+        const reportResult = await client.query(selectReportSql, [assignment.report_id]);
+
+        if (reportResult.rows.length === 0 || reportResult.rows[0].deleted_at !== null) {
+          const err = new Error('Associated waste report not found');
+          err.statusCode = 404;
+          throw err;
+        }
+
+        const report = reportResult.rows[0];
+        if (report.status !== 'assigned') {
+          const err = new Error(
+            `Cannot start assignment. Associated report has status '${report.status}', but must be 'assigned'.`
+          );
+          err.statusCode = 409;
+          throw err;
+        }
+      }
+
+      // Step E: Update assignment to in_progress
+      const updateAsnSql = `
+        UPDATE collection_assignments
+        SET status = 'in_progress', started_at = NOW(), updated_at = NOW()
+        WHERE id = $1 AND status = 'assigned'
+        RETURNING
+          id,
+          assignment_code,
+          report_id,
+          bin_id,
+          vehicle_id,
+          driver_id,
+          assigned_by,
+          scheduled_date,
+          status,
+          notes,
+          started_at,
+          completed_at,
+          created_at,
+          updated_at
+      `;
+      const updateResult = await client.query(updateAsnSql, [assignment.id]);
+      if (updateResult.rows.length === 0) {
+        const conflictErr = new Error('Concurrent modification of assignment status detected.');
+        conflictErr.statusCode = 409;
+        throw conflictErr;
+      }
+
+      const startedAssignment = updateResult.rows[0];
+
+      // Step F: Update report and append status history
+      if (assignment.report_id) {
+        const updateReportSql = `
+          UPDATE waste_reports
+          SET status = 'in_progress', updated_at = NOW()
+          WHERE id = $1 AND status = 'assigned' AND deleted_at IS NULL
+          RETURNING id
+        `;
+        const reportUpdateResult = await client.query(updateReportSql, [assignment.report_id]);
+        if (reportUpdateResult.rows.length === 0) {
+          const conflictErr = new Error('Concurrent modification of report status detected.');
+          conflictErr.statusCode = 409;
+          throw conflictErr;
+        }
+
+        const historySql = `
+          INSERT INTO report_status_history (
+            report_id,
+            previous_status,
+            new_status,
+            changed_by,
+            reason
+          )
+          VALUES ($1, $2, $3, $4, $5)
+        `;
+        await client.query(historySql, [
+          assignment.report_id,
+          'assigned',
+          'in_progress',
+          actor.id,
+          `Collection route started by driver (${assignment.assignment_code})`,
+        ]);
+      }
+
+      return startedAssignment;
+    });
+
+    res.status(200).json({
+      status: 'success',
+      data: updatedAssignment,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Complete an assignment.
+ * Transition: in_progress -> completed.
+ * Requires after_photo_url. Inserts a 1-to-1 collection_records row with verification_status = 'pending'.
+ * Associated waste report remains in_progress until supervisor-verification workflow.
+ */
+export async function completeAssignment(req, res, next) {
+  try {
+    const { id } = req.params;
+
+    // 1. Validate ID format
+    if (!isValidUUID(id)) {
+      const err = new Error('Invalid assignment ID format. Expected a valid UUID.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    // 2. Authentication check
+    const actor = req.user;
+    if (!actor || !actor.id || !isValidUUID(actor.id)) {
+      const authErr = new Error('Authentication required. Valid authenticated credentials are required.');
+      authErr.statusCode = 401;
+      return next(authErr);
+    }
+
+    // 3. Body validation
+    const {
+      after_photo_url,
+      before_photo_url,
+      weight_collected_kg,
+      driver_notes,
+    } = req.body || {};
+
+    if (typeof after_photo_url !== 'string' || after_photo_url.trim().length === 0) {
+      const err = new Error('after_photo_url is required as proof of collection.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const trimmedAfterPhoto = after_photo_url.trim();
+    const trimmedBeforePhoto = typeof before_photo_url === 'string' && before_photo_url.trim().length > 0
+      ? before_photo_url.trim()
+      : null;
+
+    let parsedWeight = null;
+    if (weight_collected_kg !== undefined && weight_collected_kg !== null) {
+      const num = Number(weight_collected_kg);
+      if (typeof weight_collected_kg === 'boolean' || Number.isNaN(num) || num < 0 || num > 999999.99) {
+        const err = new Error('weight_collected_kg must be a non-negative number up to 999999.99.');
+        err.statusCode = 400;
+        return next(err);
+      }
+      parsedWeight = num;
+    }
+
+    const trimmedDriverNotes = typeof driver_notes === 'string' && driver_notes.trim().length > 0
+      ? driver_notes.trim()
+      : null;
+
+    // 4. Atomic transaction
+    const completedResult = await withTransaction(async (client) => {
+      // Step A: Lock assignment row
+      const selectAsnSql = `
+        SELECT id, assignment_code, report_id, bin_id, vehicle_id, driver_id, status FROM collection_assignments WHERE id = $1 FOR UPDATE
+      `;
+      const asnResult = await client.query(selectAsnSql, [id]);
+
+      if (asnResult.rows.length === 0) {
+        const err = new Error('Collection assignment not found');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      const assignment = asnResult.rows[0];
+
+      // Step B: Authorization verification
+      const isAssignedDriver = actor.id === assignment.driver_id;
+      let isStaff = actor.role === 'supervisor' || actor.role === 'admin';
+
+      if (!isAssignedDriver) {
+        const profileResult = await client.query(
+          'SELECT id, role, is_active FROM profiles WHERE id = $1',
+          [actor.id]
+        );
+        if (profileResult.rows.length > 0 && profileResult.rows[0].is_active) {
+          const role = profileResult.rows[0].role;
+          isStaff = role === 'supervisor' || role === 'admin';
+        } else {
+          isStaff = false;
+        }
+      }
+
+      if (!isAssignedDriver && !isStaff) {
+        const err = new Error('Forbidden. You are not authorized to complete this assignment.');
+        err.statusCode = 403;
+        throw err;
+      }
+
+      // Step C: Validate status is in_progress
+      if (assignment.status !== 'in_progress') {
+        const err = new Error(
+          `Cannot complete assignment with status '${assignment.status}'. Assignments must be in 'in_progress' status to complete.`
+        );
+        err.statusCode = 409;
+        throw err;
+      }
+
+      // Step D: Insert collection_records
+      const insertRecordSql = `
+        INSERT INTO collection_records (
+          assignment_id,
+          weight_collected_kg,
+          before_photo_url,
+          after_photo_url,
+          driver_notes,
+          collected_at,
+          verification_status
+        )
+        VALUES ($1, $2, $3, $4, $5, NOW(), 'pending')
+        RETURNING
+          id,
+          assignment_id,
+          weight_collected_kg,
+          before_photo_url,
+          after_photo_url,
+          driver_notes,
+          collected_at,
+          verified_by,
+          verification_status,
+          supervisor_notes,
+          verified_at,
+          created_at
+      `;
+      const recordResult = await client.query(insertRecordSql, [
+        assignment.id,
+        parsedWeight,
+        trimmedBeforePhoto,
+        trimmedAfterPhoto,
+        trimmedDriverNotes,
+      ]);
+      const record = recordResult.rows[0];
+
+      // Step E: Update assignment status to completed
+      const updateAsnSql = `
+        UPDATE collection_assignments
+        SET status = 'completed', completed_at = NOW(), updated_at = NOW()
+        WHERE id = $1 AND status = 'in_progress'
+        RETURNING
+          id,
+          assignment_code,
+          report_id,
+          bin_id,
+          vehicle_id,
+          driver_id,
+          assigned_by,
+          scheduled_date,
+          status,
+          notes,
+          started_at,
+          completed_at,
+          created_at,
+          updated_at
+      `;
+      const updateResult = await client.query(updateAsnSql, [assignment.id]);
+      if (updateResult.rows.length === 0) {
+        const conflictErr = new Error('Concurrent modification of assignment status detected.');
+        conflictErr.statusCode = 409;
+        throw conflictErr;
+      }
+
+      const completedAssignment = updateResult.rows[0];
+
+      return {
+        ...completedAssignment,
+        collection_record: record,
+      };
+    });
+
+    res.status(200).json({
+      status: 'success',
+      data: completedResult,
+    });
+  } catch (err) {
+    if (err.code === '23505' && (err.constraint?.includes('assignment_id') || err.message?.includes('collection_records_assignment_id_key'))) {
+      const conflictErr = new Error('A collection record has already been submitted for this assignment.');
+      conflictErr.statusCode = 409;
+      return next(conflictErr);
+    }
+
+    next(err);
+  }
+}
+

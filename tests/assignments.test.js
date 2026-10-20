@@ -905,3 +905,654 @@ describe('GET /api/v1/assignments/:id', () => {
     assert.equal(JSON.stringify(body).includes('super_secret'), false);
   });
 });
+
+describe('PATCH /api/v1/assignments/:id/start', () => {
+  const driverAuthHeaders = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${sampleDriverId}`,
+    'x-test-role': 'driver',
+  };
+
+  const otherDriverAuthHeaders = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${sampleOtherDriverId}`,
+    'x-test-role': 'driver',
+  };
+
+  test('successfully starts a report-linked assignment as the assigned driver', async () => {
+    const executedQueries = [];
+    let clientReleased = false;
+
+    const mockAssignment = {
+      id: sampleAssignmentId,
+      assignment_code: 'ASN-20261020-0001',
+      report_id: sampleReportId,
+      bin_id: null,
+      vehicle_id: sampleVehicleId,
+      driver_id: sampleDriverId,
+      status: 'assigned',
+    };
+
+    const mockReport = {
+      id: sampleReportId,
+      status: 'assigned',
+      deleted_at: null,
+    };
+
+    const mockStartedAssignment = {
+      ...mockAssignment,
+      status: 'in_progress',
+      started_at: '2026-10-20T11:00:00.000Z',
+    };
+
+    const mockClient = {
+      query: async (sql, params) => {
+        executedQueries.push({ sql: sql.trim(), params });
+        if (sql.includes('FROM collection_assignments WHERE id = $1')) {
+          return { rows: [mockAssignment] };
+        }
+        if (sql.includes('FROM waste_reports WHERE id = $1')) {
+          return { rows: [mockReport] };
+        }
+        if (sql.includes('UPDATE collection_assignments')) {
+          return { rows: [mockStartedAssignment], rowCount: 1 };
+        }
+        if (sql.includes('UPDATE waste_reports')) {
+          return { rows: [{ id: sampleReportId }], rowCount: 1 };
+        }
+        if (sql.includes('INSERT INTO report_status_history')) {
+          return { rows: [] };
+        }
+        return { rows: [] };
+      },
+      release: () => {
+        clientReleased = true;
+      },
+    };
+
+    setPool({
+      connect: async () => mockClient,
+      end: async () => {},
+    });
+
+    const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/start`, {
+      method: 'PATCH',
+      headers: driverAuthHeaders,
+    });
+
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.status, 'success');
+    assert.equal(body.data.status, 'in_progress');
+    assert.equal(body.data.started_at, '2026-10-20T11:00:00.000Z');
+
+    const reportUpdate = executedQueries.find((q) => q.sql.includes('UPDATE waste_reports'));
+    assert.ok(reportUpdate, 'Must update waste_reports status to in_progress');
+
+    const historyCall = executedQueries.find((q) => q.sql.includes('INSERT INTO report_status_history'));
+    assert.ok(historyCall, 'Must record audit entry in report_status_history');
+    assert.equal(historyCall.params[0], sampleReportId);
+    assert.equal(historyCall.params[1], 'assigned');
+    assert.equal(historyCall.params[2], 'in_progress');
+    assert.equal(historyCall.params[3], sampleDriverId);
+
+    assert.equal(clientReleased, true);
+  });
+
+  test('successfully starts a bin-only assignment as supervisor without touching waste_reports', async () => {
+    const executedQueries = [];
+
+    const mockAssignment = {
+      id: sampleAssignmentId,
+      assignment_code: 'ASN-20261020-0002',
+      report_id: null,
+      bin_id: sampleBinId,
+      vehicle_id: sampleVehicleId,
+      driver_id: sampleDriverId,
+      status: 'assigned',
+    };
+
+    const mockStartedAssignment = {
+      ...mockAssignment,
+      status: 'in_progress',
+      started_at: '2026-10-20T11:00:00.000Z',
+    };
+
+    const mockClient = {
+      query: async (sql, params) => {
+        executedQueries.push({ sql: sql.trim(), params });
+        if (sql.includes('FROM collection_assignments WHERE id = $1')) {
+          return { rows: [mockAssignment] };
+        }
+        if (sql.includes('FROM profiles WHERE id = $1')) {
+          return { rows: [{ id: sampleSupervisorId, role: 'supervisor', is_active: true }] };
+        }
+        if (sql.includes('UPDATE collection_assignments')) {
+          return { rows: [mockStartedAssignment], rowCount: 1 };
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+
+    setPool({
+      connect: async () => mockClient,
+      end: async () => {},
+    });
+
+    const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/start`, {
+      method: 'PATCH',
+      headers: authHeaders, // Supervisor auth
+    });
+
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.data.status, 'in_progress');
+
+    const reportUpdate = executedQueries.find((q) => q.sql.includes('UPDATE waste_reports'));
+    assert.equal(reportUpdate, undefined, 'Bin-only assignment must not update waste_reports');
+  });
+
+  test('returns 401 when unauthenticated and 403 when wrong driver attempts to start', async () => {
+    // 401 unauthenticated
+    let res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/start`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    assert.equal(res.status, 401);
+    let body = await res.json();
+    assert.match(body.message, /Authentication required/i);
+
+    // 403 wrong driver
+    const mockAssignment = {
+      id: sampleAssignmentId,
+      driver_id: sampleDriverId, // assigned to driver 1
+      status: 'assigned',
+    };
+
+    const mockClient = {
+      query: async (sql) => {
+        if (sql.includes('FROM collection_assignments WHERE id = $1')) {
+          return { rows: [mockAssignment] };
+        }
+        if (sql.includes('FROM profiles WHERE id = $1')) {
+          return { rows: [{ id: sampleOtherDriverId, role: 'driver', is_active: true }] };
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+    setPool({ connect: async () => mockClient, end: async () => {} });
+
+    res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/start`, {
+      method: 'PATCH',
+      headers: otherDriverAuthHeaders, // driver 2 attempting to start driver 1's assignment
+    });
+    assert.equal(res.status, 403);
+    body = await res.json();
+    assert.match(body.message, /Forbidden/i);
+  });
+
+  test('returns 400 for invalid UUID and 404 for missing assignment', async () => {
+    // 400 invalid UUID
+    let res = await fetch(`${baseUrl}/api/v1/assignments/not-a-uuid/start`, {
+      method: 'PATCH',
+      headers: driverAuthHeaders,
+    });
+    assert.equal(res.status, 400);
+
+    // 404 missing assignment
+    const mockClient = {
+      query: async (sql) => {
+        if (sql.includes('FROM collection_assignments WHERE id = $1')) return { rows: [] };
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+    setPool({ connect: async () => mockClient, end: async () => {} });
+
+    res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/start`, {
+      method: 'PATCH',
+      headers: driverAuthHeaders,
+    });
+    assert.equal(res.status, 404);
+  });
+
+  test('returns 409 Conflict when assignment is already in_progress, completed, or cancelled', async () => {
+    const invalidStatuses = ['in_progress', 'completed', 'cancelled'];
+
+    for (const status of invalidStatuses) {
+      const mockAssignment = {
+        id: sampleAssignmentId,
+        driver_id: sampleDriverId,
+        status,
+      };
+
+      const mockClient = {
+        query: async (sql) => {
+          if (sql.includes('FROM collection_assignments WHERE id = $1')) {
+            return { rows: [mockAssignment] };
+          }
+          return { rows: [] };
+        },
+        release: () => {},
+      };
+      setPool({ connect: async () => mockClient, end: async () => {} });
+
+      const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/start`, {
+        method: 'PATCH',
+        headers: driverAuthHeaders,
+      });
+
+      assert.equal(res.status, 409);
+      const body = await res.json();
+      assert.match(body.message, /must be in 'assigned' status to start/i);
+    }
+  });
+
+  test('returns 409 Conflict when attached report is not in assigned status or 404 when soft-deleted', async () => {
+    // Report not in assigned status
+    let mockClient = {
+      query: async (sql) => {
+        if (sql.includes('FROM collection_assignments WHERE id = $1')) {
+          return { rows: [{ id: sampleAssignmentId, driver_id: sampleDriverId, report_id: sampleReportId, status: 'assigned' }] };
+        }
+        if (sql.includes('FROM waste_reports WHERE id = $1')) {
+          return { rows: [{ id: sampleReportId, status: 'submitted', deleted_at: null }] };
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+    setPool({ connect: async () => mockClient, end: async () => {} });
+
+    let res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/start`, {
+      method: 'PATCH',
+      headers: driverAuthHeaders,
+    });
+    assert.equal(res.status, 409);
+    let body = await res.json();
+    assert.match(body.message, /Associated report has status 'submitted'/i);
+
+    // Report soft-deleted
+    mockClient = {
+      query: async (sql) => {
+        if (sql.includes('FROM collection_assignments WHERE id = $1')) {
+          return { rows: [{ id: sampleAssignmentId, driver_id: sampleDriverId, report_id: sampleReportId, status: 'assigned' }] };
+        }
+        if (sql.includes('FROM waste_reports WHERE id = $1')) {
+          return { rows: [{ id: sampleReportId, status: 'assigned', deleted_at: '2026-10-20T00:00:00.000Z' }] };
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+    setPool({ connect: async () => mockClient, end: async () => {} });
+
+    res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/start`, {
+      method: 'PATCH',
+      headers: driverAuthHeaders,
+    });
+    assert.equal(res.status, 404);
+  });
+
+  test('rolls back start changes when report status history insert fails', async () => {
+    const executedQueries = [];
+
+    const mockClient = {
+      query: async (sql) => {
+        executedQueries.push(sql.trim());
+        if (sql.includes('FROM collection_assignments WHERE id = $1')) {
+          return { rows: [{ id: sampleAssignmentId, driver_id: sampleDriverId, report_id: sampleReportId, status: 'assigned' }] };
+        }
+        if (sql.includes('FROM waste_reports WHERE id = $1')) {
+          return { rows: [{ id: sampleReportId, status: 'assigned', deleted_at: null }] };
+        }
+        if (sql.includes('UPDATE collection_assignments')) {
+          return { rows: [{ id: sampleAssignmentId, status: 'in_progress' }], rowCount: 1 };
+        }
+        if (sql.includes('UPDATE waste_reports')) {
+          return { rows: [{ id: sampleReportId }], rowCount: 1 };
+        }
+        if (sql.includes('INSERT INTO report_status_history')) {
+          throw new Error('Audit disk full: secret_db_path');
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+    setPool({ connect: async () => mockClient, end: async () => {} });
+
+    const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/start`, {
+      method: 'PATCH',
+      headers: driverAuthHeaders,
+    });
+
+    assert.equal(res.status, 500);
+    const body = await res.json();
+    assert.equal(body.message, 'Internal Server Error');
+    assert.equal(JSON.stringify(body).includes('secret_db_path'), false);
+    assert.ok(executedQueries.includes('ROLLBACK'), 'Transaction must rollback on audit failure');
+  });
+});
+
+describe('PATCH /api/v1/assignments/:id/complete', () => {
+  const driverAuthHeaders = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${sampleDriverId}`,
+    'x-test-role': 'driver',
+  };
+
+  const otherDriverAuthHeaders = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${sampleOtherDriverId}`,
+    'x-test-role': 'driver',
+  };
+
+  const validCompletePayload = {
+    after_photo_url: 'https://example.com/photos/after-pickup.jpg',
+    before_photo_url: 'https://example.com/photos/before-pickup.jpg',
+    weight_collected_kg: 245.5,
+    driver_notes: 'Area thoroughly cleared and disinfected',
+  };
+
+  test('successfully completes assignment, inserts collection_records, and keeps report in_progress', async () => {
+    const executedQueries = [];
+    let clientReleased = false;
+
+    const mockAssignment = {
+      id: sampleAssignmentId,
+      assignment_code: 'ASN-20261020-0001',
+      report_id: sampleReportId,
+      bin_id: null,
+      vehicle_id: sampleVehicleId,
+      driver_id: sampleDriverId,
+      status: 'in_progress',
+    };
+
+    const mockRecord = {
+      id: '88888888-8888-8888-8888-888888888888',
+      assignment_id: sampleAssignmentId,
+      weight_collected_kg: '245.50',
+      before_photo_url: 'https://example.com/photos/before-pickup.jpg',
+      after_photo_url: 'https://example.com/photos/after-pickup.jpg',
+      driver_notes: 'Area thoroughly cleared and disinfected',
+      collected_at: '2026-10-20T12:00:00.000Z',
+      verified_by: null,
+      verification_status: 'pending',
+      supervisor_notes: null,
+      verified_at: null,
+      created_at: '2026-10-20T12:00:00.000Z',
+    };
+
+    const mockCompletedAssignment = {
+      ...mockAssignment,
+      status: 'completed',
+      completed_at: '2026-10-20T12:00:00.000Z',
+    };
+
+    const mockClient = {
+      query: async (sql, params) => {
+        executedQueries.push({ sql: sql.trim(), params });
+        if (sql.includes('FROM collection_assignments WHERE id = $1')) {
+          return { rows: [mockAssignment] };
+        }
+        if (sql.includes('INSERT INTO collection_records')) {
+          return { rows: [mockRecord] };
+        }
+        if (sql.includes('UPDATE collection_assignments')) {
+          return { rows: [mockCompletedAssignment], rowCount: 1 };
+        }
+        return { rows: [] };
+      },
+      release: () => {
+        clientReleased = true;
+      },
+    };
+
+    setPool({
+      connect: async () => mockClient,
+      end: async () => {},
+    });
+
+    const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/complete`, {
+      method: 'PATCH',
+      headers: driverAuthHeaders,
+      body: JSON.stringify(validCompletePayload),
+    });
+
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.status, 'success');
+    assert.equal(body.data.status, 'completed');
+    assert.equal(body.data.completed_at, '2026-10-20T12:00:00.000Z');
+    assert.equal(body.data.collection_record.verification_status, 'pending');
+    assert.equal(body.data.collection_record.after_photo_url, validCompletePayload.after_photo_url);
+
+    // Verify report was NOT marked resolved
+    const reportResolution = executedQueries.find((q) => q.sql.includes('UPDATE waste_reports') && q.sql.includes("status = 'resolved'"));
+    assert.equal(reportResolution, undefined, 'Must not change waste_reports to resolved upon completion');
+
+    assert.equal(clientReleased, true);
+  });
+
+  test('returns 400 when after_photo_url is missing or blank', async () => {
+    const invalidPayloads = [
+      {},
+      { after_photo_url: '' },
+      { after_photo_url: '   ' },
+      { after_photo_url: null },
+    ];
+
+    for (const payload of invalidPayloads) {
+      const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/complete`, {
+        method: 'PATCH',
+        headers: driverAuthHeaders,
+        body: JSON.stringify(payload),
+      });
+
+      assert.equal(res.status, 400);
+      const body = await res.json();
+      assert.match(body.message, /after_photo_url is required/i);
+    }
+  });
+
+  test('returns 400 for negative, non-numeric, or out-of-range weight', async () => {
+    const invalidWeights = [-1, -0.01, 'abc', true, 1000000.00];
+
+    for (const weight of invalidWeights) {
+      const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/complete`, {
+        method: 'PATCH',
+        headers: driverAuthHeaders,
+        body: JSON.stringify({
+          ...validCompletePayload,
+          weight_collected_kg: weight,
+        }),
+      });
+
+      assert.equal(res.status, 400);
+      const body = await res.json();
+      assert.match(body.message, /weight_collected_kg must be a non-negative number/i);
+    }
+  });
+
+  test('returns 409 Conflict when assignment is not in_progress', async () => {
+    const invalidStatuses = ['assigned', 'completed', 'cancelled'];
+
+    for (const status of invalidStatuses) {
+      const mockAssignment = {
+        id: sampleAssignmentId,
+        driver_id: sampleDriverId,
+        status,
+      };
+
+      const mockClient = {
+        query: async (sql) => {
+          if (sql.includes('FROM collection_assignments WHERE id = $1')) {
+            return { rows: [mockAssignment] };
+          }
+          return { rows: [] };
+        },
+        release: () => {},
+      };
+      setPool({ connect: async () => mockClient, end: async () => {} });
+
+      const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/complete`, {
+        method: 'PATCH',
+        headers: driverAuthHeaders,
+        body: JSON.stringify(validCompletePayload),
+      });
+
+      assert.equal(res.status, 409);
+      const body = await res.json();
+      assert.match(body.message, /must be in 'in_progress' status to complete/i);
+    }
+  });
+
+  test('returns 409 Conflict when collection_records unique constraint is violated', async () => {
+    const mockAssignment = {
+      id: sampleAssignmentId,
+      driver_id: sampleDriverId,
+      status: 'in_progress',
+    };
+
+    const mockClient = {
+      query: async (sql) => {
+        if (sql.includes('FROM collection_assignments WHERE id = $1')) {
+          return { rows: [mockAssignment] };
+        }
+        if (sql.includes('INSERT INTO collection_records')) {
+          const err = new Error('duplicate key value violates unique constraint "collection_records_assignment_id_key"');
+          err.code = '23505';
+          err.constraint = 'collection_records_assignment_id_key';
+          throw err;
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+    setPool({ connect: async () => mockClient, end: async () => {} });
+
+    const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/complete`, {
+      method: 'PATCH',
+      headers: driverAuthHeaders,
+      body: JSON.stringify(validCompletePayload),
+    });
+
+    assert.equal(res.status, 409);
+    const body = await res.json();
+    assert.match(body.message, /collection record has already been submitted/i);
+  });
+
+  test('rolls back transaction on collection_records insertion failure', async () => {
+    const executedQueries = [];
+
+    const mockAssignment = {
+      id: sampleAssignmentId,
+      driver_id: sampleDriverId,
+      status: 'in_progress',
+    };
+
+    const mockClient = {
+      query: async (sql) => {
+        executedQueries.push(sql.trim());
+        if (sql.includes('FROM collection_assignments WHERE id = $1')) {
+          return { rows: [mockAssignment] };
+        }
+        if (sql.includes('INSERT INTO collection_records')) {
+          throw new Error('Disk failure: secret_db_path');
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+    setPool({ connect: async () => mockClient, end: async () => {} });
+
+    const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/complete`, {
+      method: 'PATCH',
+      headers: driverAuthHeaders,
+      body: JSON.stringify(validCompletePayload),
+    });
+
+    assert.equal(res.status, 500);
+    const body = await res.json();
+    assert.equal(body.message, 'Internal Server Error');
+    assert.equal(JSON.stringify(body).includes('secret_db_path'), false);
+    assert.ok(executedQueries.includes('ROLLBACK'), 'Transaction must rollback on record insert failure');
+  });
+
+  test('returns 409 Conflict when concurrent modification causes 0 rows updated', async () => {
+    const mockAssignment = {
+      id: sampleAssignmentId,
+      driver_id: sampleDriverId,
+      status: 'in_progress',
+    };
+
+    const mockClient = {
+      query: async (sql) => {
+        if (sql.includes('FROM collection_assignments WHERE id = $1')) {
+          return { rows: [mockAssignment] };
+        }
+        if (sql.includes('INSERT INTO collection_records')) {
+          return { rows: [{ id: 'mock-record-id' }] };
+        }
+        if (sql.includes('UPDATE collection_assignments')) {
+          return { rows: [], rowCount: 0 }; // Concurrent modification
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+    setPool({ connect: async () => mockClient, end: async () => {} });
+
+    const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/complete`, {
+      method: 'PATCH',
+      headers: driverAuthHeaders,
+      body: JSON.stringify(validCompletePayload),
+    });
+
+    assert.equal(res.status, 409);
+    const body = await res.json();
+    assert.match(body.message, /Concurrent modification of assignment status/i);
+  });
+
+  test('returns 401 unauthenticated and 403 when wrong driver completes', async () => {
+    // 401 unauthenticated
+    let res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/complete`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(validCompletePayload),
+    });
+    assert.equal(res.status, 401);
+
+    // 403 wrong driver
+    const mockAssignment = {
+      id: sampleAssignmentId,
+      driver_id: sampleDriverId,
+      status: 'in_progress',
+    };
+
+    const mockClient = {
+      query: async (sql) => {
+        if (sql.includes('FROM collection_assignments WHERE id = $1')) {
+          return { rows: [mockAssignment] };
+        }
+        if (sql.includes('FROM profiles WHERE id = $1')) {
+          return { rows: [{ id: sampleOtherDriverId, role: 'driver', is_active: true }] };
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+    setPool({ connect: async () => mockClient, end: async () => {} });
+
+    res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/complete`, {
+      method: 'PATCH',
+      headers: otherDriverAuthHeaders,
+      body: JSON.stringify(validCompletePayload),
+    });
+    assert.equal(res.status, 403);
+    const body = await res.json();
+    assert.match(body.message, /Forbidden/i);
+  });
+});

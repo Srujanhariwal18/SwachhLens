@@ -6,6 +6,8 @@ import wardsRouter from './routes/wards.js';
 import categoriesRouter from './routes/categories.js';
 import reportsRouter from './routes/reports.js';
 import assignmentsRouter from './routes/assignments.js';
+import verificationRouter from './routes/verification.js';
+import webhooksRouter from './routes/webhooks.js';
 
 const app = express();
 
@@ -32,7 +34,15 @@ app.use(
 );
 
 // JSON body parser with reasonable size limit
-app.use(express.json({ limit: '1mb' }));
+// JSON body parser with reasonable size limit, preserving raw body for webhook verification
+app.use(
+  express.json({
+    limit: '1mb',
+    verify: (req, res, buf) => {
+      req.rawBody = buf.toString('utf8');
+    },
+  })
+);
 
 // Authentication context extraction middleware
 app.use(extractAuth);
@@ -80,6 +90,8 @@ app.use('/api/v1/wards', wardsRouter);
 app.use('/api/v1/categories', categoriesRouter);
 app.use('/api/v1/reports', reportsRouter);
 app.use('/api/v1/assignments', assignmentsRouter);
+app.use('/api/v1/verification', verificationRouter);
+app.use('/api/v1/webhooks', webhooksRouter);
 
 // 404 Not Found handler for unmatched routes
 app.use((req, res) => {
