@@ -107,6 +107,33 @@ export async function query(text, params) {
 }
 
 /**
+ * Execute a callback within an isolated database transaction.
+ * Automatically handles client checkout, BEGIN, COMMIT, ROLLBACK, and client release.
+ * @template T
+ * @param {(client: pg.PoolClient) => Promise<T>} callback
+ * @returns {Promise<T>}
+ */
+export async function withTransaction(callback) {
+  const p = getPool();
+  const client = await p.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await callback(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (rollbackErr) {
+      console.error('Warning: Transaction rollback failed:', rollbackErr.message);
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/**
  * Lightweight connectivity check.
  * @param {pg.Pool} [poolInstance] - Optional pool instance for dependency injection.
  * @returns {Promise<boolean>}

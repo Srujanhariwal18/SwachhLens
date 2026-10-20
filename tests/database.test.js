@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPoolConfig, createPool, closePool, setPool, query } from '../src/config/database.js';
+import { buildPoolConfig, createPool, closePool, setPool, query, withTransaction } from '../src/config/database.js';
 
 describe('buildPoolConfig', () => {
   const originalEnv = { ...process.env };
@@ -142,6 +142,80 @@ describe('query(text, params) with mock pool', () => {
         async () => query('SELECT * FROM unknown'),
         /relation "unknown" does not exist/
       );
+    } finally {
+      await closePool();
+    }
+  });
+});
+
+describe('withTransaction with mock pool', () => {
+  test('executes callback with BEGIN, COMMIT, and releases client', async () => {
+    const queries = [];
+    let clientReleased = false;
+
+    const mockClient = {
+      query: async (sql) => {
+        queries.push(sql);
+        return { rows: [] };
+      },
+      release: () => {
+        clientReleased = true;
+      },
+    };
+
+    const mockPool = {
+      connect: async () => mockClient,
+      end: async () => {},
+    };
+
+    setPool(mockPool);
+
+    try {
+      const result = await withTransaction(async (client) => {
+        await client.query('INSERT INTO test VALUES (1)');
+        return 'success';
+      });
+
+      assert.equal(result, 'success');
+      assert.deepEqual(queries, ['BEGIN', 'INSERT INTO test VALUES (1)', 'COMMIT']);
+      assert.equal(clientReleased, true);
+    } finally {
+      await closePool();
+    }
+  });
+
+  test('rolls back and releases client when callback throws', async () => {
+    const queries = [];
+    let clientReleased = false;
+
+    const mockClient = {
+      query: async (sql) => {
+        queries.push(sql);
+        return { rows: [] };
+      },
+      release: () => {
+        clientReleased = true;
+      },
+    };
+
+    const mockPool = {
+      connect: async () => mockClient,
+      end: async () => {},
+    };
+
+    setPool(mockPool);
+
+    try {
+      await assert.rejects(
+        async () => withTransaction(async (client) => {
+          await client.query('INSERT INTO test VALUES (2)');
+          throw new Error('Operation failed');
+        }),
+        /Operation failed/
+      );
+
+      assert.deepEqual(queries, ['BEGIN', 'INSERT INTO test VALUES (2)', 'ROLLBACK']);
+      assert.equal(clientReleased, true);
     } finally {
       await closePool();
     }
