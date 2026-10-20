@@ -1,12 +1,12 @@
 # Production Deployment & Hosting Guide
 
-This document outlines the deployment configuration, environment variables, health verification, and smoke tests for the **Public Waste Collection Monitoring System** across:
-1. **Render Web Service** (Express backend)
-2. **Supabase Edge Functions** (Serverless vertical slices)
+This document outlines the deployment configuration, environment variables, health verification, and smoke tests for the **Public Waste Collection Monitoring System (ECO-WATCH)** across:
+1. **Render Web Service** (Express fallback backend)
+2. **Supabase Edge Functions** (Serverless production architecture)
 
 ---
 
-## Part 1: Render Production Deployment
+## Part 1: Render Production Deployment (Express Fallback)
 
 ### 1. Service Specification
 
@@ -46,13 +46,11 @@ Configure the following environment variables in the Render Dashboard (**Environ
 | `DATABASE_POOL_MAX` | Optional | `20` | Maximum number of pooled database connections per container instance. |
 | `DATABASE_POOL_IDLE_TIMEOUT_MS` | Optional | `10000` | Pool client idle cleanup threshold in milliseconds. |
 | `DATABASE_POOL_CONN_TIMEOUT_MS` | Optional | `5000` | Connection acquisition timeout before failing. |
-| `FRONTEND_ORIGINS` | Yes | `https://waste-monitoring.vercel.app,https://admin.waste-monitoring.com` | Comma-separated list of allowed frontend origins for CORS. No wildcard `*` with credentials. |
+| `FRONTEND_ORIGINS` | Yes | `https://waste-monitoring.vercel.app,http://localhost:5173` | Comma-separated list of allowed frontend origins for CORS. |
 | `CLERK_PUBLISHABLE_KEY` | Yes | `pk_live_...` | Clerk production publishable key for JWT verification. |
 | `CLERK_SECRET_KEY` | Yes | `sk_live_...` | Clerk production secret key for backend API client and token validation. |
 | `CLERK_WEBHOOK_SECRET` | Yes | `whsec_...` | Svix webhook secret configured in Clerk Dashboard for user sync events. |
 | `SHUTDOWN_TIMEOUT_MS` | Optional | `10000` | Grace period in milliseconds for draining inflight requests and DB pool before termination. |
-
-> **Security Note:** Never commit live secrets or `.env` files to source control. Use Render's Secret Files or Environment Variables UI.
 
 ---
 
@@ -69,134 +67,121 @@ Configure the following environment variables in the Render Dashboard (**Environ
 
 ---
 
-### 4. Clerk Webhook Configuration
+## Part 2: Supabase Edge Functions Deployment (Target Architecture)
 
-Clerk requires a publicly reachable HTTPS endpoint to deliver user lifecycle events (`user.created`, `user.updated`, `user.deleted`).
+The system has been completely migrated to modular, Deno-compatible Supabase Edge Functions under `supabase/functions/`.
 
-1. Once Render provisions your service, copy your service's public HTTPS URL:
-   ```
-   https://<your-service-name>.onrender.com
-   ```
-2. Navigate to your **Clerk Dashboard** > **Webhooks** > **Add Endpoint**.
-3. Set the **Endpoint URL** to:
-   ```
-   https://<your-service-name>.onrender.com/api/v1/webhooks/clerk
-   ```
-4. Subscribe to the following events:
-   - `user.created`
-   - `user.updated`
-   - `user.deleted`
-5. Copy the generated **Signing Secret** (`whsec_...`) and save it as `CLERK_WEBHOOK_SECRET` in your Render Environment Variables.
+### 1. Migrated Edge Functions Directory
 
----
-
-### 5. Post-Deployment Smoke Tests (Render Backend)
-
-Once Render marks the deployment **Live**, perform the following smoke tests using `curl`:
-
-#### 5.1 Process Health Check
-```bash
-curl -i https://<your-service-name>.onrender.com/health
-```
-
-#### 5.2 Database Readiness Check
-```bash
-curl -i https://<your-service-name>.onrender.com/ready
-```
-
-#### 5.3 CORS Preflight Verification
-```bash
-curl -i -X OPTIONS https://<your-service-name>.onrender.com/api/v1/auth/me \
-  -H "Origin: https://waste-monitoring.vercel.app" \
-  -H "Access-Control-Request-Method: GET" \
-  -H "Access-Control-Request-Headers: Authorization,Content-Type"
-```
-
-#### 5.4 Protected Endpoint Authentication Check
-```bash
-curl -i https://<your-service-name>.onrender.com/api/v1/auth/me
-```
+| Function Name | Entry Point | Route / Capability | Method(s) | Auth Boundary |
+|---|---|---|---|---|
+| `driver-assignment-details` | `supabase/functions/driver-assignment-details/index.ts` | Detailed view of driver's own assignment | `GET` | Driver only (strict ownership) |
+| `driver-dashboard` | `supabase/functions/driver-dashboard/index.ts` | Driver collection assignments & summary stats | `GET` | Driver only |
+| `assignments` | `supabase/functions/assignments/index.ts` | Assignment creation, listing, lifecycle (start/complete) | `GET`, `POST`, `PATCH` | Role-based (Admin/Supervisor/Driver) |
+| `verification` | `supabase/functions/verification/index.ts` | Supervisor pending collection verification & approve/reject | `GET`, `PATCH` | Supervisor only (ward-isolated) |
+| `reports` | `supabase/functions/reports/index.ts` | Waste report creation, listing, details & status update | `GET`, `POST`, `PATCH` | Public/Citizen/Supervisor/Admin |
+| `wards` | `supabase/functions/wards/index.ts` | Wards reference data listing & details | `GET` | Public reference |
+| `categories` | `supabase/functions/categories/index.ts` | Active waste categories reference data | `GET` | Public reference |
+| `admin` | `supabase/functions/admin/index.ts` | Supervisor-to-ward assignments & atomic audit tracking | `GET`, `POST`, `DELETE` | Admin only |
+| `clerk-webhook` | `supabase/functions/clerk-webhook/index.ts` | User lifecycle profile sync (`user.created`, `user.updated`, `user.deleted`) | `POST` | Svix signature verified |
 
 ---
-
-### 6. Zero-Downtime Rollbacks & Troubleshooting
-
-- **Rollbacks**: If an issue occurs post-deploy, use Render's **Deploys** tab to immediately roll back to the previously passing build artifact.
-- **Log Inspection**: Inspect runtime logs directly from the Render dashboard log stream. Sensitive query strings, passwords, and tokens are redacted by application middleware.
-- **Graceful Shutdown**: When Render restarts or deploys a new container, it sends `SIGTERM`. The application allows up to 10 seconds (`SHUTDOWN_TIMEOUT_MS`) to finish serving in-flight requests and close the database pool cleanly before exiting.
-
----
-
-## Part 2: Supabase Edge Functions Deployment
-
-The project is progressively migrating toward a Supabase-only hosted architecture without disrupting the existing Express backend. The first migrated vertical slice is `driver-assignment-details`.
-
-### 1. Migrated Vertical Slices
-
-| Route / Capability | Express Endpoint | Supabase Edge Function |
-|---|---|---|
-| Driver Assignment Details | `GET /api/v1/driver/assignments/:assignmentId` | `GET https://<project-ref>.supabase.co/functions/v1/driver-assignment-details/<assignmentId>` |
 
 ### 2. Edge Function Secrets Configuration
 
-Before deploying functions, set the required production secrets in your Supabase project:
+Before deploying functions, set the required production secrets in your Supabase project using the Supabase CLI (`npx supabase`):
 
 ```bash
-# Link local repository to your Supabase project
-supabase link --project-ref <your-project-ref>
+# Link local repository to your Supabase project (project ref: hcvvkufstsecrklodobo)
+npx supabase link --project-ref hcvvkufstsecrklodobo
 
 # Set production function secrets
-supabase secrets set \
-  DATABASE_URL="postgres://postgres:[YOUR-DB-PASSWORD]@db.[PROJECT-REF].supabase.co:5432/postgres?sslmode=require" \
+npx supabase secrets set \
+  DATABASE_URL="postgres://postgres:[YOUR-DB-PASSWORD]@db.hcvvkufstsecrklodobo.supabase.co:5432/postgres?sslmode=require" \
   FRONTEND_ORIGINS="https://waste-monitoring.vercel.app,http://localhost:5173" \
   CLERK_SECRET_KEY="sk_live_..." \
+  CLERK_WEBHOOK_SECRET="whsec_..." \
   NODE_ENV="production"
 ```
 
 Alternatively, secrets can be configured in the Supabase Dashboard under **Project Settings** > **Edge Functions** > **Secrets**.
 
-### 3. Deploying the Edge Function
+---
 
-Deploy the function using the Supabase CLI with `--no-verify-jwt`:
+### 3. Deploying Edge Functions
+
+Deploy functions individually or in dependency order with `--no-verify-jwt`:
 
 ```bash
-supabase functions deploy driver-assignment-details --no-verify-jwt
+# Step 1: Deploy Reference Data Functions (Public / No side-effects)
+npx supabase functions deploy wards --no-verify-jwt
+npx supabase functions deploy categories --no-verify-jwt
+
+# Step 2: Deploy Citizen & Reporting Functions
+npx supabase functions deploy reports --no-verify-jwt
+
+# Step 3: Deploy Driver Functions
+npx supabase functions deploy driver-dashboard --no-verify-jwt
+npx supabase functions deploy driver-assignment-details --no-verify-jwt
+
+# Step 4: Deploy Lifecycle & Operational Functions
+npx supabase functions deploy assignments --no-verify-jwt
+npx supabase functions deploy verification --no-verify-jwt
+
+# Step 5: Deploy Administration & Webhooks
+npx supabase functions deploy admin --no-verify-jwt
+npx supabase functions deploy clerk-webhook --no-verify-jwt
 ```
 
 > **Why `--no-verify-jwt`?**
-> Supabase Edge Functions gateway by default expects Supabase Auth JWTs. Since this system uses Clerk for authentication, `--no-verify-jwt` allows incoming Clerk Bearer tokens through to the Edge Function, where the function cryptographically validates them using Clerk's backend verifier.
+> Supabase Edge Functions gateway by default expects Supabase Auth JWTs. Since this system uses Clerk for identity authentication, `--no-verify-jwt` passes the incoming Clerk Bearer token to the Edge Function, where `_shared/auth.ts` cryptographically validates it and resolves the authoritative PostgreSQL database profile.
 
-### 4. Post-Deployment Smoke Tests (Supabase Edge Function)
+---
 
-Test the deployed function using `curl`:
+### 4. Clerk Webhook Configuration for Edge Functions
 
-#### 4.1 CORS Preflight Check
+1. Navigate to **Clerk Dashboard** > **Webhooks** > **Add Endpoint**.
+2. Set the **Endpoint URL** to:
+   ```
+   https://hcvvkufstsecrklodobo.supabase.co/functions/v1/clerk-webhook
+   ```
+3. Subscribe to the events:
+   - `user.created`
+   - `user.updated`
+   - `user.deleted`
+4. Copy the generated signing secret (`whsec_...`) and configure it via `npx supabase secrets set CLERK_WEBHOOK_SECRET="whsec_..."`.
+
+---
+
+### 5. Post-Deployment Smoke Tests
+
+Once deployed, perform the following remote smoke tests against the live endpoints:
+
+#### 5.1 Public Reference Data Check
 ```bash
-curl -i -X OPTIONS "https://<your-project-ref>.supabase.co/functions/v1/driver-assignment-details" \
+curl -i "https://hcvvkufstsecrklodobo.supabase.co/functions/v1/wards"
+curl -i "https://hcvvkufstsecrklodobo.supabase.co/functions/v1/categories"
+```
+**Expected Response:** `HTTP/1.1 200 OK` with JSON array of wards/categories.
+
+#### 5.2 Unauthenticated Access Rejection
+```bash
+curl -i "https://hcvvkufstsecrklodobo.supabase.co/functions/v1/driver-dashboard"
+```
+**Expected Response:** `HTTP/1.1 401 Unauthorized`.
+
+#### 5.3 CORS Preflight Verification
+```bash
+curl -i -X OPTIONS "https://hcvvkufstsecrklodobo.supabase.co/functions/v1/reports" \
   -H "Origin: https://waste-monitoring.vercel.app" \
-  -H "Access-Control-Request-Method: GET" \
+  -H "Access-Control-Request-Method: POST" \
   -H "Access-Control-Request-Headers: Authorization,Content-Type"
 ```
 **Expected Response:** `HTTP/1.1 204 No Content` with `Access-Control-Allow-Origin: https://waste-monitoring.vercel.app`.
 
-#### 4.2 Unauthenticated Request Rejection
-```bash
-curl -i "https://<your-project-ref>.supabase.co/functions/v1/driver-assignment-details/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
-```
-**Expected Response:** `HTTP/1.1 401 Unauthorized` with `{"status":"error","message":"Authentication required. Valid authenticated credentials are required."}`.
+---
 
-#### 4.3 Authorized Driver Details Retrieval
-```bash
-curl -i "https://<your-project-ref>.supabase.co/functions/v1/driver-assignment-details/<assignment-uuid>" \
-  -H "Authorization: Bearer <clerk-session-token>" \
-  -H "Origin: https://waste-monitoring.vercel.app"
-```
-**Expected Response:** `HTTP/1.1 200 OK` with `status: "success"` and assignment payload.
+### 6. Rollback Procedures
 
-#### 4.4 Driver Ownership Isolation Check
-```bash
-# Invoking with a driver token that does NOT own the assignment
-curl -i "https://<your-project-ref>.supabase.co/functions/v1/driver-assignment-details/<other-driver-assignment-uuid>" \
-  -H "Authorization: Bearer <driver2-clerk-token>"
-```
-**Expected Response:** `HTTP/1.1 404 Not Found` with `{"status":"error","message":"Collection assignment not found"}`.
+- **Edge Functions**: Deploy previous commit or revision using `git checkout <commit> && npx supabase functions deploy <function-name> --no-verify-jwt`.
+- **Backend Fallback**: The Express backend remains fully operational. Frontend clients can switch their `VITE_API_BASE_URL` back to the Express endpoint at any time without database downtime.

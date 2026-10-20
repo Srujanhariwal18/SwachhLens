@@ -1,10 +1,8 @@
-import { getDbClient, type DbClient } from './db.ts';
+import { isValidUUID, handleCorsPreflight, buildCorsHeaders, jsonResponse, errorResponse } from '../_shared/cors.ts';
+import { authenticateRequest, setTokenVerifier, resetTokenVerifier } from '../_shared/auth.ts';
+import { getDbClient, type DbClient } from '../_shared/db.ts';
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export function isValidUUID(id: unknown): id is string {
-  return typeof id === 'string' && UUID_REGEX.test(id.trim());
-}
+export { setTokenVerifier, resetTokenVerifier };
 
 /**
  * Format a database assignment row into the standard structured API response object.
@@ -108,10 +106,6 @@ export function formatAssignmentRow(row: any): any {
   };
 }
 
-/**
- * Base SQL query for single assignment details.
- * Parameterized to enforce driver ownership ($1 = assignment.id, $2 = driver.id).
- */
 export const ASSIGNMENT_DETAILS_SQL = `
   SELECT
     a.id,
@@ -176,156 +170,6 @@ export const ASSIGNMENT_DETAILS_SQL = `
   WHERE a.id = $1 AND a.driver_id = $2
 `;
 
-// Pluggable token verifier for testing / dependency injection
-let customTokenVerifier: ((token: string, options?: any) => Promise<any>) | null = null;
-
-export function setTokenVerifier(verifier: ((token: string, options?: any) => Promise<any>) | null) {
-  customTokenVerifier = verifier;
-}
-
-export function resetTokenVerifier() {
-  customTokenVerifier = null;
-}
-
-/**
- * Helper to retrieve environment variable across Deno, Node, or explicit overrides.
- */
-function getEnv(key: string, overrides?: Record<string, string>): string | undefined {
-  if (overrides && overrides[key] !== undefined) {
-    return overrides[key];
-  }
-  if (typeof Deno !== 'undefined' && (Deno as any).env) {
-    return (Deno as any).env.get(key);
-  }
-  if (typeof process !== 'undefined' && process.env) {
-    return process.env[key];
-  }
-  return undefined;
-}
-
-/**
- * Build Clerk JWT verification options from environment.
- */
-export function getClerkVerifyOptions(overrides?: Record<string, string>): Record<string, any> {
-  const options: Record<string, any> = {};
-  const secretKey = getEnv('CLERK_SECRET_KEY', overrides);
-  if (secretKey) options.secretKey = secretKey;
-
-  const jwtKey = getEnv('CLERK_JWT_KEY', overrides);
-  if (jwtKey) options.jwtKey = jwtKey;
-
-  const issuer = getEnv('CLERK_ISSUER', overrides);
-  if (issuer) options.issuer = issuer;
-
-  const audience = getEnv('CLERK_AUDIENCE', overrides);
-  if (audience) options.audience = audience;
-
-  const parties = getEnv('CLERK_AUTHORIZED_PARTIES', overrides);
-  if (parties) {
-    options.authorizedParties = parties
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
-
-  return options;
-}
-
-/**
- * Verify a Clerk token cryptographically.
- */
-export async function verifyClerkToken(token: string, overrides?: Record<string, string>): Promise<any> {
-  const options = getClerkVerifyOptions(overrides);
-  if (customTokenVerifier) {
-    return customTokenVerifier(token, options);
-  }
-
-  const clerk = await import('@clerk/backend');
-  const verifyTokenFn = clerk.verifyToken || (clerk.default && (clerk.default as any).verifyToken);
-  if (typeof verifyTokenFn !== 'function') {
-    throw new Error('Clerk verifyToken function is not available.');
-  }
-  return verifyTokenFn(token, options);
-}
-
-/**
- * Construct CORS headers based on environment allowlist.
- */
-export function buildCorsHeaders(origin: string | null, overrides?: Record<string, string>): {
-  headers: Record<string, string>;
-  isAllowed: boolean;
-} {
-  const rawOrigins =
-    getEnv('FRONTEND_ORIGINS', overrides) ||
-    getEnv('CORS_ALLOWED_ORIGINS', overrides) ||
-    (getEnv('NODE_ENV', overrides) === 'production'
-      ? ''
-      : 'http://localhost:3000,http://localhost:5173');
-
-  const allowedOrigins = rawOrigins
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
-
-  const baseHeaders: Record<string, string> = {
-    Vary: 'Origin',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
-    'Access-Control-Allow-Headers':
-      'Content-Type, Authorization, x-client-info, apikey, x-test-role',
-    'Access-Control-Max-Age': '86400',
-  };
-
-  // If no Origin header was sent (e.g. server-to-server, curl), permit request without CORS origin reflection
-  if (!origin) {
-    return { headers: baseHeaders, isAllowed: true };
-  }
-
-  // Non-production wildcard support
-  if (getEnv('NODE_ENV', overrides) !== 'production' && allowedOrigins.includes('*')) {
-    return {
-      headers: {
-        ...baseHeaders,
-        'Access-Control-Allow-Origin': origin,
-        'Access-Control-Allow-Credentials': 'true',
-      },
-      isAllowed: true,
-    };
-  }
-
-  if (allowedOrigins.includes(origin)) {
-    return {
-      headers: {
-        ...baseHeaders,
-        'Access-Control-Allow-Origin': origin,
-        'Access-Control-Allow-Credentials': 'true',
-      },
-      isAllowed: true,
-    };
-  }
-
-  return { headers: baseHeaders, isAllowed: false };
-}
-
-/**
- * Create a standard JSON Response.
- */
-function jsonResponse(
-  body: any,
-  status = 200,
-  extraHeaders: Record<string, string> = {}
-): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      ...extraHeaders,
-    },
-  });
-}
-
-/**
- * Extract assignmentId from URL path or search parameters.
- */
 export function extractAssignmentId(url: URL): string | null {
   const param = url.searchParams.get('assignmentId');
   if (param) return param.trim();
@@ -338,218 +182,59 @@ export function extractAssignmentId(url: URL): string | null {
   return null;
 }
 
-/**
- * Main HTTP request handler for the driver-assignment-details Edge Function.
- * Compatible with Deno.serve and standard Web Request / Response.
- */
 export async function handleRequest(
   req: Request,
   envOverrides?: Record<string, string>,
   dbClientOverride?: DbClient
 ): Promise<Response> {
+  // 1. CORS Preflight & Origin check
+  const preflightResponse = handleCorsPreflight(req, envOverrides);
+  if (preflightResponse) return preflightResponse;
+
   const origin = req.headers.get('origin');
-  const { headers: corsHeaders, isAllowed } = buildCorsHeaders(origin, envOverrides);
+  const { headers: corsHeaders } = buildCorsHeaders(origin, envOverrides);
 
-  // 1. Enforce CORS origin policy
-  if (origin && !isAllowed) {
-    return jsonResponse(
-      { status: 'error', message: 'Not allowed by CORS' },
-      403,
-      corsHeaders
-    );
-  }
-
-  // 2. Handle CORS preflight OPTIONS request
-  if (req.method === 'OPTIONS') {
-    return new Response(null, {
-      status: 204,
-      headers: corsHeaders,
-    });
-  }
-
-  // 3. Method check: strictly read-only GET
+  // 2. Strictly read-only GET
   if (req.method !== 'GET') {
-    return jsonResponse(
-      { status: 'error', message: 'Method Not Allowed' },
-      405,
-      corsHeaders
-    );
+    return errorResponse('Method Not Allowed', 405, corsHeaders);
   }
 
   try {
     const url = new URL(req.url);
     const assignmentId = extractAssignmentId(url);
 
-    // 4. Validate assignment ID format
+    // 3. Validate assignment ID format
     if (!assignmentId || !isValidUUID(assignmentId)) {
-      return jsonResponse(
-        { status: 'error', message: 'Invalid assignment ID format. Expected a valid UUID.' },
-        400,
-        corsHeaders
-      );
+      return errorResponse('Invalid assignment ID format. Expected a valid UUID.', 400, corsHeaders);
     }
 
-    // 5. Extract Authorization header
-    const authHeader = req.headers.get('authorization');
-    if (!authHeader || typeof authHeader !== 'string') {
-      return jsonResponse(
-        { status: 'error', message: 'Authentication required. Valid authenticated credentials are required.' },
-        401,
-        corsHeaders
-      );
+    // 4. Authenticate actor using Clerk & Postgres profile
+    const { profile, error } = await authenticateRequest(req, envOverrides, dbClientOverride);
+    if (error || !profile) {
+      const errStatus = error ? error.status : 401;
+      const errBody = error ? await error.json() : { message: 'Authentication required.' };
+      return jsonResponse(errBody, errStatus, corsHeaders);
     }
 
-    const trimmed = authHeader.trim();
-    if (!trimmed.toLowerCase().startsWith('bearer ') && trimmed.toLowerCase() !== 'bearer') {
-      return jsonResponse(
-        { status: 'error', message: "Malformed Authorization header. Format must be 'Bearer <token>'." },
-        401,
-        corsHeaders
-      );
-    }
-
-    const token = trimmed.slice(6).trim();
-    if (!token) {
-      return jsonResponse(
-        { status: 'error', message: 'Empty Bearer token.' },
-        401,
-        corsHeaders
-      );
-    }
-
-    // 6. Token verification
-    let authenticatedActor: { id?: string; clerkUserId?: string };
-    const nodeEnv = getEnv('NODE_ENV', envOverrides);
-
-    if (isValidUUID(token)) {
-      // Mock Bearer UUID token is strictly rejected in production
-      if (nodeEnv === 'production') {
-        return jsonResponse(
-          {
-            status: 'error',
-            message: 'Authentication required. Mock authentication is strictly disabled in production.',
-          },
-          401,
-          corsHeaders
-        );
-      }
-      authenticatedActor = { id: token };
-    } else {
-      let verifiedPayload: any;
-      try {
-        verifiedPayload = await verifyClerkToken(token, envOverrides);
-      } catch (verifyErr: any) {
-        return jsonResponse(
-          {
-            status: 'error',
-            message: `Authentication required. ${verifyErr?.message || 'Invalid token.'}`,
-          },
-          401,
-          corsHeaders
-        );
-      }
-
-      if (
-        !verifiedPayload ||
-        typeof verifiedPayload.sub !== 'string' ||
-        verifiedPayload.sub.trim().length === 0
-      ) {
-        return jsonResponse(
-          {
-            status: 'error',
-            message: 'Authentication required. Token missing subject claim (sub).',
-          },
-          401,
-          corsHeaders
-        );
-      }
-
-      authenticatedActor = { clerkUserId: verifiedPayload.sub.trim() };
-    }
-
-    // 7. Authoritative profile mapping from database
-    const db = dbClientOverride || (await getDbClient(envOverrides));
-
-    let profileResult: { rows: any[] };
-    if (authenticatedActor.clerkUserId) {
-      profileResult = await db.query(
-        'SELECT id, clerk_user_id, email, full_name, role, is_active, phone_number FROM profiles WHERE clerk_user_id = $1',
-        [authenticatedActor.clerkUserId]
-      );
-    } else {
-      profileResult = await db.query(
-        'SELECT id, clerk_user_id, email, full_name, role, is_active, phone_number FROM profiles WHERE id = $1',
-        [authenticatedActor.id]
-      );
-    }
-
-    if (profileResult.rows.length === 0) {
-      return jsonResponse(
-        {
-          status: 'error',
-          message: authenticatedActor.clerkUserId
-            ? 'Authentication required. User profile not found for authenticated Clerk identity.'
-            : 'Forbidden. User profile is inactive or not found.',
-        },
-        authenticatedActor.clerkUserId ? 401 : 403,
-        corsHeaders
-      );
-    }
-
-    const profile = profileResult.rows[0];
-
-    // 8. Enforce active profile check
-    if (!profile.is_active) {
-      return jsonResponse(
-        { status: 'error', message: 'Forbidden. User profile is inactive or not found.' },
-        403,
-        corsHeaders
-      );
-    }
-
-    // 9. Enforce driver role requirement
+    // 5. Enforce driver role requirement
     if (profile.role !== 'driver') {
-      return jsonResponse(
-        { status: 'error', message: 'Forbidden. Only active drivers can access the driver dashboard.' },
-        403,
-        corsHeaders
-      );
+      return errorResponse('Forbidden. Only active drivers can access the driver dashboard.', 403, corsHeaders);
     }
 
-    // 10. Query assignment with ownership constraint (a.id = $1 AND a.driver_id = $2)
+    // 6. Query assignment with ownership constraint (a.id = $1 AND a.driver_id = $2)
+    const db = dbClientOverride || (await getDbClient(envOverrides));
     const assignmentResult = await db.query(ASSIGNMENT_DETAILS_SQL, [assignmentId, profile.id]);
 
     if (assignmentResult.rows.length === 0) {
-      return jsonResponse(
-        { status: 'error', message: 'Collection assignment not found' },
-        404,
-        corsHeaders
-      );
+      return errorResponse('Collection assignment not found', 404, corsHeaders);
     }
 
-    // 11. Format and return assignment details
+    // 7. Format and return assignment details
     const formattedAssignment = formatAssignmentRow(assignmentResult.rows[0]);
-
-    return jsonResponse(
-      { status: 'success', data: formattedAssignment },
-      200,
-      corsHeaders
-    );
+    return jsonResponse({ status: 'success', data: formattedAssignment }, 200, corsHeaders);
   } catch (err: any) {
-    // Safe error logging: never expose passwords, tokens, or internal stack traces
-    console.error(
-      'Unhandled Supabase Edge Function error [driver-assignment-details]:',
-      err?.message || 'Internal Server Error'
-    );
-    return jsonResponse(
-      {
-        status: 'error',
-        message: 'Internal Server Error',
-        timestamp: new Date().toISOString(),
-      },
-      500,
-      corsHeaders
-    );
+    console.error('Unhandled Supabase Edge Function error [driver-assignment-details]:', err?.message || 'Internal Server Error');
+    return errorResponse('Internal Server Error', 500, corsHeaders);
   }
 }
 
