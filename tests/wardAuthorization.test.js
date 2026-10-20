@@ -250,7 +250,13 @@ describe('wardAuthorization service: isActorAuthorizedForWard & assertActorAutho
 
 describe('Migration 010 schema and backfill verification', () => {
   test('migration 010 defines supervisor_ward_assignments with correct constraints and unambiguous backfill', () => {
-    const sql = fs.readFileSync('migrations/010_create_supervisor_ward_assignments.sql', 'utf8');
+    const migrationPath = [
+      'database/migrations/010_create_supervisor_ward_assignments.sql',
+      '../database/migrations/010_create_supervisor_ward_assignments.sql',
+      '../../database/migrations/010_create_supervisor_ward_assignments.sql',
+      'migrations/010_create_supervisor_ward_assignments.sql',
+    ].find((p) => fs.existsSync(p));
+    const sql = fs.readFileSync(migrationPath, 'utf8');
 
     // Table definition
     assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS supervisor_ward_assignments'));

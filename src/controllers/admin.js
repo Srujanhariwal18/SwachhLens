@@ -350,3 +350,37 @@ export async function removeSupervisorWard(req, res, next) {
     next(err);
   }
 }
+
+/**
+ * GET /api/v1/admin/workers
+ * List all drivers and supervisors for admin dispatch.
+ */
+export async function getWorkers(req, res, next) {
+  try {
+    await verifyAdminActor({ query }, req);
+
+    const result = await query(
+      `SELECT
+         p.id,
+         p.full_name,
+         p.email,
+         p.role,
+         p.phone_number,
+         p.ward_id,
+         w.name AS ward_name,
+         p.is_active,
+         p.created_at
+       FROM profiles p
+       LEFT JOIN wards w ON p.ward_id = w.id
+       WHERE p.role IN ('driver', 'supervisor')
+       ORDER BY p.full_name ASC`
+    );
+
+    res.status(200).json({
+      status: 'success',
+      data: result.rows,
+    });
+  } catch (err) {
+    next(err);
+  }
+}

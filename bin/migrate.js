@@ -17,14 +17,29 @@
  */
 
 import 'dotenv/config';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { createPool } from '../src/config/database.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-export const MIGRATIONS_DIR = resolve(__dirname, '..', 'migrations');
+
+function findMigrationsDir() {
+  const candidates = [
+    resolve(__dirname, '..', '..', 'database', 'migrations'),
+    resolve(__dirname, '..', 'database', 'migrations'),
+    resolve(process.cwd(), 'database', 'migrations'),
+    resolve(__dirname, '..', 'migrations'),
+    resolve(process.cwd(), 'migrations'),
+  ];
+  for (const dir of candidates) {
+    if (existsSync(dir)) return dir;
+  }
+  return resolve(__dirname, '..', '..', 'database', 'migrations');
+}
+
+export const MIGRATIONS_DIR = findMigrationsDir();
 
 /**
  * 64-bit signed integer used as an advisory lock key.

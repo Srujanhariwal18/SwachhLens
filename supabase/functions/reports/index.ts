@@ -1,5 +1,7 @@
-import { isValidUUID, handleCorsPreflight, buildCorsHeaders, jsonResponse, errorResponse } from '../_shared/cors.ts';
-import { authenticateRequest } from '../_shared/auth.ts';
+﻿import { isValidUUID, handleCorsPreflight, buildCorsHeaders, jsonResponse, errorResponse } from '../_shared/cors.ts';
+import { authenticateRequest, verifyClerkToken } from '../_shared/auth.ts';
+
+const ADMIN_EMAILS = ['srujanhariwal464@gmail.com', 'admin@ecowatch.com'];
 import { getDbClient, withTransaction, type DbClient } from '../_shared/db.ts';
 import { isActorAuthorizedForWard } from '../_shared/wardAuth.ts';
 
@@ -54,6 +56,111 @@ export async function handleRequest(
     const url = new URL(req.url);
     const { id, action } = parseReportsPath(url);
     const db = dbClientOverride || (await getDbClient(envOverrides));
+
+    // ROUTE: GET /reports/me (Current authenticated profile)
+    if (req.method === 'GET' && id === 'me' && !action) {
+      const { profile, error: authError } = await authenticateRequest(req, envOverrides, dbClientOverride);
+      if (authError || !profile) {
+        const errStatus = authError ? authError.status : 401;
+        const errBody = authError ? await authError.json() : { message: 'Authentication required.' };
+        return jsonResponse(errBody, errStatus, corsHeaders);
+      }
+      return jsonResponse({ status: 'success', data: profile }, 200, corsHeaders);
+    }
+
+    // ROUTE: POST /reports/sync-profile (Idempotent safe user profile sync)
+    if (req.method === 'POST' && id === 'sync-profile' && !action) {
+      const authHeader = req.headers.get('authorization');
+      if (!authHeader) {
+        return errorResponse('Authentication required.', 401, corsHeaders);
+      }
+
+      const trimmed = authHeader.trim();
+      const token = trimmed.toLowerCase().startsWith('bearer ') ? trimmed.slice(7).trim() : trimmed;
+      if (!token) {
+        return errorResponse('Empty Bearer token.', 401, corsHeaders);
+      }
+
+      let clerkUserId = null;
+      let verifiedEmail = null;
+      if (isValidUUID(token)) {
+        const nodeEnv = envOverrides?.NODE_ENV || (typeof process !== 'undefined' ? process.env.NODE_ENV : undefined);
+        if (nodeEnv === 'production') {
+          return errorResponse('Mock authentication is strictly disabled in production.', 401, corsHeaders);
+        }
+        clerkUserId = 'clerk_' + token;
+      } else {
+        try {
+          const verified = await verifyClerkToken(token, envOverrides);
+          clerkUserId = verified?.sub || null;
+          if (typeof verified?.email === 'string') {
+            verifiedEmail = verified.email.toLowerCase().trim();
+          } else if (typeof verified?.primary_email_address === 'string') {
+            verifiedEmail = verified.primary_email_address.toLowerCase().trim();
+          }
+        } catch (verifyErr) {
+          return errorResponse('Invalid token: ' + (verifyErr?.message || 'Verification failed'), 401, corsHeaders);
+        }
+      }
+
+      if (!clerkUserId) {
+        return errorResponse('Invalid token: missing subject claim (sub).', 401, corsHeaders);
+      }
+
+      let body = {};
+      try {
+        body = await req.json();
+      } catch {
+        // empty body ok
+      }
+
+      const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+      const fullName = typeof body?.fullName === 'string' ? body.fullName.trim() : (body?.full_name || 'Civic User');
+      const phoneNumber = typeof body?.phoneNumber === 'string' ? body.phoneNumber.trim() : null;
+
+      // Check if profile exists for this clerkUserId
+      const existing = await db.query(
+        'SELECT id, clerk_user_id, email, full_name, role, ward_id, is_active FROM profiles WHERE clerk_user_id = $1',
+        [clerkUserId]
+      );
+
+      if (existing.rows.length > 0) {
+        return jsonResponse({ status: 'success', data: existing.rows[0] }, 200, corsHeaders);
+      }
+
+      // Security hardening: Privileged roles cannot be self-assigned via unverified body payload.
+      // Admin role requires explicit verification from cryptographic token claims or webhook.
+      const isAdmin = Boolean(verifiedEmail && ADMIN_EMAILS.includes(verifiedEmail));
+      const role = isAdmin ? 'admin' : 'citizen';
+
+      const insertSql = `
+        INSERT INTO profiles (
+          clerk_user_id,
+          email,
+          full_name,
+          phone_number,
+          role,
+          is_active
+        )
+        VALUES ($1, $2, $3, $4, $5, TRUE)
+        ON CONFLICT (clerk_user_id) DO UPDATE
+        SET
+          email = EXCLUDED.email,
+          full_name = EXCLUDED.full_name,
+          updated_at = NOW()
+        RETURNING id, clerk_user_id, email, full_name, role, ward_id, is_active
+      `;
+
+      const inserted = await db.query(insertSql, [
+        clerkUserId,
+        email || ('user_' + clerkUserId + '@ecowatch.local'),
+        fullName,
+        phoneNumber,
+        role,
+      ]);
+
+      return jsonResponse({ status: 'success', data: inserted.rows[0] }, 200, corsHeaders);
+    }
 
     // ROUTE: POST /reports (Create report)
     if (req.method === 'POST' && !id) {
@@ -184,6 +291,7 @@ export async function handleRequest(
       const rawLimit = url.searchParams.get('limit') || '20';
       const ward_id = url.searchParams.get('ward_id');
       const category_id = url.searchParams.get('category_id');
+      const reporter_id = url.searchParams.get('reporter_id');
       const status = url.searchParams.get('status');
       const priority = url.searchParams.get('priority');
 
@@ -422,3 +530,4 @@ export async function handleRequest(
 if (typeof Deno !== 'undefined' && typeof (Deno as any).serve === 'function') {
   (Deno as any).serve((req: Request) => handleRequest(req));
 }
+
