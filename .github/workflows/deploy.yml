@@ -39,9 +39,6 @@ jobs:
     needs: validate-confirmation
     if: github.event.inputs.deploy_target == 'supabase_edge_functions'
     runs-on: ubuntu-latest
-    environment:
-      name: production
-      url: https://hcvvkufstsecrklodobo.supabase.co
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

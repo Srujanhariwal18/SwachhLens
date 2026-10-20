@@ -1,3 +1,4 @@
+declare const Deno: any;
 ﻿import { isValidUUID, handleCorsPreflight, buildCorsHeaders, jsonResponse, errorResponse } from '../_shared/cors.ts';
 import { authenticateRequest, verifyClerkToken } from '../_shared/auth.ts';
 
@@ -98,7 +99,7 @@ export async function handleRequest(
           } else if (typeof verified?.primary_email_address === 'string') {
             verifiedEmail = verified.primary_email_address.toLowerCase().trim();
           }
-        } catch (verifyErr) {
+        } catch (verifyErr: any) {
           return errorResponse('Invalid token: ' + (verifyErr?.message || 'Verification failed'), 401, corsHeaders);
         }
       }
@@ -107,7 +108,7 @@ export async function handleRequest(
         return errorResponse('Invalid token: missing subject claim (sub).', 401, corsHeaders);
       }
 
-      let body = {};
+      let body: any = {};
       try {
         body = await req.json();
       } catch {
