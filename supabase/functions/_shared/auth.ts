@@ -54,7 +54,16 @@ export async function verifyClerkToken(token: string, overrides?: Record<string,
     return customTokenVerifier(token, options);
   }
 
-  const clerk = await import('@clerk/backend');
+  let clerk: any;
+  try {
+    if (typeof Deno !== 'undefined') {
+      clerk = await import('npm:@clerk/backend@^3.25.0');
+    } else {
+      clerk = await import('@clerk/backend');
+    }
+  } catch {
+    clerk = await import('@clerk/backend');
+  }
   const verifyTokenFn = clerk.verifyToken || (clerk.default && (clerk.default as any).verifyToken);
   if (typeof verifyTokenFn !== 'function') {
     throw new Error('Clerk verifyToken function is not available.');

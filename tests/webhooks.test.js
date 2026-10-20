@@ -428,6 +428,100 @@ describe('POST /api/v1/webhooks/clerk', () => {
     assert.match(body.message, /Missing primary email address/i);
   });
 
+  test('user.created webhook with missing primary_email_address_id falls back to available email', async () => {
+    let capturedParams = [];
+    setPool({
+      query: async (sql, params) => {
+        capturedParams = params;
+        return {
+          rows: [
+            {
+              id: '11111111-1111-1111-1111-111111111111',
+              clerk_user_id: sampleClerkId,
+              email: params[1],
+              full_name: 'Fallback User',
+              role: 'citizen',
+              is_active: true,
+            },
+          ],
+        };
+      },
+      end: async () => {},
+    });
+
+    const payload = JSON.stringify({
+      type: 'user.created',
+      data: {
+        id: sampleClerkId,
+        email_addresses: [{ id: 'email_1', email_address: 'fallback@example.com' }],
+        primary_email_address_id: null,
+        first_name: 'Fallback',
+        last_name: 'User',
+      },
+    });
+
+    const headers = createSignedHeaders(payload);
+
+    const res = await fetch(`${baseUrl}/api/v1/webhooks/clerk`, {
+      method: 'POST',
+      headers,
+      body: payload,
+    });
+
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.status, 'success');
+    assert.equal(body.data.profile.email, 'fallback@example.com');
+    assert.equal(capturedParams[1], 'fallback@example.com');
+  });
+
+  test('user.created webhook with unmatched primary_email_address_id falls back to available email', async () => {
+    let capturedParams = [];
+    setPool({
+      query: async (sql, params) => {
+        capturedParams = params;
+        return {
+          rows: [
+            {
+              id: '11111111-1111-1111-1111-111111111111',
+              clerk_user_id: sampleClerkId,
+              email: params[1],
+              full_name: 'Unmatched User',
+              role: 'citizen',
+              is_active: true,
+            },
+          ],
+        };
+      },
+      end: async () => {},
+    });
+
+    const payload = JSON.stringify({
+      type: 'user.created',
+      data: {
+        id: sampleClerkId,
+        email_addresses: [{ id: 'email_other', email_address: 'unmatched@example.com' }],
+        primary_email_address_id: 'non_existent_id',
+        first_name: 'Unmatched',
+        last_name: 'User',
+      },
+    });
+
+    const headers = createSignedHeaders(payload);
+
+    const res = await fetch(`${baseUrl}/api/v1/webhooks/clerk`, {
+      method: 'POST',
+      headers,
+      body: payload,
+    });
+
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.status, 'success');
+    assert.equal(body.data.profile.email, 'unmatched@example.com');
+    assert.equal(capturedParams[1], 'unmatched@example.com');
+  });
+
   test('acknowledges unhandled webhook event types with 200 OK to prevent Clerk retry storms', async () => {
     const payload = JSON.stringify({
       type: 'session.created',

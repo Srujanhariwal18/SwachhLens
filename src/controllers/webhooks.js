@@ -63,11 +63,92 @@ export function verifyClerkWebhook(rawBody, headers, secret = process.env.CLERK_
 }
 
 /**
+ * Robustly resolve primary email address from various Clerk payload representations.
+ * Handles primary_email_address_id matching, unmatched fallback, string arrays,
+ * and top-level email properties. Returns null if no valid email is found.
+ * @param {Record<string, any>} data
+ * @returns {string | null}
+ */
+export function resolvePrimaryEmail(data) {
+  if (!data || typeof data !== 'object') {
+    return null;
+  }
+
+  const rawList = Array.isArray(data.email_addresses)
+    ? data.email_addresses
+    : (Array.isArray(data.emails) ? data.emails : []);
+
+  const primaryId = typeof data.primary_email_address_id === 'string'
+    ? data.primary_email_address_id.trim()
+    : (typeof data.primary_email_id === 'string' ? data.primary_email_id.trim() : null);
+
+  // 1. Try to find by primary_email_address_id
+  if (primaryId && rawList.length > 0) {
+    const match = rawList.find((item) => {
+      if (item && typeof item === 'object') {
+        const itemId = typeof item.id === 'string' ? item.id.trim() : null;
+        return itemId === primaryId;
+      }
+      return false;
+    });
+
+    if (match) {
+      const candidate = typeof match.email_address === 'string'
+        ? match.email_address
+        : (typeof match.email === 'string' ? match.email : null);
+      if (candidate && candidate.trim().includes('@')) {
+        return candidate.trim().toLowerCase();
+      }
+    }
+  }
+
+  // 2. Fall back to any valid email in rawList (handles unmatched primary ID or missing primary ID)
+  for (const item of rawList) {
+    let candidate = null;
+    if (typeof item === 'string') {
+      candidate = item;
+    } else if (item && typeof item === 'object') {
+      candidate = typeof item.email_address === 'string'
+        ? item.email_address
+        : (typeof item.email === 'string' ? item.email : null);
+    }
+    if (candidate && candidate.trim().includes('@')) {
+      return candidate.trim().toLowerCase();
+    }
+  }
+
+  // 3. Check direct primary_email_address on data
+  if (data.primary_email_address) {
+    if (typeof data.primary_email_address === 'string' && data.primary_email_address.trim().includes('@')) {
+      return data.primary_email_address.trim().toLowerCase();
+    }
+    if (typeof data.primary_email_address === 'object') {
+      const candidate = typeof data.primary_email_address.email_address === 'string'
+        ? data.primary_email_address.email_address
+        : (typeof data.primary_email_address.email === 'string' ? data.primary_email_address.email : null);
+      if (candidate && candidate.trim().includes('@')) {
+        return candidate.trim().toLowerCase();
+      }
+    }
+  }
+
+  // 4. Check top-level email_address or email
+  if (typeof data.email_address === 'string' && data.email_address.trim().includes('@')) {
+    return data.email_address.trim().toLowerCase();
+  }
+  if (typeof data.email === 'string' && data.email.trim().includes('@')) {
+    return data.email.trim().toLowerCase();
+  }
+
+  return null;
+}
+
+/**
  * Extract normalized user details from a Clerk webhook event.data payload.
  * @param {Record<string, any>} data
  * @returns {{ clerkUserId: string, email: string, fullName: string, phoneNumber: string | null }}
  */
-function extractClerkUserData(data) {
+export function extractClerkUserData(data) {
   const clerkUserId = data?.id;
   if (!clerkUserId || typeof clerkUserId !== 'string' || clerkUserId.trim().length === 0) {
     const err = new Error('Invalid webhook payload: Missing user ID.');
@@ -75,20 +156,7 @@ function extractClerkUserData(data) {
     throw err;
   }
 
-  const emailAddresses = Array.isArray(data.email_addresses) ? data.email_addresses : [];
-  let email = null;
-
-  if (data.primary_email_address_id) {
-    const primaryObj = emailAddresses.find((e) => e.id === data.primary_email_address_id);
-    if (primaryObj?.email_address) {
-      email = primaryObj.email_address.trim().toLowerCase();
-    }
-  }
-
-  if (!email && emailAddresses.length > 0 && emailAddresses[0]?.email_address) {
-    email = emailAddresses[0].email_address.trim().toLowerCase();
-  }
-
+  const email = resolvePrimaryEmail(data);
   if (!email) {
     const err = new Error('Invalid webhook payload: Missing primary email address.');
     err.statusCode = 400;
@@ -106,14 +174,19 @@ function extractClerkUserData(data) {
   let phoneNumber = null;
 
   if (data.primary_phone_number_id) {
-    const primaryPhone = phoneNumbers.find((p) => p.id === data.primary_phone_number_id);
+    const primaryPhone = phoneNumbers.find((p) => p && typeof p === 'object' && p.id === data.primary_phone_number_id);
     if (primaryPhone?.phone_number) {
       phoneNumber = primaryPhone.phone_number.trim();
     }
   }
 
-  if (!phoneNumber && phoneNumbers.length > 0 && phoneNumbers[0]?.phone_number) {
-    phoneNumber = phoneNumbers[0].phone_number.trim();
+  if (!phoneNumber && phoneNumbers.length > 0) {
+    const firstObj = phoneNumbers[0];
+    if (typeof firstObj === 'string') {
+      phoneNumber = firstObj.trim();
+    } else if (firstObj?.phone_number) {
+      phoneNumber = firstObj.phone_number.trim();
+    }
   }
 
   return {
@@ -260,6 +333,9 @@ export async function handleClerkWebhook(req, res, next) {
       },
     });
   } catch (err) {
+    if (err && err.statusCode && err.statusCode < 500) {
+      console.warn(`[webhooks] Webhook validation rejected (${err.statusCode}): ${err.message}`);
+    }
     next(err);
   }
 }
