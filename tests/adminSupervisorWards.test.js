@@ -892,7 +892,13 @@ describe('DELETE /api/v1/admin/supervisors/:supervisorId/wards/:wardId', () => {
 
 describe('Migration 011 Referential Integrity and Append-Only Trigger', () => {
   test('migration 011 defines ON DELETE RESTRICT on foreign keys and prohibits UPDATE/DELETE via trigger', () => {
-    const sql = fs.readFileSync('migrations/011_create_supervisor_ward_assignment_history.sql', 'utf8');
+    const migrationPath = [
+      'database/migrations/011_create_supervisor_ward_assignment_history.sql',
+      '../database/migrations/011_create_supervisor_ward_assignment_history.sql',
+      '../../database/migrations/011_create_supervisor_ward_assignment_history.sql',
+      'migrations/011_create_supervisor_ward_assignment_history.sql',
+    ].find((p) => fs.existsSync(p));
+    const sql = fs.readFileSync(migrationPath, 'utf8');
 
     // Check foreign keys exist and use ON DELETE RESTRICT
     assert.match(sql, /supervisor_id\s+UUID\s+NOT NULL\s+REFERENCES\s+profiles\(id\)\s+ON DELETE RESTRICT/i);

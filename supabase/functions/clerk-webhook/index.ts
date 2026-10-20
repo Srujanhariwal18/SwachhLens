@@ -76,7 +76,88 @@ export async function verifyClerkWebhook(
   }
 }
 
-function extractClerkUserData(data: Record<string, any>): {
+/**
+ * Robustly resolve primary email address from various Clerk payload representations.
+ * Handles primary_email_address_id matching, unmatched fallback, string arrays,
+ * and top-level email properties. Returns null if no valid email is found.
+ */
+export function resolvePrimaryEmail(data: Record<string, any>): string | null {
+  if (!data || typeof data !== 'object') {
+    return null;
+  }
+
+  const rawList = Array.isArray(data.email_addresses)
+    ? data.email_addresses
+    : (Array.isArray(data.emails) ? data.emails : []);
+
+  const primaryId = typeof data.primary_email_address_id === 'string'
+    ? data.primary_email_address_id.trim()
+    : (typeof data.primary_email_id === 'string' ? data.primary_email_id.trim() : null);
+
+  // 1. Try to find by primary_email_address_id
+  if (primaryId && rawList.length > 0) {
+    const match = rawList.find((item: any) => {
+      if (item && typeof item === 'object') {
+        const itemId = typeof item.id === 'string' ? item.id.trim() : null;
+        return itemId === primaryId;
+      }
+      return false;
+    });
+
+    if (match) {
+      const candidate = typeof match.email_address === 'string'
+        ? match.email_address
+        : (typeof match.email === 'string' ? match.email : null);
+      if (candidate && candidate.trim().includes('@')) {
+        return candidate.trim().toLowerCase();
+      }
+    }
+  }
+
+  // 2. Fall back to any valid email in rawList (handles unmatched primary ID or missing primary ID)
+  for (const item of rawList) {
+    let candidate: string | null = null;
+    if (typeof item === 'string') {
+      candidate = item;
+    } else if (item && typeof item === 'object') {
+      candidate = typeof item.email_address === 'string'
+        ? item.email_address
+        : (typeof item.email === 'string' ? item.email : null);
+    }
+    if (candidate && candidate.trim().includes('@')) {
+      return candidate.trim().toLowerCase();
+    }
+  }
+
+  // 3. Check direct primary_email_address on data
+  if (data.primary_email_address) {
+    if (typeof data.primary_email_address === 'string' && data.primary_email_address.trim().includes('@')) {
+      return data.primary_email_address.trim().toLowerCase();
+    }
+    if (typeof data.primary_email_address === 'object') {
+      const candidate = typeof data.primary_email_address.email_address === 'string'
+        ? data.primary_email_address.email_address
+        : (typeof data.primary_email_address.email === 'string' ? data.primary_email_address.email : null);
+      if (candidate && candidate.trim().includes('@')) {
+        return candidate.trim().toLowerCase();
+      }
+    }
+  }
+
+  // 4. Check top-level email_address or email
+  if (typeof data.email_address === 'string' && data.email_address.trim().includes('@')) {
+    return data.email_address.trim().toLowerCase();
+  }
+  if (typeof data.email === 'string' && data.email.trim().includes('@')) {
+    return data.email.trim().toLowerCase();
+  }
+
+  return null;
+}
+
+export const ADMIN_EMAILS = ['srujanhariwal464@gmail.com'];
+
+export function extractClerkUserData(data: Record<string, any>): {
   clerkUserId: string;
   email: string;
   fullName: string;
@@ -89,20 +170,7 @@ function extractClerkUserData(data: Record<string, any>): {
     throw err;
   }
 
-  const emailAddresses = Array.isArray(data.email_addresses) ? data.email_addresses : [];
-  let email: string | null = null;
-
-  if (data.primary_email_address_id) {
-    const primaryObj = emailAddresses.find((e: any) => e.id === data.primary_email_address_id);
-    if (primaryObj?.email_address) {
-      email = primaryObj.email_address.trim().toLowerCase();
-    }
-  }
-
-  if (!email && emailAddresses.length > 0 && emailAddresses[0]?.email_address) {
-    email = emailAddresses[0].email_address.trim().toLowerCase();
-  }
-
+  const email = resolvePrimaryEmail(data);
   if (!email) {
     const err: any = new Error('Invalid webhook payload: Missing primary email address.');
     err.statusCode = 400;
@@ -120,14 +188,19 @@ function extractClerkUserData(data: Record<string, any>): {
   let phoneNumber: string | null = null;
 
   if (data.primary_phone_number_id) {
-    const primaryPhone = phoneNumbers.find((p: any) => p.id === data.primary_phone_number_id);
+    const primaryPhone = phoneNumbers.find((p: any) => p && typeof p === 'object' && p.id === data.primary_phone_number_id);
     if (primaryPhone?.phone_number) {
       phoneNumber = primaryPhone.phone_number.trim();
     }
   }
 
-  if (!phoneNumber && phoneNumbers.length > 0 && phoneNumbers[0]?.phone_number) {
-    phoneNumber = phoneNumbers[0].phone_number.trim();
+  if (!phoneNumber && phoneNumbers.length > 0) {
+    const firstObj = phoneNumbers[0];
+    if (typeof firstObj === 'string') {
+      phoneNumber = firstObj.trim();
+    } else if (firstObj?.phone_number) {
+      phoneNumber = firstObj.phone_number.trim();
+    }
   }
 
   return {
@@ -138,8 +211,56 @@ function extractClerkUserData(data: Record<string, any>): {
   };
 }
 
-async function handleUserCreated(db: DbClient, data: Record<string, any>) {
+async function handleUserCreated(getDb: () => Promise<DbClient>, data: Record<string, any>) {
   const { clerkUserId, email, fullName, phoneNumber } = extractClerkUserData(data);
+  const db = await getDb();
+  const isAdmin = ADMIN_EMAILS.includes(email.toLowerCase());
+
+  if (isAdmin) {
+    const existing = await db.query(
+      'SELECT id FROM profiles WHERE LOWER(TRIM(email)) = LOWER(TRIM($1)) LIMIT 1',
+      [email]
+    );
+
+    if (existing.rows && existing.rows.length > 0) {
+      const updateSql = `
+        UPDATE profiles
+        SET
+          clerk_user_id = $1,
+          full_name = $2,
+          phone_number = COALESCE($3, phone_number),
+          role = 'admin',
+          is_active = TRUE,
+          updated_at = NOW()
+        WHERE id = $4
+        RETURNING id, clerk_user_id, email, full_name, role, ward_id, is_active
+      `;
+      const result = await db.query(updateSql, [clerkUserId, fullName, phoneNumber, existing.rows[0].id]);
+      return result.rows[0];
+    }
+
+    const insertAdminSql = `
+      INSERT INTO profiles (
+        clerk_user_id,
+        email,
+        full_name,
+        phone_number,
+        role,
+        is_active
+      )
+      VALUES ($1, $2, $3, $4, 'admin', TRUE)
+      ON CONFLICT (clerk_user_id) DO UPDATE
+      SET
+        email = EXCLUDED.email,
+        full_name = EXCLUDED.full_name,
+        phone_number = COALESCE(EXCLUDED.phone_number, profiles.phone_number),
+        role = 'admin',
+        updated_at = NOW()
+      RETURNING id, clerk_user_id, email, full_name, role, ward_id, is_active
+    `;
+    const result = await db.query(insertAdminSql, [clerkUserId, email, fullName, phoneNumber]);
+    return result.rows[0];
+  }
 
   // Security: New Clerk users ALWAYS receive default role 'citizen'.
   // Even if untrusted metadata contains a role, it is never granted here.
@@ -167,8 +288,29 @@ async function handleUserCreated(db: DbClient, data: Record<string, any>) {
   return result.rows[0];
 }
 
-async function handleUserUpdated(db: DbClient, data: Record<string, any>) {
+async function handleUserUpdated(getDb: () => Promise<DbClient>, data: Record<string, any>) {
   const { clerkUserId, email, fullName, phoneNumber } = extractClerkUserData(data);
+  const db = await getDb();
+  const isAdmin = ADMIN_EMAILS.includes(email.toLowerCase());
+
+  if (isAdmin) {
+    const updateAdminSql = `
+      UPDATE profiles
+      SET
+        email = $2,
+        full_name = $3,
+        phone_number = COALESCE($4, phone_number),
+        role = 'admin',
+        updated_at = NOW()
+      WHERE clerk_user_id = $1
+      RETURNING id, clerk_user_id, email, full_name, role, ward_id, is_active
+    `;
+    const result = await db.query(updateAdminSql, [clerkUserId, email, fullName, phoneNumber]);
+    if (result.rows.length === 0) {
+      return handleUserCreated(getDb, data);
+    }
+    return result.rows[0];
+  }
 
   const updateSql = `
     UPDATE profiles
@@ -185,19 +327,20 @@ async function handleUserUpdated(db: DbClient, data: Record<string, any>) {
   const result = await db.query(updateSql, [clerkUserId, email, fullName, phoneNumber]);
 
   if (result.rows.length === 0) {
-    return handleUserCreated(db, data);
+    return handleUserCreated(getDb, data);
   }
 
   return result.rows[0];
 }
 
-async function handleUserDeleted(db: DbClient, data: Record<string, any>) {
+async function handleUserDeleted(getDb: () => Promise<DbClient>, data: Record<string, any>) {
   const clerkUserId = data?.id;
   if (!clerkUserId || typeof clerkUserId !== 'string' || clerkUserId.trim().length === 0) {
     const err: any = new Error('Invalid webhook payload: Missing user ID for user.deleted event.');
     err.statusCode = 400;
     throw err;
   }
+  const db = await getDb();
 
   const deactivateSql = `
     UPDATE profiles
@@ -241,18 +384,26 @@ export async function handleRequest(
       return errorResponse('Invalid webhook payload: Missing event type.', 400, corsHeaders);
     }
 
-    const db = dbClientOverride || (await getDbClient(envOverrides));
+    let resolvedDb: DbClient | null = null;
+    const getDb = async (): Promise<DbClient> => {
+      if (dbClientOverride) return dbClientOverride;
+      if (!resolvedDb) {
+        resolvedDb = await getDbClient(envOverrides);
+      }
+      return resolvedDb;
+    };
+
     let resultData: any = null;
 
     switch (event.type) {
       case 'user.created':
-        resultData = await handleUserCreated(db, event.data || {});
+        resultData = await handleUserCreated(getDb, event.data || {});
         break;
       case 'user.updated':
-        resultData = await handleUserUpdated(db, event.data || {});
+        resultData = await handleUserUpdated(getDb, event.data || {});
         break;
       case 'user.deleted':
-        resultData = await handleUserDeleted(db, event.data || {});
+        resultData = await handleUserDeleted(getDb, event.data || {});
         break;
       default:
         // Acknowledge unhandled event types gracefully
@@ -276,7 +427,13 @@ export async function handleRequest(
     const statusCode = typeof err.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600
       ? err.statusCode
       : 500;
-    console.error('Unhandled Supabase Edge Function error [clerk-webhook]:', err?.message || 'Internal Server Error');
+
+    if (statusCode < 500) {
+      console.warn(`[clerk-webhook] Webhook request validation rejected (${statusCode}): ${err?.message || 'Bad Request'}`);
+    } else {
+      console.error('Unhandled Supabase Edge Function error [clerk-webhook]:', err?.message || 'Internal Server Error');
+    }
+
     return errorResponse(statusCode === 500 ? 'Internal Server Error' : err.message, statusCode, corsHeaders);
   }
 }

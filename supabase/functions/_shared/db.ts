@@ -47,7 +47,12 @@ export async function getDbClient(envOverrides?: Record<string, string>): Promis
   // Deno / Supabase Edge Runtime: use postgres.js
   if (typeof Deno !== 'undefined') {
     try {
-      const postgresModule = await import('postgres');
+      let postgresModule: any;
+      try {
+        postgresModule = await import('npm:postgres@^3.4.4');
+      } catch {
+        postgresModule = await import('postgres');
+      }
       const postgresFn = postgresModule.default || postgresModule;
       if (!cachedPostgresSql) {
         cachedPostgresSql = postgresFn(connectionString, {
@@ -74,8 +79,9 @@ export async function getDbClient(envOverrides?: Record<string, string>): Promis
         },
       };
       return cachedClient;
-    } catch {
-      throw new Error('Failed to initialize database connection in Edge Runtime');
+    } catch (err: any) {
+      console.error('Edge Runtime DB initialization error:', err?.message || err);
+      throw new Error(`Failed to initialize database connection in Edge Runtime: ${err?.message || 'Unknown error'}`);
     }
   }
 
@@ -146,7 +152,12 @@ export async function withTransaction<T>(
   }
 
   if (typeof Deno !== 'undefined') {
-    const postgresModule = await import('postgres');
+    let postgresModule: any;
+    try {
+      postgresModule = await import('npm:postgres@^3.4.4');
+    } catch {
+      postgresModule = await import('postgres');
+    }
     const postgresFn = postgresModule.default || postgresModule;
     if (!cachedPostgresSql) {
       cachedPostgresSql = postgresFn(connectionString, {

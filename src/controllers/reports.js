@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+﻿import { randomBytes } from 'node:crypto';
 import { query, withTransaction } from '../config/database.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -658,3 +658,129 @@ export async function updateReportStatus(req, res, next) {
     next(err);
   }
 }
+const ADMIN_EMAILS = ['srujanhariwal464@gmail.com', 'admin@ecowatch.com'];
+
+/**
+ * GET /api/v1/reports/me
+ * Return current authenticated user profile.
+ */
+export async function getCurrentProfile(req, res, next) {
+  try {
+    const actor = req.user;
+    if (!actor || !actor.id) {
+      const err = new Error('Authentication required. Valid authenticated credentials are required.');
+      err.statusCode = 401;
+      return next(err);
+    }
+
+    const result = await query(
+      'SELECT id, clerk_user_id, email, full_name, role, ward_id, is_active, created_at, updated_at FROM profiles WHERE id = $1',
+      [actor.id]
+    );
+
+    if (result.rows.length === 0) {
+      const err = new Error('User profile not found.');
+      err.statusCode = 404;
+      return next(err);
+    }
+
+    res.status(200).json({
+      status: 'success',
+      data: result.rows[0],
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * POST /api/v1/reports/sync-profile
+ * Idempotently establish or fetch user profile from verified Clerk token.
+ */
+export async function syncProfile(req, res, next) {
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader) {
+      const err = new Error('Authentication required.');
+      err.statusCode = 401;
+      return next(err);
+    }
+
+    let clerkUserId = null;
+    let verifiedEmail = null;
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    if (isValidUUID(token) && process.env.NODE_ENV !== 'production') {
+      clerkUserId = 'clerk_' + token;
+    } else {
+      const { verifyClerkToken } = await import('../middlewares/auth.js');
+      const verified = await verifyClerkToken(token);
+      clerkUserId = verified?.sub || null;
+      if (typeof verified?.email === 'string') {
+        verifiedEmail = verified.email.toLowerCase().trim();
+      } else if (typeof verified?.primary_email_address === 'string') {
+        verifiedEmail = verified.primary_email_address.toLowerCase().trim();
+      }
+    }
+
+    if (!clerkUserId) {
+      const err = new Error('Invalid token: missing subject claim.');
+      err.statusCode = 401;
+      return next(err);
+    }
+
+    const email = (req.body?.email || '').trim().toLowerCase();
+    const fullName = (req.body?.fullName || req.body?.full_name || 'Civic User').trim();
+    const phoneNumber = req.body?.phoneNumber || req.body?.phone_number || null;
+
+    const existing = await query(
+      'SELECT id, clerk_user_id, email, full_name, role, ward_id, is_active, created_at, updated_at FROM profiles WHERE clerk_user_id = $1',
+      [clerkUserId]
+    );
+
+    if (existing.rows.length > 0) {
+      return res.status(200).json({
+        status: 'success',
+        data: existing.rows[0],
+      });
+    }
+
+    // Security hardening: Privileged roles cannot be self-assigned via unverified body payload.
+    // Admin role requires explicit verification from cryptographic token claims or webhook.
+    const isAdmin = Boolean(verifiedEmail && ADMIN_EMAILS.includes(verifiedEmail));
+    const assignedRole = isAdmin ? 'admin' : 'citizen';
+
+    const insertSql = `
+      INSERT INTO profiles (
+        clerk_user_id,
+        email,
+        full_name,
+        phone_number,
+        role,
+        is_active
+      )
+      VALUES ($1, $2, $3, $4, $5, TRUE)
+      ON CONFLICT (clerk_user_id) DO UPDATE
+      SET
+        email = EXCLUDED.email,
+        full_name = EXCLUDED.full_name,
+        updated_at = NOW()
+      RETURNING id, clerk_user_id, email, full_name, role, ward_id, is_active, created_at, updated_at
+    `;
+
+    const inserted = await query(insertSql, [
+      clerkUserId,
+      email || ('user_' + clerkUserId + '@ecowatch.local'),
+      fullName,
+      phoneNumber,
+      assignedRole,
+    ]);
+
+    res.status(200).json({
+      status: 'success',
+      data: inserted.rows[0],
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+

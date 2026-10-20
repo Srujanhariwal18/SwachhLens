@@ -1,7 +1,7 @@
 import { handleCorsPreflight, buildCorsHeaders, jsonResponse, errorResponse } from '../_shared/cors.ts';
 import { authenticateRequest } from '../_shared/auth.ts';
 import { getDbClient, type DbClient } from '../_shared/db.ts';
-import { formatAssignmentRow } from '../driver-assignment-details/index.ts';
+import { formatAssignmentRow } from '../_shared/assignmentFormat.ts';
 
 export const ALLOWED_DASHBOARD_STATUSES = new Set([
   'assigned',

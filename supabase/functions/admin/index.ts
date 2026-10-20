@@ -117,6 +117,40 @@ export async function handleRequest(
   try {
     const url = new URL(req.url);
     const { resource, supervisorId, subResource, wardId: pathWardId } = parseAdminPath(url);
+    const db = dbClientOverride || (await getDbClient(envOverrides));
+
+    // ROUTE: GET /admin/workers (List real sanitation drivers and supervisors)
+    if (resource === 'workers') {
+      if (req.method !== 'GET') {
+        return errorResponse('Method Not Allowed', 405, corsHeaders);
+      }
+      const { profile, error: authError } = await authenticateRequest(req, envOverrides, dbClientOverride);
+      if (authError || !profile) {
+        const errStatus = authError ? authError.status : 401;
+        const errBody = authError ? await authError.json() : { message: 'Authentication required.' };
+        return jsonResponse(errBody, errStatus, corsHeaders);
+      }
+      if (profile.role !== 'admin') {
+        return errorResponse('Forbidden. Only administrators can view personnel.', 403, corsHeaders);
+      }
+      const workersResult = await db.query(
+        `SELECT
+           p.id,
+           p.full_name,
+           p.email,
+           p.role,
+           p.phone_number,
+           p.ward_id,
+           w.name AS ward_name,
+           p.is_active,
+           p.created_at
+         FROM profiles p
+         LEFT JOIN wards w ON p.ward_id = w.id
+         WHERE p.role IN ('driver', 'supervisor')
+         ORDER BY p.full_name ASC`
+      );
+      return jsonResponse({ status: 'success', data: workersResult.rows }, 200, corsHeaders);
+    }
 
     if (resource !== 'supervisors' || !supervisorId || subResource !== 'wards') {
       return errorResponse('Not Found', 404, corsHeaders);
@@ -129,7 +163,6 @@ export async function handleRequest(
       return jsonResponse(errBody, errStatus, corsHeaders);
     }
 
-    const db = dbClientOverride || (await getDbClient(envOverrides));
 
     // ROUTE: GET /admin/supervisors/:supervisorId/wards
     if (req.method === 'GET' && !pathWardId) {
