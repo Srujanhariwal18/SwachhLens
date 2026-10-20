@@ -29,6 +29,7 @@ const sampleReporterId = '22222222-2222-2222-2222-222222222222';
 const sampleCategoryId = '33333333-3333-3333-3333-333333333333';
 const sampleBinId = '44444444-4444-4444-4444-444444444444';
 const sampleReportId = '55555555-5555-5555-5555-555555555555';
+const sampleStaffId = '66666666-6666-6666-6666-666666666666';
 
 describe('POST /api/v1/reports', () => {
   const validPayload = {
@@ -391,5 +392,310 @@ describe('GET /api/v1/reports/:id', () => {
     assert.equal(body.status, 'error');
     assert.equal(body.message, 'Internal Server Error');
     assert.equal(JSON.stringify(body).includes('pass_123'), false);
+  });
+});
+
+describe('PATCH /api/v1/reports/:id/status', () => {
+  const permittedTransitions = [
+    { from: 'submitted', to: 'verified', reason: 'Verified on-site by supervisor' },
+    { from: 'submitted', to: 'rejected', reason: 'Duplicate report of same site' },
+    { from: 'verified', to: 'assigned', reason: 'Dispatched vehicle KA-01-E-1001' },
+    { from: 'verified', to: 'rejected', reason: 'Site already cleared upon inspection' },
+    { from: 'assigned', to: 'in_progress', reason: 'Driver started collection route' },
+    { from: 'in_progress', to: 'resolved', reason: 'Collection completed and verified' },
+  ];
+
+  for (const { from, to, reason } of permittedTransitions) {
+    test(`permits transition from '${from}' to '${to}' and records audit history`, async () => {
+      const queries = [];
+      let clientReleased = false;
+
+      const mockUpdatedReport = {
+        id: sampleReportId,
+        report_number: 'REP-20261020-0001',
+        reporter_id: sampleReporterId,
+        ward_id: sampleWardId,
+        status: to,
+        resolved_at: to === 'resolved' ? '2026-10-20T10:00:00.000Z' : null,
+        updated_at: '2026-10-20T10:00:00.000Z',
+      };
+
+      const mockClient = {
+        query: async (sql, params) => {
+          queries.push({ sql: sql.trim(), params });
+          if (sql.includes('SELECT id, status, deleted_at FROM waste_reports') && sql.includes('FOR UPDATE')) {
+            return { rows: [{ id: sampleReportId, status: from, deleted_at: null }] };
+          }
+          if (sql.includes('UPDATE waste_reports')) {
+            return { rows: [mockUpdatedReport], rowCount: 1 };
+          }
+          if (sql.includes('INSERT INTO report_status_history')) {
+            return { rows: [] };
+          }
+          return { rows: [] };
+        },
+        release: () => {
+          clientReleased = true;
+        },
+      };
+
+      setPool({
+        connect: async () => mockClient,
+        end: async () => {},
+      });
+
+      const res = await fetch(`${baseUrl}/api/v1/reports/${sampleReportId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: to,
+          reason,
+          changed_by: sampleStaffId,
+        }),
+      });
+
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.status, 'success');
+      assert.equal(body.data.status, to);
+      if (to === 'resolved') {
+        assert.ok(body.data.resolved_at);
+      }
+
+      // Verify row locking and audit history insertion
+      assert.ok(queries.some((q) => q.sql.includes('FOR UPDATE')));
+      const historyCall = queries.find((q) => q.sql.includes('INSERT INTO report_status_history'));
+      assert.ok(historyCall, 'Audit history insert must be executed');
+      assert.deepEqual(historyCall.params, [sampleReportId, from, to, sampleStaffId, reason]);
+      assert.equal(clientReleased, true);
+    });
+  }
+
+  const forbiddenTransitions = [
+    { from: 'submitted', to: 'in_progress' },
+    { from: 'submitted', to: 'resolved' },
+    { from: 'verified', to: 'submitted' },
+    { from: 'verified', to: 'resolved' },
+    { from: 'assigned', to: 'verified' }, // explicitly forbidden on this endpoint
+    { from: 'assigned', to: 'resolved' },
+    { from: 'in_progress', to: 'verified' },
+    { from: 'in_progress', to: 'rejected' },
+    { from: 'resolved', to: 'in_progress' }, // terminal status
+    { from: 'rejected', to: 'verified' }, // terminal status
+  ];
+
+  for (const { from, to } of forbiddenTransitions) {
+    test(`rejects forbidden transition from '${from}' to '${to}' with HTTP 409 Conflict`, async () => {
+      const mockClient = {
+        query: async (sql) => {
+          if (sql.includes('SELECT id, status, deleted_at FROM waste_reports')) {
+            return { rows: [{ id: sampleReportId, status: from, deleted_at: null }] };
+          }
+          return { rows: [] };
+        },
+        release: () => {},
+      };
+
+      setPool({
+        connect: async () => mockClient,
+        end: async () => {},
+      });
+
+      const res = await fetch(`${baseUrl}/api/v1/reports/${sampleReportId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: to,
+          reason: 'Test transition',
+        }),
+      });
+
+      assert.equal(res.status, 409);
+      const body = await res.json();
+      assert.equal(body.status, 'error');
+      assert.match(body.message, new RegExp(`Cannot transition report from '${from}' to '${to}'`, 'i'));
+    });
+  }
+
+  test('returns 400 when rejecting without a reason', async () => {
+    const invalidBodies = [
+      { status: 'rejected' },
+      { status: 'rejected', reason: '' },
+      { status: 'rejected', reason: '   ' },
+    ];
+
+    for (const body of invalidBodies) {
+      const res = await fetch(`${baseUrl}/api/v1/reports/${sampleReportId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      assert.equal(res.status, 400);
+      const resBody = await res.json();
+      assert.equal(resBody.status, 'error');
+      assert.match(resBody.message, /reason is required when rejecting/i);
+    }
+  });
+
+  test('returns 400 for invalid report ID or invalid status values', async () => {
+    const invalidCalls = [
+      { id: 'not-a-uuid', body: { status: 'verified' }, expected: /invalid report id format/i },
+      { id: sampleReportId, body: { status: 'invalid_status' }, expected: /invalid status/i },
+      { id: sampleReportId, body: {}, expected: /invalid or missing status/i },
+      { id: sampleReportId, body: { status: 'verified', changed_by: 'bad-uuid' }, expected: /invalid changed_by format/i },
+    ];
+
+    for (const { id, body, expected } of invalidCalls) {
+      const res = await fetch(`${baseUrl}/api/v1/reports/${id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      assert.equal(res.status, 400);
+      const resBody = await res.json();
+      assert.equal(resBody.status, 'error');
+      assert.match(resBody.message, expected);
+    }
+  });
+
+  test('returns 404 when report does not exist or is soft-deleted', async () => {
+    // Non-existent report
+    let mockClient = {
+      query: async (sql) => {
+        if (sql.includes('SELECT id, status, deleted_at FROM waste_reports')) {
+          return { rows: [] };
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+
+    setPool({
+      connect: async () => mockClient,
+      end: async () => {},
+    });
+
+    const res404 = await fetch(`${baseUrl}/api/v1/reports/${sampleReportId}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'verified' }),
+    });
+    assert.equal(res404.status, 404);
+
+    // Soft-deleted report
+    mockClient = {
+      query: async (sql) => {
+        if (sql.includes('SELECT id, status, deleted_at FROM waste_reports')) {
+          return { rows: [{ id: sampleReportId, status: 'submitted', deleted_at: '2026-10-20T00:00:00.000Z' }] };
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+
+    setPool({
+      connect: async () => mockClient,
+      end: async () => {},
+    });
+
+    const resSoftDeleted = await fetch(`${baseUrl}/api/v1/reports/${sampleReportId}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'verified' }),
+    });
+    assert.equal(resSoftDeleted.status, 404);
+  });
+
+  test('returns 409 Conflict when concurrent modification causes 0 rows updated', async () => {
+    const mockClient = {
+      query: async (sql) => {
+        if (sql.includes('SELECT id, status, deleted_at FROM waste_reports')) {
+          return { rows: [{ id: sampleReportId, status: 'submitted', deleted_at: null }] };
+        }
+        if (sql.includes('UPDATE waste_reports')) {
+          // Simulate concurrent process having already changed the status
+          return { rows: [], rowCount: 0 };
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+
+    setPool({
+      connect: async () => mockClient,
+      end: async () => {},
+    });
+
+    const res = await fetch(`${baseUrl}/api/v1/reports/${sampleReportId}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'verified' }),
+    });
+
+    assert.equal(res.status, 409);
+    const body = await res.json();
+    assert.equal(body.status, 'error');
+    assert.match(body.message, /Concurrent status modification detected/i);
+  });
+
+  test('rolls back transaction on audit history insert failure', async () => {
+    const queries = [];
+
+    const mockClient = {
+      query: async (sql) => {
+        queries.push(sql.trim());
+        if (sql.includes('SELECT id, status, deleted_at FROM waste_reports')) {
+          return { rows: [{ id: sampleReportId, status: 'submitted', deleted_at: null }] };
+        }
+        if (sql.includes('UPDATE waste_reports')) {
+          return { rows: [{ id: sampleReportId, status: 'verified' }], rowCount: 1 };
+        }
+        if (sql.includes('INSERT INTO report_status_history')) {
+          throw new Error('Audit history disk full: secret_db_path');
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+
+    setPool({
+      connect: async () => mockClient,
+      end: async () => {},
+    });
+
+    const res = await fetch(`${baseUrl}/api/v1/reports/${sampleReportId}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'verified' }),
+    });
+
+    assert.equal(res.status, 500);
+    const body = await res.json();
+    assert.equal(body.status, 'error');
+    assert.equal(body.message, 'Internal Server Error');
+    assert.equal(JSON.stringify(body).includes('secret_db_path'), false);
+    assert.ok(queries.includes('ROLLBACK'), 'Transaction must execute ROLLBACK on failure');
+  });
+
+  test('rejects unauthenticated status change in production environment', async () => {
+    const originalEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+
+    try {
+      const res = await fetch(`${baseUrl}/api/v1/reports/${sampleReportId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'verified' }),
+      });
+
+      assert.equal(res.status, 401);
+      const body = await res.json();
+      assert.equal(body.status, 'error');
+      assert.match(body.message, /Authentication required/i);
+    } finally {
+      process.env.NODE_ENV = originalEnv;
+    }
   });
 });

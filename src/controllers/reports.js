@@ -25,6 +25,29 @@ const ALLOWED_PRIORITIES = new Set(['low', 'medium', 'high', 'urgent']);
 const ALLOWED_STATUSES = new Set(['submitted', 'verified', 'assigned', 'in_progress', 'resolved', 'rejected']);
 
 /**
+ * Allowed status transitions for the waste report lifecycle.
+ *
+ * Permitted transitions:
+ *   submitted   -> verified, rejected
+ *   verified    -> assigned, rejected
+ *   assigned    -> in_progress
+ *   in_progress -> resolved
+ *
+ * Terminal statuses: resolved, rejected (no further transitions permitted).
+ *
+ * Note: 'assigned -> verified' is part of the assignment-cancellation workflow
+ * and is explicitly forbidden as an unrestricted status update on this endpoint.
+ */
+export const ALLOWED_STATUS_TRANSITIONS = {
+  submitted: new Set(['verified', 'rejected']),
+  verified: new Set(['assigned', 'rejected']),
+  assigned: new Set(['in_progress']),
+  in_progress: new Set(['resolved']),
+  resolved: new Set([]),
+  rejected: new Set([]),
+};
+
+/**
  * Create a new waste report.
  * Atomically inserts the report and its initial status history entry.
  */
@@ -432,6 +455,204 @@ export async function getReportById(req, res, next) {
     res.status(200).json({
       status: 'success',
       data: result.rows[0],
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Update report status adhering to the permitted transition matrix.
+ * Atomically updates waste_reports and records audit history in report_status_history.
+ * Uses SELECT ... FOR UPDATE and conditional updates to safeguard against race conditions.
+ */
+export async function updateReportStatus(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { status: requestedStatus, reason } = req.body || {};
+
+    // 1. Validate report ID format
+    if (!isValidUUID(id)) {
+      const err = new Error('Invalid report ID format. Expected a valid UUID.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    // 2. Validate requested status
+    if (typeof requestedStatus !== 'string') {
+      const err = new Error(
+        `Invalid or missing status. Allowed values: ${[...ALLOWED_STATUSES].join(', ')}.`
+      );
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const newStatus = requestedStatus.trim().toLowerCase();
+    if (!ALLOWED_STATUSES.has(newStatus)) {
+      const err = new Error(
+        `Invalid status. Allowed values: ${[...ALLOWED_STATUSES].join(', ')}.`
+      );
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    // 3. Validate rejection reason when rejecting
+    if (newStatus === 'rejected') {
+      if (typeof reason !== 'string' || reason.trim().length === 0) {
+        const err = new Error('A non-empty reason is required when rejecting a report.');
+        err.statusCode = 400;
+        return next(err);
+      }
+    }
+
+    const trimmedReason = typeof reason === 'string' && reason.trim().length > 0 ? reason.trim() : null;
+
+    // 4. Identity safeguards (Phase 3)
+    // Production strictly requires authenticated identity; dev/test allows fallback actor ID.
+    let actorId = req.user?.id;
+    if (!actorId) {
+      if (process.env.NODE_ENV === 'production') {
+        const authErr = new Error('Authentication required. Status changes require verified staff/supervisor authentication.');
+        authErr.statusCode = 401;
+        return next(authErr);
+      }
+      actorId = req.body?.changed_by;
+    }
+
+    if (actorId && !isValidUUID(actorId)) {
+      const err = new Error('Invalid changed_by format. Expected a valid UUID.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    // 5. Atomic state transition using row-level locking
+    const updatedReport = await withTransaction(async (client) => {
+      // Lock the report row for update to serialize concurrent transitions
+      const selectSql = `
+        SELECT id, status, deleted_at FROM waste_reports
+        WHERE id = $1
+        FOR UPDATE
+      `;
+      const selectResult = await client.query(selectSql, [id]);
+
+      if (selectResult.rows.length === 0) {
+        const err = new Error('Waste report not found');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      const currentReport = selectResult.rows[0];
+
+      // Exclude soft-deleted reports
+      if (currentReport.deleted_at !== null) {
+        const err = new Error('Waste report not found');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      const currentStatus = currentReport.status;
+      const allowedNextStatuses = ALLOWED_STATUS_TRANSITIONS[currentStatus];
+
+      if (!allowedNextStatuses || !allowedNextStatuses.has(newStatus)) {
+        const err = new Error(
+          `Cannot transition report from '${currentStatus}' to '${newStatus}'. Permitted transitions from '${currentStatus}': ${
+            allowedNextStatuses && allowedNextStatuses.size > 0 ? [...allowedNextStatuses].join(', ') : 'none (terminal status)'
+          }.`
+        );
+        err.statusCode = 409;
+        throw err;
+      }
+
+      // Update waste_reports with conditional status match
+      let updateSql;
+      let updateParams;
+
+      if (newStatus === 'resolved') {
+        updateSql = `
+          UPDATE waste_reports
+          SET status = $1, resolved_at = NOW(), updated_at = NOW()
+          WHERE id = $2 AND status = $3 AND deleted_at IS NULL
+          RETURNING
+            id,
+            report_number,
+            reporter_id,
+            ward_id,
+            bin_id,
+            category_id,
+            latitude,
+            longitude,
+            address_description,
+            description,
+            photo_url,
+            status,
+            priority,
+            resolved_at,
+            created_at,
+            updated_at
+        `;
+        updateParams = [newStatus, id, currentStatus];
+      } else {
+        updateSql = `
+          UPDATE waste_reports
+          SET status = $1, updated_at = NOW()
+          WHERE id = $2 AND status = $3 AND deleted_at IS NULL
+          RETURNING
+            id,
+            report_number,
+            reporter_id,
+            ward_id,
+            bin_id,
+            category_id,
+            latitude,
+            longitude,
+            address_description,
+            description,
+            photo_url,
+            status,
+            priority,
+            resolved_at,
+            created_at,
+            updated_at
+        `;
+        updateParams = [newStatus, id, currentStatus];
+      }
+
+      const updateResult = await client.query(updateSql, updateParams);
+
+      if (updateResult.rows.length === 0) {
+        const conflictErr = new Error('Concurrent status modification detected. Please re-fetch the report and try again.');
+        conflictErr.statusCode = 409;
+        throw conflictErr;
+      }
+
+      const report = updateResult.rows[0];
+
+      // Insert audit history entry (compatible with prevent_audit_tampering append-only trigger)
+      const historySql = `
+        INSERT INTO report_status_history (
+          report_id,
+          previous_status,
+          new_status,
+          changed_by,
+          reason
+        )
+        VALUES ($1, $2, $3, $4, $5)
+      `;
+
+      await client.query(historySql, [
+        report.id,
+        currentStatus,
+        newStatus,
+        actorId || null,
+        trimmedReason || `Status changed from ${currentStatus} to ${newStatus}`,
+      ]);
+
+      return report;
+    });
+
+    res.status(200).json({
+      status: 'success',
+      data: updatedReport,
     });
   } catch (err) {
     next(err);
