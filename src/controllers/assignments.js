@@ -633,6 +633,12 @@ export async function startAssignment(req, res, next) {
       const assignment = asnResult.rows[0];
 
       // Step B: Authorization verification
+      if (actor.role === 'citizen' || actor.is_active === false) {
+        const err = new Error('Forbidden. You are not authorized to start this assignment.');
+        err.statusCode = 403;
+        throw err;
+      }
+
       const isAssignedDriver = actor.id === assignment.driver_id;
       let isStaff = actor.role === 'supervisor' || actor.role === 'admin';
 
@@ -839,6 +845,12 @@ export async function completeAssignment(req, res, next) {
       const assignment = asnResult.rows[0];
 
       // Step B: Authorization verification
+      if (actor.role === 'citizen' || actor.is_active === false) {
+        const err = new Error('Forbidden. You are not authorized to complete this assignment.');
+        err.statusCode = 403;
+        throw err;
+      }
+
       const isAssignedDriver = actor.id === assignment.driver_id;
       let isStaff = actor.role === 'supervisor' || actor.role === 'admin';
 

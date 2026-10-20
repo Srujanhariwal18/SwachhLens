@@ -1,9 +1,10 @@
-﻿import 'dotenv/config';
+import 'dotenv/config';
 import app, { mountReadiness } from './app.js';
 import { closePool, checkConnection } from './config/database.js';
 import { createShutdownHandler } from './shutdown.js';
 
 const PORT = Number(process.env.PORT) || 3000;
+const HOST = process.env.HOST || '0.0.0.0';
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const SHUTDOWN_TIMEOUT_MS = Number(process.env.SHUTDOWN_TIMEOUT_MS) || 10000;
 
@@ -22,8 +23,8 @@ try {
   console.warn('Warning: Database connectivity check failed:', err.message);
 }
 
-const server = app.listen(PORT, () => {
-  console.log(`Server listening on port ${PORT} [${NODE_ENV}]`);
+const server = app.listen(PORT, HOST, () => {
+  console.log(`Server listening on ${HOST}:${PORT} [${NODE_ENV}]`);
 });
 
 server.on('error', (error) => {

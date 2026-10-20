@@ -9,6 +9,7 @@ import assignmentsRouter from './routes/assignments.js';
 import verificationRouter from './routes/verification.js';
 import webhooksRouter from './routes/webhooks.js';
 import adminRouter from './routes/admin.js';
+import driverRouter from './routes/driver.js';
 
 const app = express();
 
@@ -16,21 +17,52 @@ const app = express();
 app.use(helmet());
 
 // CORS configuration using environment-based allowlist
-const rawOrigins = process.env.CORS_ALLOWED_ORIGINS || 'http://localhost:3000';
-const allowedOrigins = rawOrigins.split(',').map((origin) => origin.trim()).filter(Boolean);
+const rawOrigins =
+  process.env.FRONTEND_ORIGINS ||
+  process.env.CORS_ALLOWED_ORIGINS ||
+  (process.env.NODE_ENV === 'production'
+    ? ''
+    : 'http://localhost:3000,http://localhost:5173');
+
+const allowedOrigins = rawOrigins
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 app.use(
   cors({
     origin: (origin, callback) => {
       // Allow requests with no origin (e.g. server-to-server, curl, mobile apps)
-      if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
-        callback(null, true);
-      } else {
-        const corsError = new Error('Not allowed by CORS');
-        corsError.statusCode = 403;
-        callback(corsError);
+      if (!origin) {
+        return callback(null, true);
       }
+
+      // In non-production only, allow wildcard if explicitly configured
+      if (process.env.NODE_ENV !== 'production' && allowedOrigins.includes('*')) {
+        return callback(null, true);
+      }
+
+      // Check against explicit allowlist
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      const corsError = new Error('Not allowed by CORS');
+      corsError.statusCode = 403;
+      callback(corsError);
     },
+    credentials: true,
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'x-test-role',
+      'svix-id',
+      'svix-timestamp',
+      'svix-signature',
+    ],
+    exposedHeaders: ['Content-Range', 'X-Total-Count'],
+    maxAge: 86400,
   })
 );
 
@@ -94,6 +126,7 @@ app.use('/api/v1/assignments', assignmentsRouter);
 app.use('/api/v1/verification', verificationRouter);
 app.use('/api/v1/webhooks', webhooksRouter);
 app.use('/api/v1/admin', adminRouter);
+app.use('/api/v1/driver', driverRouter);
 
 // 404 Not Found handler for unmatched routes
 app.use((req, res) => {

@@ -1,0 +1,3 @@
+[functions.driver-assignment-details]
+# Disable Supabase Gateway JWT verification so the function can verify Clerk JWTs programmatically.
+verify_jwt = false

@@ -1093,6 +1093,39 @@ describe('PATCH /api/v1/assignments/:id/start', () => {
     assert.match(body.message, /Forbidden/i);
   });
 
+  test('returns 403 Forbidden when citizen attempts to start assignment', async () => {
+    const citizenAuthHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${sampleDriverId}`,
+      'x-test-role': 'citizen',
+    };
+
+    const mockAssignment = {
+      id: sampleAssignmentId,
+      driver_id: sampleDriverId,
+      status: 'assigned',
+    };
+
+    const mockClient = {
+      query: async (sql) => {
+        if (sql.includes('FROM collection_assignments WHERE id = $1')) {
+          return { rows: [mockAssignment] };
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+    setPool({ connect: async () => mockClient, end: async () => {} });
+
+    const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/start`, {
+      method: 'PATCH',
+      headers: citizenAuthHeaders,
+    });
+    assert.equal(res.status, 403);
+    const body = await res.json();
+    assert.match(body.message, /Forbidden/i);
+  });
+
   test('returns 400 for invalid UUID and 404 for missing assignment', async () => {
     // 400 invalid UUID
     let res = await fetch(`${baseUrl}/api/v1/assignments/not-a-uuid/start`, {
@@ -1514,6 +1547,40 @@ describe('PATCH /api/v1/assignments/:id/complete', () => {
     assert.equal(res.status, 409);
     const body = await res.json();
     assert.match(body.message, /Concurrent modification of assignment status/i);
+  });
+
+  test('returns 403 Forbidden when citizen attempts to complete assignment', async () => {
+    const citizenAuthHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${sampleDriverId}`,
+      'x-test-role': 'citizen',
+    };
+
+    const mockAssignment = {
+      id: sampleAssignmentId,
+      driver_id: sampleDriverId,
+      status: 'in_progress',
+    };
+
+    const mockClient = {
+      query: async (sql) => {
+        if (sql.includes('FROM collection_assignments WHERE id = $1')) {
+          return { rows: [mockAssignment] };
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+    setPool({ connect: async () => mockClient, end: async () => {} });
+
+    const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/complete`, {
+      method: 'PATCH',
+      headers: citizenAuthHeaders,
+      body: JSON.stringify(validCompletePayload),
+    });
+    assert.equal(res.status, 403);
+    const body = await res.json();
+    assert.match(body.message, /Forbidden/i);
   });
 
   test('returns 401 unauthenticated and 403 when wrong driver completes', async () => {
