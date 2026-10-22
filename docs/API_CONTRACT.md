@@ -1,6 +1,6 @@
-# ECO-WATCH API Contract & Frontend Integration Specification
+# API Contract & Frontend Integration Specification
 
-This document defines the stable, authoritative API specification for the **Public Waste Collection Monitoring System (ECO-WATCH)**. It is designed to integrate seamlessly with both the temporary React/Vite frontend and the replacement frontend being developed.
+This document defines the stable, authoritative API specification for the **Public Waste Collection Monitoring System**. It is designed to integrate seamlessly with both the temporary React/Vite frontend and the replacement frontend being developed.
 
 ---
 

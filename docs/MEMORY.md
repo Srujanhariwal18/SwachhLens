@@ -1,7 +1,7 @@
-# Project Memory: Public Waste Collection Monitoring System (ECO-WATCH)
+# Project Memory: Public Waste Collection Monitoring System
 
 ## 1. Project Overview & Identity
-- **Project Name:** Public Waste Collection Monitoring System (ECO-WATCH)
+- **Project Name:** Public Waste Collection Monitoring System
 - **Domain:** Municipal waste reporting, collection dispatching, supervisor verification, and civic accountability.
 - **Repository Path:** `d:\Projects\Public-Waste-collection-Monitoring-System`
 - **Core Objective:** Provide a resilient, secure backend platform facilitating end-to-end waste collection tracking—from citizen reporting and driver dispatching to supervisor verification and administrative governance.

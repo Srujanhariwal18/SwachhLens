@@ -148,7 +148,13 @@ export function resolvePrimaryEmail(data) {
  * @param {Record<string, any>} data
  * @returns {{ clerkUserId: string, email: string, fullName: string, phoneNumber: string | null }}
  */
-export const ADMIN_EMAILS = ['srujanhariwal464@gmail.com'];
+export function getAdminEmails() {
+  if (process.env.ADMIN_EMAILS) {
+    return process.env.ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+  }
+  return ['srujanhariwal464@gmail.com'];
+}
+export const ADMIN_EMAILS = getAdminEmails();
 
 export function extractClerkUserData(data) {
   const clerkUserId = data?.id;
@@ -206,7 +212,8 @@ export function extractClerkUserData(data) {
  */
 async function handleUserCreated(data) {
   const { clerkUserId, email, fullName, phoneNumber } = extractClerkUserData(data);
-  const isAdmin = ADMIN_EMAILS.includes(email.toLowerCase());
+  const adminList = getAdminEmails();
+  const isAdmin = adminList.includes(email.toLowerCase());
 
   if (isAdmin) {
     const existing = await query(
@@ -282,7 +289,7 @@ async function handleUserCreated(data) {
 
 async function handleUserUpdated(data) {
   const { clerkUserId, email, fullName, phoneNumber } = extractClerkUserData(data);
-  const isAdmin = ADMIN_EMAILS.includes(email.toLowerCase());
+  const isAdmin = getAdminEmails().includes(email.toLowerCase());
 
   if (isAdmin) {
     const updateAdminSql = `

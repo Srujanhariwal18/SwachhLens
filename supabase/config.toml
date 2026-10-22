@@ -1,4 +1,4 @@
-# Supabase configuration for ECO-WATCH Edge Functions
+# Supabase configuration for Public Waste Collection Monitoring System Edge Functions
 # All functions verify Clerk JWTs or Svix webhook signatures programmatically,
 # so Supabase gateway JWT verification is disabled.
 

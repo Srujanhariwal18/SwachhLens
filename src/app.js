@@ -2,6 +2,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import { extractAuth } from './middlewares/auth.js';
+import { createRateLimiter } from './middlewares/rateLimiter.js';
 import wardsRouter from './routes/wards.js';
 import categoriesRouter from './routes/categories.js';
 import reportsRouter from './routes/reports.js';
@@ -117,13 +118,50 @@ app.get('/ready', async (req, res, next) => {
   }
 });
 
+// API-wide rate limiting (300 req/min per IP)
+const apiLimiter = createRateLimiter({
+  windowMs: 60000,
+  max: 300,
+  keyPrefix: 'api',
+  message: 'Too many requests to API. Please slow down.',
+});
+
+// Stricter rate limiter for report creation and public mutations (30 req/min)
+const reportMutationLimiter = createRateLimiter({
+  windowMs: 60000,
+  max: 30,
+  keyPrefix: 'rep_post',
+  message: 'Too many reports submitted. Please wait before submitting more.',
+});
+
+// Stricter rate limiter for webhooks (120 req/min)
+const webhookLimiter = createRateLimiter({
+  windowMs: 60000,
+  max: 120,
+  keyPrefix: 'webhook',
+  message: 'Too many webhook requests.',
+});
+
+// Enforce Cache-Control: no-store on sensitive authenticated API routes
+app.use('/api/v1', (req, res, next) => {
+  // Allow caching only on GET for public reference data
+  if (req.method === 'GET' && (req.path === '/wards' || req.path === '/categories')) {
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+  } else {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+  }
+  next();
+});
+
 // API Routes
+app.use('/api/v1', apiLimiter);
 app.use('/api/v1/wards', wardsRouter);
 app.use('/api/v1/categories', categoriesRouter);
 app.use('/api/v1/reports', reportsRouter);
 app.use('/api/v1/assignments', assignmentsRouter);
 app.use('/api/v1/verification', verificationRouter);
-app.use('/api/v1/webhooks', webhooksRouter);
+app.use('/api/v1/webhooks', webhookLimiter, webhooksRouter);
 app.use('/api/v1/admin', adminRouter);
 app.use('/api/v1/driver', driverRouter);
 
@@ -134,6 +172,18 @@ app.use((req, res) => {
     message: 'Not Found',
   });
 });
+
+/**
+ * Scrub sensitive credentials, tokens, and database passwords from error logs.
+ * @param {string} message
+ * @returns {string}
+ */
+export function sanitizeLogMessage(message) {
+  if (typeof message !== 'string') return 'Internal Server Error';
+  return message
+    .replace(/postgres(?:ql)?:\/\/[^\s@]+:[^\s@]+@/gi, 'postgres://[REDACTED]:[REDACTED]@')
+    .replace(/(whsec_|sk_live_|sk_test_|pk_live_|pk_test_)[a-zA-Z0-9_-]+/g, '$1[REDACTED]');
+}
 
 /**
  * Centralized error-handling middleware.
@@ -149,8 +199,8 @@ export function errorHandler(err, req, res, next) {
     ? err.statusCode
     : (typeof err.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500);
 
-  // Safe logging: log error message only; never dump connection strings, credentials, or stack traces
-  console.error('Unhandled request error:', err.message || 'Internal Server Error');
+  // Safe logging: log sanitized error message only; never dump connection strings, credentials, or stack traces
+  console.error('Unhandled request error:', sanitizeLogMessage(err.message || 'Internal Server Error'));
 
   res.status(statusCode).json({
     status: 'error',

@@ -1,4 +1,4 @@
-﻿import { randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { query, withTransaction } from '../config/database.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -658,7 +658,14 @@ export async function updateReportStatus(req, res, next) {
     next(err);
   }
 }
-const ADMIN_EMAILS = ['srujanhariwal464@gmail.com', 'admin@ecowatch.com'];
+
+export function getAdminEmails() {
+  if (process.env.ADMIN_EMAILS) {
+    return process.env.ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+  }
+  return ['srujanhariwal464@gmail.com'];
+}
+export const ADMIN_EMAILS = getAdminEmails();
 
 /**
  * GET /api/v1/reports/me
@@ -744,9 +751,8 @@ export async function syncProfile(req, res, next) {
       });
     }
 
-    // Security hardening: Privileged roles cannot be self-assigned via unverified body payload.
-    // Admin role requires explicit verification from cryptographic token claims or webhook.
-    const isAdmin = Boolean(verifiedEmail && ADMIN_EMAILS.includes(verifiedEmail));
+    const adminList = getAdminEmails();
+    const isAdmin = Boolean(verifiedEmail && adminList.includes(verifiedEmail));
     const assignedRole = isAdmin ? 'admin' : 'citizen';
 
     const insertSql = `
@@ -769,7 +775,7 @@ export async function syncProfile(req, res, next) {
 
     const inserted = await query(insertSql, [
       clerkUserId,
-      email || ('user_' + clerkUserId + '@ecowatch.local'),
+      email || ('user_' + clerkUserId + '@publicwaste.local'),
       fullName,
       phoneNumber,
       assignedRole,

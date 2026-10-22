@@ -1,14 +1,14 @@
 # System Architecture & Technical Design Document
 
-**Project:** Public Waste Collection Monitoring System (ECO-WATCH)  
-**Document Version:** 1.0.0  
+**Project:** Public Waste Collection Monitoring System
+**Document Version:** 1.0.0
 **Target Environments:** Supabase Edge Functions (Serverless Production) & Node.js/Express 5 (Development & Fallback)
 
 ---
 
 ## 1. Executive Architectural Summary
 
-The **Public Waste Collection Monitoring System (ECO-WATCH)** is a multi-tier, event-driven, role-segregated civic operations platform designed to coordinate municipal waste management. It manages the complete lifecycle of waste collection:
+The **Public Waste Collection Monitoring System** is a multi-tier, event-driven, role-segregated civic operations platform designed to coordinate municipal waste management. It manages the complete lifecycle of waste collection:
 1. **Public/Citizen Reporting:** Citizens report waste accumulation, illegal dumping, or overflowing bins with geotags and images.
 2. **Operational Dispatching:** Tasks and routes are assigned to municipal collection drivers.
 3. **Execution & Evidence Recording:** Drivers update transit and collection progress, capturing photographic proof upon completion.

@@ -2,7 +2,10 @@ declare const Deno: any;
 ﻿import { isValidUUID, handleCorsPreflight, buildCorsHeaders, jsonResponse, errorResponse } from '../_shared/cors.ts';
 import { authenticateRequest, verifyClerkToken } from '../_shared/auth.ts';
 
-const ADMIN_EMAILS = ['srujanhariwal464@gmail.com', 'admin@ecowatch.com'];
+export function getAdminEmails(): string[] {
+  return ['srujanhariwal464@gmail.com'];
+}
+export const ADMIN_EMAILS = getAdminEmails();
 import { getDbClient, withTransaction, type DbClient } from '../_shared/db.ts';
 import { isActorAuthorizedForWard } from '../_shared/wardAuth.ts';
 
@@ -154,7 +157,7 @@ export async function handleRequest(
 
       const inserted = await db.query(insertSql, [
         clerkUserId,
-        email || ('user_' + clerkUserId + '@ecowatch.local'),
+        email || ('user_' + clerkUserId + '@publicwaste.local'),
         fullName,
         phoneNumber,
         role,

@@ -19,7 +19,7 @@ const FRONTEND_DIR = findFrontendDir();
 const FRONTEND_SRC = FRONTEND_DIR ? path.join(FRONTEND_DIR, 'src') : null;
 const FRONTEND_DIST = FRONTEND_DIR ? path.join(FRONTEND_DIR, 'dist') : null;
 
-describe('ECO-WATCH Mock Data Removal & Real Persistence Audit', () => {
+describe('Public Waste Collection Monitoring System Mock Data Removal & Real Persistence Audit', () => {
   it('1. Verifies no mock data sources are imported or defined in backend API controllers', () => {
     if (FRONTEND_SRC && fs.existsSync(FRONTEND_SRC)) {
       const filesToCheck = [

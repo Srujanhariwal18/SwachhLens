@@ -1,6 +1,6 @@
 # Production Deployment & Hosting Guide
 
-This document outlines the deployment configuration, environment variables, health verification, and smoke tests for the **Public Waste Collection Monitoring System (ECO-WATCH)** across:
+This document outlines the deployment configuration, environment variables, health verification, and smoke tests for the **Public Waste Collection Monitoring System** across:
 1. **Render Web Service** (Express fallback backend)
 2. **Supabase Edge Functions** (Serverless production architecture)
 

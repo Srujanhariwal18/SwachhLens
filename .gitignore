@@ -1,4 +1,4 @@
-﻿# Dependencies
+# Dependencies
 node_modules/
 
 # Environment variables
@@ -26,4 +26,6 @@ build/
 Thumbs.db
  
 # Supabase CLI temp
+.temp/
+**/.temp/
 supabase/.temp/

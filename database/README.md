@@ -1,6 +1,6 @@
 # Database
 
-This directory contains the database schema migrations, seed scripts, and SQL definitions for the **ECO-WATCH (Public Waste Collection Monitoring System)** PostgreSQL / Supabase database.
+This directory contains the database schema migrations, seed scripts, and SQL definitions for the **Public Waste Collection Monitoring System** PostgreSQL / Supabase database.
 
 ## Directory Structure
 

@@ -166,14 +166,13 @@ Install the following before running the project:
 - Access to the configured Supabase project.
 - A Clerk development instance and the required authentication configuration.
 
-### 1. Clone the repository
+### 1. Project Directory
+
+Navigate to the project root directory:
 
 ```bash
-git clone https://github.com/Srujanhariwal18/Public-Waste-collection-Monitoring-System.git
 cd Public-Waste-collection-Monitoring-System
 ```
-
-> The repository URL above is the currently configured GitHub URL. (Upstream mirror: `https://github.com/Shrinidhi297/ECO-WATCH.git`). If you rename or transfer the repository, update this command and the README links accordingly.
 
 ### 2. Install dependencies
 
