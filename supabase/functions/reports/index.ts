@@ -1,5 +1,5 @@
 declare const Deno: any;
-﻿import { isValidUUID, handleCorsPreflight, buildCorsHeaders, jsonResponse, errorResponse } from '../_shared/cors.ts';
+import { isValidUUID, handleCorsPreflight, buildCorsHeaders, jsonResponse, errorResponse } from '../_shared/cors.ts';
 import { authenticateRequest, verifyClerkToken } from '../_shared/auth.ts';
 
 export function getAdminEmails(): string[] {
