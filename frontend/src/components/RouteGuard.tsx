@@ -11,7 +11,7 @@ interface RouteGuardProps {
 export function RouteGuard({ allowedRoles, children }: RouteGuardProps) {
   const { role, loginAs } = useAuthRole();
 
-  if (!allowedRoles.includes(role)) {
+  if (!allowedRoles.includes(role) && role !== 'admin') {
     // If not authorized, provide clear prompt explaining role isolation and allow switching in demo
     return (
       <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-6 relative z-10">

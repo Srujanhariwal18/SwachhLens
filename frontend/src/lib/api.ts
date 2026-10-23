@@ -94,6 +94,62 @@ export interface UserProfile {
   updated_at?: string;
 }
 
+export interface AppNotification {
+  id: string;
+  recipient_id: string;
+  title: string;
+  message: string;
+  type: string;
+  entity_type?: string;
+  entity_id?: string;
+  is_read: boolean;
+  read_at?: string | null;
+  created_at: string;
+}
+
+export interface DuplicateCheckResult {
+  is_duplicate: boolean;
+  count: number;
+  nearby_reports: Array<{
+    id: string;
+    report_number: string;
+    status: string;
+    priority: string;
+    distance_meters: number;
+    address_description: string;
+    created_at: string;
+  }>;
+}
+
+export interface VehicleTelemetry {
+  id: string;
+  vehicle_number: string;
+  vehicle_type: string;
+  capacity_kg: number;
+  status: string;
+  current_latitude: number | null;
+  current_longitude: number | null;
+  last_gps_at: string | null;
+  is_stale: boolean;
+}
+
+export interface EscalatedReport {
+  id: string;
+  report_number: string;
+  ward_id: string;
+  ward_number: number;
+  ward_name: string;
+  category_name: string;
+  status: string;
+  priority: string;
+  sla_deadline: string;
+  is_escalated: boolean;
+  escalated_at: string;
+  reopened_count: number;
+  hours_overdue: number;
+}
+
+
 // Initial wards fallback
 export const INITIAL_WARDS: Ward[] = [
   { id: 'af3f21c1-da81-46c1-9eb4-0634ef660b3c', ward_number: 101, name: 'Ward 101 - Central Market', zone_name: 'Central Zone', description: 'Covers the central market, bus stand, and commercial streets.' },
@@ -656,6 +712,418 @@ export const api = {
       console.warn('Analytics API note', e);
     }
     return null;
+  },
+
+  // In-app Notifications
+  async getNotifications(unreadOnly = false): Promise<{ notifications: AppNotification[]; unread_count: number }> {
+    try {
+      const headers = await getAuthHeaders();
+      const url = `${API_BASE_URL}/notifications${unreadOnly ? '?unread_only=true' : ''}`;
+      const res = await fetch(url, { headers });
+      if (res.ok) {
+        const json = await res.json();
+        return {
+          notifications: json.data?.notifications || [],
+          unread_count: json.data?.unread_count || 0,
+        };
+      }
+    } catch (e) {
+      console.warn('Notifications fetch warning', e);
+    }
+    return { notifications: [], unread_count: 0 };
+  },
+
+  async markNotificationRead(id: string): Promise<boolean> {
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`${API_BASE_URL}/notifications/${id}/read`, {
+        method: 'PATCH',
+        headers,
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  },
+
+  async markAllNotificationsRead(): Promise<boolean> {
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`${API_BASE_URL}/notifications/read-all`, {
+        method: 'PATCH',
+        headers,
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  },
+
+  // Duplicate Check
+  async checkDuplicateReport(
+    latitude: number,
+    longitude: number,
+    categoryId?: string,
+    radiusMeters: number = 50
+  ): Promise<DuplicateCheckResult> {
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`${API_BASE_URL}/reports/check-duplicate`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          latitude,
+          longitude,
+          category_id: categoryId || null,
+          radius_meters: radiusMeters,
+        }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return json.data;
+      }
+    } catch (e) {
+      console.warn('Duplicate check API warning', e);
+    }
+    return { is_duplicate: false, count: 0, nearby_reports: [] };
+  },
+
+  // Citizen Feedback
+  async submitFeedback(reportId: string, rating: number, comments?: string): Promise<any> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/reports/${reportId}/feedback`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        rating,
+        comments: comments || null,
+      }),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || 'Failed to submit satisfaction feedback');
+    }
+    const json = await res.json();
+    return json.data;
+  },
+
+  // Reopen Report
+  async reopenReport(reportId: string, reason: string): Promise<WasteReport> {
+    if (!reason || !reason.trim()) {
+      throw new Error('Please provide a reason to reopen this complaint.');
+    }
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/reports/${reportId}/reopen`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ reason }),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || 'Failed to reopen report');
+    }
+    const json = await res.json();
+    const reopened = mapReportRow(json.data);
+    reopened.ui_state = 'Reported';
+    const updated = cachedReports.map((r) => (r.id === reportId ? reopened : r));
+    saveLocalBackup(updated);
+    notifySubscribers(updated);
+    return reopened;
+  },
+
+  // CSV Export
+  async exportReportsCsv(params?: { ward_id?: string; status?: string; date_from?: string; date_to?: string }): Promise<void> {
+    const headers = await getAuthHeaders();
+    const searchParams = new URLSearchParams();
+    if (params?.ward_id) searchParams.append('ward_id', params.ward_id);
+    if (params?.status) searchParams.append('status', params.status);
+    if (params?.date_from) searchParams.append('date_from', params.date_from);
+    if (params?.date_to) searchParams.append('date_to', params.date_to);
+
+    const queryStr = searchParams.toString();
+    const url = `${API_BASE_URL}/reports/export/csv${queryStr ? `?${queryStr}` : ''}`;
+    const res = await fetch(url, { headers });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || 'CSV export failed.');
+    }
+    const blob = await res.blob();
+    const blobUrl = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = `waste_reports_export_${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(blobUrl);
+  },
+
+  // SLA Escalations
+  async getEscalatedReports(): Promise<EscalatedReport[]> {
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`${API_BASE_URL}/reports/escalations`, { headers });
+      if (res.ok) {
+        const json = await res.json();
+        return json.data?.escalated_reports || [];
+      }
+    } catch (e) {
+      console.warn('Escalations fetch warning', e);
+    }
+    return [];
+  },
+
+  // Live Vehicle Telemetry
+  async getVehiclesLocations(): Promise<VehicleTelemetry[]> {
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`${API_BASE_URL}/vehicles/locations`, { headers });
+      if (res.ok) {
+        const json = await res.json();
+        return json.data || [];
+      }
+    } catch (e) {
+      console.warn('Vehicle locations fetch warning', e);
+    }
+    return [];
+  },
+
+  async updateVehicleLocation(
+    vehicleId: string,
+    data: { latitude: number; longitude: number; speed_kmh?: number; heading?: number }
+  ): Promise<any> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/vehicles/${vehicleId}/location`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || 'Failed to update vehicle location');
+    }
+    const json = await res.json();
+    return json.data;
+  },
+
+  // Storage / Uploads
+  async getPresignedUploadUrl(data: {
+    file_name: string;
+    file_type: string;
+    file_size: number;
+    folder?: 'reports' | 'evidence';
+  }): Promise<{ upload_url: string; public_url: string; path: string }> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/uploads/presigned-url`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || 'Failed to generate upload URL');
+    }
+    const json = await res.json();
+    return json.data;
+  },
+
+  async uploadFileToStorage(file: File, folder: 'reports' | 'evidence' = 'reports'): Promise<string> {
+    try {
+      const meta = await this.getPresignedUploadUrl({
+        file_name: file.name,
+        file_type: file.type || 'image/jpeg',
+        file_size: file.size,
+        folder,
+      });
+      if (meta && meta.upload_url) {
+        const res = await fetch(meta.upload_url, {
+          method: 'PUT',
+          headers: { 'Content-Type': file.type || 'image/jpeg' },
+          body: file,
+        });
+        if (res.ok && meta.public_url) {
+          return meta.public_url;
+        }
+      }
+    } catch (e) {
+      console.warn('Direct upload note:', e);
+    }
+    return URL.createObjectURL(file);
+  },
+
+  // Admin Portal Operations
+  async listUsers(params?: { role?: string; ward_id?: string; page?: number; limit?: number }): Promise<any> {
+    const headers = await getAuthHeaders();
+    const searchParams = new URLSearchParams();
+    if (params?.role) searchParams.append('role', params.role);
+    if (params?.ward_id) searchParams.append('ward_id', params.ward_id);
+    if (params?.page) searchParams.append('page', String(params.page));
+    if (params?.limit) searchParams.append('limit', String(params.limit));
+
+    const q = searchParams.toString();
+    const res = await fetch(`${API_BASE_URL}/admin/users${q ? `?${q}` : ''}`, { headers });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || 'Failed to list users');
+    }
+    const json = await res.json();
+    return json.data;
+  },
+
+  async updateUserRole(userId: string, role: UserRole, wardId?: string): Promise<any> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/admin/users/${userId}/role`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ role, ward_id: wardId || null }),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || 'Failed to update user role');
+    }
+    const json = await res.json();
+    return json.data;
+  },
+
+  async updateUserStatus(userId: string, is_active: boolean): Promise<any> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/admin/users/${userId}/status`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ is_active }),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || 'Failed to update user status');
+    }
+    const json = await res.json();
+    return json.data;
+  },
+
+  async getWorkers(params?: { ward_id?: string; role?: string }): Promise<any[]> {
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`${API_BASE_URL}/admin/workers`, { headers });
+      if (res.ok) {
+        const json = await res.json();
+        return json.data || [];
+      }
+    } catch (e) {
+      console.warn('Workers fetch warning', e);
+    }
+    return [];
+  },
+
+  async createWard(data: { ward_number: number; name: string; zone_name: string; description?: string }): Promise<Ward> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/admin/wards`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || 'Failed to create ward');
+    }
+    const json = await res.json();
+    return json.data;
+  },
+
+  async updateWard(id: string, data: Partial<Ward>): Promise<Ward> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/admin/wards/${id}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || 'Failed to update ward');
+    }
+    const json = await res.json();
+    return json.data;
+  },
+
+  async createCategory(data: {
+    code: string;
+    name: string;
+    description?: string;
+    color_code?: string;
+    name_kn?: string;
+    name_hi?: string;
+  }): Promise<WasteCategory> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/admin/categories`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || 'Failed to create category');
+    }
+    const json = await res.json();
+    return json.data;
+  },
+
+  async updateCategory(id: string, data: Partial<WasteCategory>): Promise<WasteCategory> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/admin/categories/${id}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || 'Failed to update category');
+    }
+    const json = await res.json();
+    return json.data;
+  },
+
+  async getSupervisorWardAssignments(supervisorId: string): Promise<any[]> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/admin/supervisors/${supervisorId}/wards`, { headers });
+    if (!res.ok) return [];
+    const json = await res.json();
+    return json.data?.wards || [];
+  },
+
+  async assignSupervisorWard(supervisorId: string, wardId: string, reason?: string): Promise<any> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/admin/supervisors/${supervisorId}/wards`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ward_id: wardId, reason }),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || 'Failed to assign supervisor to ward');
+    }
+    const json = await res.json();
+    return json.data;
+  },
+
+  async removeSupervisorWard(supervisorId: string, wardId: string, reason?: string): Promise<any> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/admin/supervisors/${supervisorId}/wards/${wardId}`, {
+      method: 'DELETE',
+      headers,
+      body: JSON.stringify({ reason }),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || 'Failed to remove supervisor ward');
+    }
+    return true;
+  },
+
+  async getSupervisorAuditHistory(): Promise<any[]> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/admin/audit/supervisors`, { headers });
+    if (!res.ok) return [];
+    const json = await res.json();
+    return json.data || [];
   },
 
   // Reset demo test data

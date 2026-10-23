@@ -1,19 +1,42 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useReports } from '../hooks/useReports';
 import { StateChip } from '../components/StateChip';
 import { AuditTrail } from '../components/AuditTrail';
-import { MapPin, Camera, AlertCircle, CheckCircle2, ChevronRight, Upload, ExternalLink, Navigation, Compass, Loader2 } from 'lucide-react';
+import {
+  MapPin,
+  Camera,
+  AlertCircle,
+  CheckCircle2,
+  ChevronRight,
+  Upload,
+  ExternalLink,
+  Navigation,
+  Loader2,
+  Star,
+  RotateCcw,
+  X,
+} from 'lucide-react';
 import { ORDERED_STATES } from '../lib/constants';
 import { InteractiveHoverButton } from '@/components/ui/interactive-hover-button';
 import { GoogleMapsIcon } from '../components/GoogleMapsIcon';
 import { LocationPickerMap } from '../components/LocationPickerMap';
+import { DuplicateCheckResult, WasteReport } from '../lib/api';
 
 export function CitizenReport() {
   const [searchParams] = useSearchParams();
   const targetedBinId = searchParams.get('binId');
 
-  const { reports, wards, categories, createReport } = useReports();
+  const {
+    reports,
+    wards,
+    categories,
+    createReport,
+    submitFeedback,
+    reopenReport,
+    checkDuplicateReport,
+    uploadFileToStorage,
+  } = useReports();
 
   const [wardId, setWardId] = useState(wards[0]?.id || 'ward-01');
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'cat-01');
@@ -30,10 +53,90 @@ export function CitizenReport() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [expandedReportId, setExpandedReportId] = useState<string | null>(null);
 
+  // Duplicate check result
+  const [duplicateResult, setDuplicateResult] = useState<DuplicateCheckResult | null>(null);
+
+  // Feedback & Reopen Modals
+  const [feedbackReport, setFeedbackReport] = useState<WasteReport | null>(null);
+  const [feedbackRating, setFeedbackRating] = useState<number>(5);
+  const [feedbackComments, setFeedbackComments] = useState<string>('');
+  const [submittingFeedback, setSubmittingFeedback] = useState<boolean>(false);
+
+  const [reopenReportTarget, setReopenReportTarget] = useState<WasteReport | null>(null);
+  const [reopenReason, setReopenReason] = useState<string>('');
+  const [submittingReopen, setSubmittingReopen] = useState<boolean>(false);
+
   // Device Geolocation & Reverse Geocoding States
   const [locating, setLocating] = useState(false);
   const [locationStatus, setLocationStatus] = useState<string | null>(null);
   const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState<boolean>(false);
+
+  // Debounced duplicate detection
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      if (latitude && longitude) {
+        try {
+          const res = await checkDuplicateReport(latitude, longitude, categoryId, 60);
+          setDuplicateResult(res?.is_duplicate ? res : null);
+        } catch {
+          setDuplicateResult(null);
+        }
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [latitude, longitude, categoryId, checkDuplicateReport]);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPhoto(true);
+    try {
+      const url = await uploadFileToStorage(file, 'reports');
+      setPhotoUrl(url);
+      setLocationStatus(`Photograph uploaded: ${file.name}`);
+    } catch (err: any) {
+      alert(err.message || 'Failed to upload photograph');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleSubmitFeedback = async () => {
+    if (!feedbackReport) return;
+    setSubmittingFeedback(true);
+    try {
+      await submitFeedback(feedbackReport.id, feedbackRating, feedbackComments);
+      setToastMessage('Feedback recorded. Thank you for rating the collection quality.');
+      setTimeout(() => setToastMessage(null), 3800);
+      setFeedbackReport(null);
+    } catch (err: any) {
+      alert(err.message || 'Failed to submit feedback');
+    } finally {
+      setSubmittingFeedback(false);
+    }
+  };
+
+  const handleSubmitReopen = async () => {
+    if (!reopenReportTarget) return;
+    if (!reopenReason.trim()) {
+      alert('Please specify the reason the complaint is being reopened.');
+      return;
+    }
+    setSubmittingReopen(true);
+    try {
+      await reopenReport(reopenReportTarget.id, reopenReason);
+      setToastMessage('Complaint reopened and escalated for supervisor inspection.');
+      setTimeout(() => setToastMessage(null), 3800);
+      setReopenReportTarget(null);
+    } catch (err: any) {
+      alert(err.message || 'Failed to reopen complaint');
+    } finally {
+      setSubmittingReopen(false);
+    }
+  };
 
   // If redirected with a specific binId from 3D board, ensure description reflects it
   useEffect(() => {
@@ -436,23 +539,54 @@ export function CitizenReport() {
                 />
                 <div className="space-y-1.5 text-xs">
                   <p className="text-muted">Evidence attached for supervisor verification.</p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next =
-                        photoUrl.includes('photo-1530587191325')
-                          ? 'https://images.unsplash.com/photo-1605600659908-0ef719419d41?auto=format&fit=crop&w=600&q=80'
-                          : 'https://images.unsplash.com/photo-1530587191325-3db32d826c18?auto=format&fit=crop&w=600&q=80';
-                      setPhotoUrl(next);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-line bg-glass text-ink hover:border-accent transition-colors"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Change sample photo</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleFileUpload}
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingPhoto}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full btn-accent font-semibold text-xs transition-colors shadow-sm disabled:opacity-50"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>{uploadingPhoto ? 'Uploading image...' : 'Upload device photo'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next =
+                          photoUrl.includes('photo-1530587191325')
+                            ? 'https://images.unsplash.com/photo-1605600659908-0ef719419d41?auto=format&fit=crop&w=600&q=80'
+                            : 'https://images.unsplash.com/photo-1530587191325-3db32d826c18?auto=format&fit=crop&w=600&q=80';
+                        setPhotoUrl(next);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-line bg-glass text-ink hover:border-accent transition-colors"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Sample photo</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
+
+            {/* Potential Duplicate Warning (Non-blocking) */}
+            {duplicateResult?.is_duplicate && (
+              <div className="p-3.5 rounded-xl border border-state-assigned/40 bg-state-assigned/10 text-xs space-y-1">
+                <div className="flex items-center gap-1.5 text-state-assigned font-semibold">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>Nearby report detected ({duplicateResult.count} active within 50m)</span>
+                </div>
+                <p className="text-muted leading-relaxed">
+                  Active report <strong className="text-ink">{duplicateResult.nearby_reports[0]?.report_number}</strong> is located {Math.round(duplicateResult.nearby_reports[0]?.distance_meters || 15)}m away. If this accumulation is distinct, you may proceed.
+                </p>
+              </div>
+            )}
 
             {/* Submit Button */}
             <InteractiveHoverButton
@@ -476,6 +610,7 @@ export function CitizenReport() {
           <div className="space-y-3">
             {reports.map((rep) => {
               const isExpanded = expandedReportId === rep.id;
+              const isResolved = rep.ui_state === 'Verified' || rep.status === 'resolved';
 
               return (
                 <div
@@ -534,6 +669,40 @@ export function CitizenReport() {
                     </div>
                   </div>
 
+                  {/* Citizen Feedback & Reopen Controls for Resolved Reports */}
+                  {isResolved && (
+                    <div className="pt-2.5 border-t border-line/60 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFeedbackReport(rep);
+                            setFeedbackRating(5);
+                            setFeedbackComments('');
+                          }}
+                          className="px-3 py-1 rounded-full border border-line bg-glass text-[11px] font-semibold text-ink hover:border-accent transition-colors flex items-center gap-1 shadow-sm"
+                        >
+                          <Star className="w-3 h-3 text-state-proof fill-state-proof" />
+                          <span>Rate Resolution</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReopenReportTarget(rep);
+                            setReopenReason('');
+                          }}
+                          className="px-3 py-1 rounded-full border border-line bg-glass text-[11px] font-semibold text-muted hover:text-state-reported hover:border-state-reported transition-colors flex items-center gap-1"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Reopen</span>
+                        </button>
+                      </div>
+                      <span className="text-[10px] text-state-proof font-mono font-medium">
+                        Verified Clean
+                      </span>
+                    </div>
+                  )}
+
                   {/* Expand audit trail button */}
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-[11px] text-muted font-mono">
@@ -560,6 +729,144 @@ export function CitizenReport() {
           </div>
         </div>
       </div>
+
+      {/* FEEDBACK RATING MODAL */}
+      {feedbackReport && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm pointer-events-auto">
+          <div className="max-w-md w-full p-6 rounded-2xl glass-panel border border-accent/40 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="font-headline font-bold text-base text-ink flex items-center gap-2">
+                <Star className="w-4 h-4 text-state-proof fill-state-proof" />
+                <span>Rate Collection Quality</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setFeedbackReport(null)}
+                className="p-1 rounded-full text-muted hover:text-ink"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-muted">
+              Report <strong className="text-ink font-mono">{feedbackReport.report_number}</strong> was serviced at {feedbackReport.address_description}.
+            </p>
+
+            <div>
+              <label className="block text-xs font-semibold text-muted mb-2">
+                Satisfaction Rating (1 to 5 Stars)
+              </label>
+              <div className="flex items-center gap-2">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setFeedbackRating(star)}
+                    className="p-1 transition-transform hover:scale-110"
+                  >
+                    <Star
+                      className={`w-6 h-6 ${
+                        star <= feedbackRating
+                          ? 'text-state-proof fill-state-proof'
+                          : 'text-line'
+                      }`}
+                    />
+                  </button>
+                ))}
+                <span className="text-xs font-mono font-bold text-ink ml-2">
+                  {feedbackRating} / 5
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-muted mb-1.5">
+                Comments & Observations (Optional)
+              </label>
+              <textarea
+                rows={3}
+                value={feedbackComments}
+                onChange={(e) => setFeedbackComments(e.target.value)}
+                placeholder="e.g. Clean pavement, prompt municipal response."
+                className="w-full p-2.5 rounded-xl border border-line bg-bg text-xs text-ink focus:border-accent"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setFeedbackReport(null)}
+                className="px-4 py-2 rounded-full border border-line text-xs text-muted hover:text-ink"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={submittingFeedback}
+                onClick={handleSubmitFeedback}
+                className="px-5 py-2 rounded-full btn-accent font-semibold text-xs shadow-sm disabled:opacity-50"
+              >
+                {submittingFeedback ? 'Submitting...' : 'Submit Rating'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* REOPEN COMPLAINT MODAL */}
+      {reopenReportTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm pointer-events-auto">
+          <div className="max-w-md w-full p-6 rounded-2xl glass-panel border border-state-reported/40 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="font-headline font-bold text-base text-ink flex items-center gap-2">
+                <RotateCcw className="w-4 h-4 text-state-reported" />
+                <span>Reopen Unresolved Complaint</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setReopenReportTarget(null)}
+                className="p-1 rounded-full text-muted hover:text-ink"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-muted">
+              Report <strong className="text-ink font-mono">{reopenReportTarget.report_number}</strong>. Reopening escalates this complaint directly to the supervisor audit queue with a 24-hour SLA deadline.
+            </p>
+
+            <div>
+              <label className="block text-xs font-semibold text-muted mb-1.5">
+                Reason for Reopening (Required)
+              </label>
+              <textarea
+                rows={3}
+                value={reopenReason}
+                onChange={(e) => setReopenReason(e.target.value)}
+                placeholder="e.g. Refuse accumulation left behind on curb; bin lid still blocked."
+                className="w-full p-2.5 rounded-xl border border-line bg-bg text-xs text-ink focus:border-accent"
+                required
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setReopenReportTarget(null)}
+                className="px-4 py-2 rounded-full border border-line text-xs text-muted hover:text-ink"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={submittingReopen || !reopenReason.trim()}
+                onClick={handleSubmitReopen}
+                className="px-5 py-2 rounded-full bg-state-reported text-white font-semibold text-xs shadow-sm disabled:opacity-50 hover:opacity-90"
+              >
+                {submittingReopen ? 'Escalating...' : 'Confirm Reopen'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

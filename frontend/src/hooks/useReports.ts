@@ -54,6 +54,12 @@ export function useReports() {
     verifyCollection: api.verifyCollection.bind(api),
     rejectProof: api.rejectProof.bind(api),
     deleteReport: api.deleteReport.bind(api),
+    submitFeedback: api.submitFeedback.bind(api),
+    reopenReport: api.reopenReport.bind(api),
+    checkDuplicateReport: api.checkDuplicateReport.bind(api),
+    exportReportsCsv: api.exportReportsCsv.bind(api),
+    getEscalatedReports: api.getEscalatedReports.bind(api),
+    uploadFileToStorage: api.uploadFileToStorage.bind(api),
     resetDemoData: api.resetDemoData.bind(api),
   };
 }

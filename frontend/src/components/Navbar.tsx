@@ -1,15 +1,63 @@
+import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTheme } from '../hooks/useTheme';
 import { useAuthRole } from '../hooks/useAuthRole';
 import { useBoardInteraction } from '../hooks/useBoardInteraction';
-import { Sun, Moon, User, ShieldCheck, Truck, RefreshCw, ListFilter } from 'lucide-react';
-import { api } from '../lib/api';
+import { Sun, Moon, User, ShieldCheck, Truck, RefreshCw, ListFilter, Bell, Settings, Check } from 'lucide-react';
+import { api, AppNotification } from '../lib/api';
 
 export function Navbar() {
   const { theme, toggleTheme } = useTheme();
   const { role, loginAs } = useAuthRole();
   const { setIsKeyboardListOpen } = useBoardInteraction();
   const location = useLocation();
+
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [showNotifications, setShowNotifications] = useState<boolean>(false);
+  const notifRef = useRef<HTMLDivElement>(null);
+
+  const fetchNotifs = async () => {
+    try {
+      const data = await api.getNotifications();
+      setNotifications(data.notifications);
+      setUnreadCount(data.unread_count);
+    } catch {
+      // Ignore background notification fetch errors
+    }
+  };
+
+  useEffect(() => {
+    fetchNotifs();
+    const interval = setInterval(fetchNotifs, 15000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setShowNotifications(false);
+      }
+    };
+    if (showNotifications) {
+      document.addEventListener('mousedown', handleOutsideClick);
+    }
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [showNotifications]);
+
+  const handleMarkAsRead = async (id: string) => {
+    await api.markNotificationRead(id);
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
+    );
+    setUnreadCount((c) => Math.max(0, c - 1));
+  };
+
+  const handleMarkAllRead = async () => {
+    await api.markAllNotificationsRead();
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    setUnreadCount(0);
+  };
 
   const handleResetData = () => {
     api.resetDemoData();
@@ -81,81 +129,179 @@ export function Navbar() {
             >
               Supervisor audit
             </Link>
+            <Link
+              to="/admin"
+              className={`px-3.5 py-1.5 rounded-full transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                location.pathname === '/admin'
+                  ? 'bg-state-reported text-[#06140f] font-bold shadow-md scale-[1.02]'
+                  : 'text-muted hover:text-ink hover:bg-glass'
+              }`}
+            >
+              Admin
+            </Link>
           </nav>
 
-        {/* Right side controls: Role Switcher, Theme Toggle, Board Objects List, Reset */}
-        <div className="flex items-center gap-1.5">
-          {/* Active Role Quick Switcher */}
-          <div className="flex items-center p-0.5 rounded-full glass-panel text-xs">
+          {/* Right side controls: Role Switcher, Notification Bell, Theme Toggle, Board Objects List, Reset */}
+          <div className="flex items-center gap-1.5">
+            {/* Active Role Quick Switcher */}
+            <div className="flex items-center p-0.5 rounded-full glass-panel text-xs">
+              <button
+                onClick={() => loginAs('citizen')}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors ${
+                  role === 'citizen'
+                    ? 'btn-accent font-bold shadow-sm'
+                    : 'text-muted hover:text-ink'
+                }`}
+                title="Switch session to Citizen"
+              >
+                <User className="w-3 h-3" />
+                <span className="hidden sm:inline">Citizen</span>
+              </button>
+              <button
+                onClick={() => loginAs('driver')}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors ${
+                  role === 'driver'
+                    ? 'bg-state-assigned text-[#06140f] font-bold shadow-sm'
+                    : 'text-muted hover:text-ink'
+                }`}
+                title="Switch session to Driver"
+              >
+                <Truck className="w-3 h-3" />
+                <span className="hidden sm:inline">Driver</span>
+              </button>
+              <button
+                onClick={() => loginAs('supervisor')}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors ${
+                  role === 'supervisor'
+                    ? 'bg-state-verified text-[#06140f] font-bold shadow-sm'
+                    : 'text-muted hover:text-ink'
+                }`}
+                title="Switch session to Supervisor"
+              >
+                <ShieldCheck className="w-3 h-3" />
+                <span className="hidden sm:inline">Supervisor</span>
+              </button>
+              <button
+                onClick={() => loginAs('admin')}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors ${
+                  role === 'admin'
+                    ? 'bg-state-reported text-[#06140f] font-bold shadow-sm'
+                    : 'text-muted hover:text-ink'
+                }`}
+                title="Switch session to Administrator"
+              >
+                <Settings className="w-3 h-3" />
+                <span className="hidden sm:inline">Admin</span>
+              </button>
+            </div>
+
+            {/* Notification Bell with Dropdown Popover */}
+            <div className="relative" ref={notifRef}>
+              <button
+                onClick={() => {
+                  setShowNotifications((v) => !v);
+                  if (!showNotifications) fetchNotifs();
+                }}
+                aria-label="View notifications"
+                title="Notifications & Alerts"
+                className="relative p-2 rounded-full glass-card text-muted hover:text-ink transition-colors"
+              >
+                <Bell className="w-3.5 h-3.5" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-0.5 rounded-full bg-state-reported text-[9px] font-bold text-white flex items-center justify-center animate-pulse">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {/* Glassmorphism Notification Dropdown */}
+              {showNotifications && (
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 p-4 rounded-2xl glass-panel border border-line shadow-2xl z-50 space-y-3">
+                  <div className="flex items-center justify-between pb-2 border-b border-line">
+                    <div className="flex items-center gap-2">
+                      <span className="font-headline font-bold text-sm text-ink">Notifications</span>
+                      {unreadCount > 0 && (
+                        <span className="px-2 py-0.5 text-[10px] font-mono font-bold rounded-full bg-accent/20 text-accent">
+                          {unreadCount} unread
+                        </span>
+                      )}
+                    </div>
+                    {unreadCount > 0 && (
+                      <button
+                        onClick={handleMarkAllRead}
+                        className="text-[11px] text-accent hover:underline font-medium flex items-center gap-1"
+                      >
+                        <Check className="w-3 h-3" />
+                        <span>Mark all read</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
+                    {notifications.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-muted">
+                        No notifications right now.
+                      </div>
+                    ) : (
+                      notifications.map((n) => (
+                        <div
+                          key={n.id}
+                          onClick={() => !n.is_read && handleMarkAsRead(n.id)}
+                          className={`p-2.5 rounded-xl text-xs transition-colors cursor-pointer border ${
+                            n.is_read
+                              ? 'border-line/40 bg-bg/40 text-muted'
+                              : 'border-accent/40 bg-accent/10 text-ink shadow-sm'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="font-semibold text-ink line-clamp-1">{n.title}</span>
+                            {!n.is_read && (
+                              <span className="w-2 h-2 rounded-full bg-accent shrink-0 mt-1" />
+                            )}
+                          </div>
+                          <p className="text-[11px] text-muted mt-0.5 line-clamp-2">{n.message}</p>
+                          <span className="text-[9px] font-mono text-muted/70 block mt-1">
+                            {new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Theme toggle */}
             <button
-              onClick={() => loginAs('citizen')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors ${
-                role === 'citizen'
-                  ? 'btn-accent font-bold shadow-sm'
-                  : 'text-muted hover:text-ink'
-              }`}
-              title="Switch session to Citizen"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
+              className="p-2 rounded-full glass-card text-muted hover:text-ink transition-colors"
             >
-              <User className="w-3 h-3" />
-              <span className="hidden sm:inline">Citizen</span>
+              {theme === 'light' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5 text-accent" />}
             </button>
+
+            {/* Accessible 3D Board Objects Drawer Button */}
             <button
-              onClick={() => loginAs('driver')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors ${
-                role === 'driver'
-                  ? 'bg-state-assigned text-[#06140f] font-bold shadow-sm'
-                  : 'text-muted hover:text-ink'
-              }`}
-              title="Switch session to Driver"
+              onClick={() => setIsKeyboardListOpen(true)}
+              aria-label="Accessible 3D board controls"
+              title="Open accessible control list of bins, trucks and depot"
+              className="p-2 rounded-full glass-card text-muted hover:text-ink transition-colors"
             >
-              <Truck className="w-3 h-3" />
-              <span className="hidden sm:inline">Driver</span>
+              <ListFilter className="w-3.5 h-3.5" />
             </button>
+
+            {/* Reset demo data */}
             <button
-              onClick={() => loginAs('supervisor')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors ${
-                role === 'supervisor'
-                  ? 'bg-state-verified text-[#06140f] font-bold shadow-sm'
-                  : 'text-muted hover:text-ink'
-              }`}
-              title="Switch session to Supervisor"
+              onClick={handleResetData}
+              aria-label="Reset test records"
+              title="Reset test records"
+              className="hidden lg:flex p-2 rounded-full glass-card text-muted hover:text-ink transition-colors"
             >
-              <ShieldCheck className="w-3 h-3" />
-              <span className="hidden sm:inline">Supervisor</span>
+              <RefreshCw className="w-3.5 h-3.5" />
             </button>
           </div>
-
-          {/* Theme toggle */}
-          <button
-            onClick={toggleTheme}
-            aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
-            className="p-2 rounded-full glass-card text-muted hover:text-ink transition-colors"
-          >
-            {theme === 'light' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5 text-accent" />}
-          </button>
-
-          {/* Accessible 3D Board Objects Drawer Button */}
-          <button
-            onClick={() => setIsKeyboardListOpen(true)}
-            aria-label="Accessible 3D board controls"
-            title="Open accessible control list of bins, trucks and depot"
-            className="p-2 rounded-full glass-card text-muted hover:text-ink transition-colors"
-          >
-            <ListFilter className="w-3.5 h-3.5" />
-          </button>
-
-          {/* Reset demo data */}
-          <button
-            onClick={handleResetData}
-            aria-label="Reset test records"
-            title="Reset test records"
-            className="hidden lg:flex p-2 rounded-full glass-card text-muted hover:text-ink transition-colors"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-          </button>
         </div>
       </div>
-    </div>
-  </header>
+    </header>
   );
 }

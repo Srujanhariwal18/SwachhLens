@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useReports } from '../hooks/useReports';
 import { useAuthRole } from '../hooks/useAuthRole';
 import { StateChip } from '../components/StateChip';
-import { WasteReport } from '../lib/api';
+import { WasteReport, api } from '../lib/api';
 import { Truck, Camera, CheckCircle2, AlertTriangle, RefreshCw, MapPin, Upload } from 'lucide-react';
 import { InteractiveHoverButton } from '@/components/ui/interactive-hover-button';
 
@@ -19,6 +19,9 @@ export function DriverDashboard() {
   const [proofPhoto, setProofPhoto] = useState<string>('https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=600&q=80');
   const [proofNotes, setProofNotes] = useState<string>('Emptied 240L receptacle and swept perimeter pavement clean.');
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState<boolean>(false);
+  const [gpsBroadcasting, setGpsBroadcasting] = useState<boolean>(false);
+  const [lastGpsUpdate, setLastGpsUpdate] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const sampleProofs = [
@@ -31,6 +34,65 @@ export function DriverDashboard() {
     const currentIndex = sampleProofs.indexOf(proofPhoto);
     const nextIndex = (currentIndex + 1) % sampleProofs.length;
     setProofPhoto(sampleProofs[nextIndex]);
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPhoto(true);
+    try {
+      const uploadedUrl = await api.uploadFileToStorage(file, 'evidence');
+      setProofPhoto(uploadedUrl);
+      setToastMessage('Evidence photo uploaded successfully');
+      setTimeout(() => setToastMessage(null), 3000);
+    } catch (err: any) {
+      alert(err.message || 'Failed to upload photo');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleBroadcastGps = async () => {
+    if (!navigator.geolocation) {
+      alert('Geolocation is not supported by your browser.');
+      return;
+    }
+    setGpsBroadcasting(true);
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        try {
+          const { latitude, longitude, speed, heading } = position.coords;
+          const vehicles = await api.getVehiclesLocations();
+          const targetVehicle = vehicles[0];
+          if (targetVehicle) {
+            await api.updateVehicleLocation(targetVehicle.id, {
+              latitude,
+              longitude,
+              speed_kmh: speed ? Math.round(speed * 3.6) : undefined,
+              heading: heading || undefined,
+            });
+            setLastGpsUpdate(`${latitude.toFixed(4)}, ${longitude.toFixed(4)}`);
+            setToastMessage(`Live GPS broadcasted to vehicle ${targetVehicle.vehicle_number}`);
+            setTimeout(() => setToastMessage(null), 4000);
+          } else {
+            setLastGpsUpdate(`${latitude.toFixed(4)}, ${longitude.toFixed(4)}`);
+            setToastMessage('Current coordinates recorded');
+            setTimeout(() => setToastMessage(null), 3000);
+          }
+        } catch (err: any) {
+          console.error('Failed to broadcast GPS:', err);
+          setToastMessage(`GPS broadcast error: ${err.message}`);
+          setTimeout(() => setToastMessage(null), 4000);
+        } finally {
+          setGpsBroadcasting(false);
+        }
+      },
+      (err) => {
+        setGpsBroadcasting(false);
+        alert(`Location permission denied or unavailable: ${err.message}`);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
   };
 
   const handleSubmitProof = async () => {
@@ -84,6 +146,16 @@ export function DriverDashboard() {
         </div>
 
         <div className="flex items-center gap-3 text-xs">
+          <button
+            type="button"
+            onClick={handleBroadcastGps}
+            disabled={gpsBroadcasting}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-accent/40 bg-accent/10 text-accent font-semibold hover:bg-accent/20 transition-all disabled:opacity-50"
+            title="Broadcast live GPS coordinates to central monitoring dispatch"
+          >
+            <MapPin className="w-3.5 h-3.5 animate-pulse" />
+            <span>{gpsBroadcasting ? 'Broadcasting...' : lastGpsUpdate ? `GPS: ${lastGpsUpdate}` : 'Broadcast GPS'}</span>
+          </button>
           <div className="p-2 px-3 rounded-full border border-line bg-glass text-center">
             <span className="block font-mono font-bold text-ink text-sm">{assignedStops.length}</span>
             <span className="text-[11px] text-muted">Pending stops</span>
@@ -187,7 +259,7 @@ export function DriverDashboard() {
                       className="text-[11px] text-accent font-medium hover:underline inline-flex items-center gap-1"
                     >
                       <RefreshCw className="w-3 h-3" />
-                      <span>Retake photo</span>
+                      <span>Cycle sample</span>
                     </button>
                   </div>
                   <img
@@ -195,7 +267,20 @@ export function DriverDashboard() {
                     alt="Proof of work preview"
                     className="w-full h-44 object-cover rounded-xl border-2 border-dashed border-state-proof/60"
                   />
-                  <p className="text-[11px] text-state-proof font-medium">After collection (required)</p>
+                  <div className="flex items-center justify-between pt-1">
+                    <p className="text-[11px] text-state-proof font-medium">After collection (required)</p>
+                    <label className="cursor-pointer text-[11px] text-accent font-semibold hover:underline inline-flex items-center gap-1">
+                      <Upload className="w-3 h-3" />
+                      <span>{uploadingPhoto ? 'Uploading...' : 'Upload device photo'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handleFileUpload}
+                        disabled={uploadingPhoto}
+                      />
+                    </label>
+                  </div>
                 </div>
               </div>
 

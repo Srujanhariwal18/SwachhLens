@@ -20,6 +20,7 @@ export function AuthPage({ mode }: AuthPageProps) {
     if (selectedRole === 'citizen') navigate('/report');
     else if (selectedRole === 'driver') navigate('/driver');
     else if (selectedRole === 'supervisor') navigate('/supervisor');
+    else if (selectedRole === 'admin') navigate('/admin');
   };
 
   return (
@@ -134,6 +135,22 @@ export function AuthPage({ mode }: AuthPageProps) {
               <div>
                 <span className="block text-sm font-semibold text-ink">Ward supervisor</span>
                 <span className="text-[11px] text-muted">Audit queue, driver assignments & sign-offs</span>
+              </div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleRoleSelect('admin')}
+            className={`w-full p-3.5 rounded-card glass-card hover:border-state-reported transition-colors flex items-center justify-between text-left group ${
+              role === 'admin' ? 'border-state-reported ring-1 ring-state-reported/30' : ''
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <KeyRound className="w-4 h-4 text-state-reported" />
+              <div>
+                <span className="block text-sm font-semibold text-ink">System administrator</span>
+                <span className="text-[11px] text-muted">Global RBAC, municipal wards & categories</span>
               </div>
             </div>
           </button>

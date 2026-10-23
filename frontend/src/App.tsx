@@ -14,6 +14,7 @@ import { CitizenReport } from './pages/CitizenReport';
 import { DriverDashboard } from './pages/DriverDashboard';
 import { SupervisorVerification } from './pages/SupervisorVerification';
 import { AuthPage } from './pages/Auth';
+import { AdminDashboard } from './pages/AdminDashboard';
 import { BinState } from './lib/constants';
 
 const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
@@ -109,6 +110,14 @@ export function App() {
                       element={
                         <RouteGuard allowedRoles={['supervisor']}>
                           <SupervisorVerification />
+                        </RouteGuard>
+                      }
+                    />
+                    <Route
+                      path="/admin"
+                      element={
+                        <RouteGuard allowedRoles={['admin']}>
+                          <AdminDashboard />
                         </RouteGuard>
                       }
                     />

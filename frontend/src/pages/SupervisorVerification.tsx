@@ -1,15 +1,35 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useReports } from '../hooks/useReports';
 import { useAuthRole } from '../hooks/useAuthRole';
 import { StateChip } from '../components/StateChip';
 import { AuditTrail } from '../components/AuditTrail';
-import { WasteReport } from '../lib/api';
+import { WasteReport, api, EscalatedReport } from '../lib/api';
 import { BinState } from '../lib/constants';
-import { ShieldCheck, CheckCircle2, XCircle, UserPlus, MapPin, Eye, FileText, ArrowRight, Trash2 } from 'lucide-react';
+import {
+  ShieldCheck,
+  CheckCircle2,
+  XCircle,
+  UserPlus,
+  MapPin,
+  Eye,
+  FileText,
+  ArrowRight,
+  Trash2,
+  Download,
+  AlertTriangle,
+} from 'lucide-react';
 import { InteractiveHoverButton } from '@/components/ui/interactive-hover-button';
 
 export function SupervisorVerification() {
-  const { reports, assignToDriver, verifyCollection, rejectProof, deleteReport } = useReports();
+  const {
+    reports,
+    assignToDriver,
+    verifyCollection,
+    rejectProof,
+    deleteReport,
+    exportReportsCsv,
+    getEscalatedReports,
+  } = useReports();
   const { activeWardId, userName } = useAuthRole();
 
   // Strict Ward Isolation
@@ -28,14 +48,31 @@ export function SupervisorVerification() {
   const [rejectionReason, setRejectionReason] = useState<string>('Incomplete cleanup; refuse debris still visible on the perimeter.');
   const [showRejectModal, setShowRejectModal] = useState<boolean>(false);
   const [selectedDriver, setSelectedDriver] = useState<string>('Rajesh M. (Compactor Truck #04)');
-  const [processing, setProcessing] = useState<boolean>(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const availableDrivers = [
+  const [availableDrivers, setAvailableDrivers] = useState<string[]>([
     'Rajesh M. (Compactor Truck #04)',
     'Kiran P. (Route Truck #07)',
     'Farhan S. (Mini Tipper #02)',
-  ];
+  ]);
+  const [escalations, setEscalations] = useState<EscalatedReport[]>([]);
+  const [exportingCsv, setExportingCsv] = useState<boolean>(false);
+  const [processing, setProcessing] = useState<boolean>(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Fetch real workers and active escalations
+    api.getWorkers().then((workers) => {
+      const drivers = workers.filter((w) => w.role === 'driver');
+      if (drivers.length > 0) {
+        const formatted = drivers.map((d) => `${d.full_name} (${d.phone_number || 'Route Crew'})`);
+        setAvailableDrivers(formatted);
+        setSelectedDriver(formatted[0]);
+      }
+    });
+
+    getEscalatedReports().then((esc) => {
+      setEscalations(esc.filter((e) => !activeWardId || e.ward_id === activeWardId));
+    });
+  }, [activeWardId, getEscalatedReports]);
 
   const handleAssignDriver = async () => {
     if (!selectedReport) return;
@@ -134,21 +171,63 @@ export function SupervisorVerification() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
-          <div className="p-2 px-3.5 rounded-full border border-line bg-glass text-center">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="p-2 px-3 rounded-full border border-line bg-glass text-center">
             <span className="block font-mono font-bold text-state-reported text-sm">{reportedQueue.length}</span>
             <span className="text-[11px] text-muted">To assign</span>
           </div>
-          <div className="p-2 px-3.5 rounded-full border border-line bg-glass text-center">
+          <div className="p-2 px-3 rounded-full border border-line bg-glass text-center">
             <span className="block font-mono font-bold text-state-proof text-sm">{proofQueue.length}</span>
-            <span className="text-[11px] text-muted">Needs verification</span>
+            <span className="text-[11px] text-muted">Needs review</span>
           </div>
-          <div className="p-2 px-3.5 rounded-full border border-line bg-glass text-center">
+          <div className="p-2 px-3 rounded-full border border-line bg-glass text-center">
             <span className="block font-mono font-bold text-state-verified text-sm">{verifiedQueue.length}</span>
             <span className="text-[11px] text-muted">Verified</span>
           </div>
+          {escalations.length > 0 && (
+            <div className="p-2 px-3 rounded-full border border-state-reported/40 bg-state-reported/10 text-center">
+              <span className="block font-mono font-bold text-state-reported text-sm">{escalations.length}</span>
+              <span className="text-[11px] text-state-reported font-semibold">Overdue SLA</span>
+            </div>
+          )}
+          <button
+            type="button"
+            disabled={exportingCsv}
+            onClick={async () => {
+              setExportingCsv(true);
+              try {
+                await exportReportsCsv({ ward_id: activeWardId });
+                setToastMessage('Municipal audit CSV downloaded successfully.');
+                setTimeout(() => setToastMessage(null), 3500);
+              } catch (err: any) {
+                alert(err.message || 'CSV export failed.');
+              } finally {
+                setExportingCsv(false);
+              }
+            }}
+            className="p-2 px-3.5 rounded-full border border-line bg-glass hover:border-accent text-ink text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors"
+            title="Download CSV export of reports in this ward"
+          >
+            <Download className="w-3.5 h-3.5 text-accent" />
+            <span>{exportingCsv ? 'Exporting...' : 'Export CSV'}</span>
+          </button>
         </div>
       </div>
+
+      {/* SLA Alert Banner if overdue reports exist */}
+      {escalations.length > 0 && (
+        <div className="p-3.5 rounded-xl border border-state-reported/40 bg-state-reported/10 text-xs flex items-center justify-between gap-3 text-ink">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-state-reported shrink-0" />
+            <span>
+              <strong>{escalations.length} report(s)</strong> in your jurisdiction are past their statutory SLA deadline. Priority action required.
+            </span>
+          </div>
+          <span className="font-mono text-[11px] text-state-reported font-bold shrink-0">
+            Escalated
+          </span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Left Column: Ward Queue Grouped by Stage (5 cols) */}
