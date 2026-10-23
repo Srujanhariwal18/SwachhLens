@@ -13,11 +13,17 @@ mountReadiness(checkConnection);
 
 // Verify database connectivity at startup (non-fatal warning if unavailable)
 try {
-  const dbReady = await checkConnection();
-  if (dbReady) {
-    console.log('Database connection verified.');
+  if (!process.env.DATABASE_URL || process.env.DATABASE_URL.includes('[YOUR_DB_PASSWORD]')) {
+    console.warn('\n⚠️  Supabase DATABASE_URL is not configured in .env.');
+    console.warn('   To connect to your Supabase PostgreSQL database, open .env and set your database password:');
+    console.warn('   DATABASE_URL=postgresql://postgres.hcvvkufstsecrklodobo:[YOUR_DB_PASSWORD]@aws-0-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require\n');
   } else {
-    console.warn('Warning: Database is not reachable. The server will start, but /ready will report unavailable.');
+    const dbReady = await checkConnection();
+    if (dbReady) {
+      console.log('Database connection verified.');
+    } else {
+      console.warn('Warning: Database is not reachable. The server will start, but /ready will report unavailable.');
+    }
   }
 } catch (err) {
   console.warn('Warning: Database connectivity check failed:', err.message);

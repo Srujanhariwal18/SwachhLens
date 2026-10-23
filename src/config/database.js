@@ -103,6 +103,11 @@ export async function closePool() {
  * @returns {Promise<pg.QueryResult>}
  */
 export async function query(text, params) {
+  if (!defaultPool && (!process.env.DATABASE_URL || process.env.DATABASE_URL.includes('[YOUR_DB_PASSWORD]'))) {
+    const err = new Error('Database not configured: please set DATABASE_URL with your Supabase database password in .env');
+    err.statusCode = 503;
+    throw err;
+  }
   return getPool().query(text, params);
 }
 
@@ -114,6 +119,11 @@ export async function query(text, params) {
  * @returns {Promise<T>}
  */
 export async function withTransaction(callback) {
+  if (!defaultPool && (!process.env.DATABASE_URL || process.env.DATABASE_URL.includes('[YOUR_DB_PASSWORD]'))) {
+    const err = new Error('Database not configured: please set DATABASE_URL with your Supabase database password in .env');
+    err.statusCode = 503;
+    throw err;
+  }
   const p = getPool();
   const client = await p.connect();
   try {
