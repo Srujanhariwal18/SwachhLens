@@ -8,11 +8,24 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
  */
 export async function getWards(req, res, next) {
   try {
-    const result = await query(
-      `SELECT id, ward_number, name, zone_name, description, supervisor_id, boundary_geojson, created_at, updated_at
-       FROM wards
-       ORDER BY ward_number ASC`
-    );
+    let result;
+    try {
+      result = await query(
+        `SELECT id, ward_number, name, zone_name, description, supervisor_id, boundary_geojson, created_at, updated_at
+         FROM wards
+         ORDER BY ward_number ASC`
+      );
+    } catch (colErr) {
+      if (colErr.message && colErr.message.includes('boundary_geojson')) {
+        result = await query(
+          `SELECT id, ward_number, name, zone_name, description, supervisor_id, NULL as boundary_geojson, created_at, updated_at
+           FROM wards
+           ORDER BY ward_number ASC`
+        );
+      } else {
+        throw colErr;
+      }
+    }
 
     res.status(200).json({
       status: 'success',
@@ -36,12 +49,26 @@ export async function getWardById(req, res, next) {
       return next(err);
     }
 
-    const result = await query(
-      `SELECT id, ward_number, name, zone_name, description, supervisor_id, boundary_geojson, created_at, updated_at
-       FROM wards
-       WHERE id = $1`,
-      [id]
-    );
+    let result;
+    try {
+      result = await query(
+        `SELECT id, ward_number, name, zone_name, description, supervisor_id, boundary_geojson, created_at, updated_at
+         FROM wards
+         WHERE id = $1`,
+        [id]
+      );
+    } catch (colErr) {
+      if (colErr.message && colErr.message.includes('boundary_geojson')) {
+        result = await query(
+          `SELECT id, ward_number, name, zone_name, description, supervisor_id, NULL as boundary_geojson, created_at, updated_at
+           FROM wards
+           WHERE id = $1`,
+          [id]
+        );
+      } else {
+        throw colErr;
+      }
+    }
 
     if (result.rows.length === 0) {
       const err = new Error('Ward not found');

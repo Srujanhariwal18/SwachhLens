@@ -53,8 +53,8 @@ app.use(
         return callback(null, true);
       }
 
-      // In non-production, allow localhost and 127.0.0.1 on any port
-      if (process.env.NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+      // In non-production, allow localhost, 127.0.0.1, [::1], and private LAN on any port
+      if (process.env.NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/.test(origin)) {
         return callback(null, true);
       }
 
@@ -216,8 +216,12 @@ export function errorHandler(err, req, res, next) {
     ? err.statusCode
     : (typeof err.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500);
 
+  const rawMessage = (typeof err.message === 'string' && err.message.trim().length > 0)
+    ? err.message
+    : (err.errors && err.errors[0]?.message ? err.errors[0].message : (err.code || 'Internal Server Error'));
+
   // Safe logging: log sanitized error message only; never dump connection strings, credentials, or stack traces
-  console.error('Unhandled request error:', sanitizeLogMessage(err.message || 'Internal Server Error'));
+  console.error('Unhandled request error:', sanitizeLogMessage(rawMessage));
 
   res.status(statusCode).json({
     status: 'error',

@@ -3,7 +3,7 @@ import app, { mountReadiness } from './app.js';
 import { closePool, checkConnection } from './config/database.js';
 import { createShutdownHandler } from './shutdown.js';
 
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = Number(process.env.PORT) || 5000;
 const HOST = process.env.HOST || '0.0.0.0';
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const SHUTDOWN_TIMEOUT_MS = Number(process.env.SHUTDOWN_TIMEOUT_MS) || 10000;
