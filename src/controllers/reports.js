@@ -794,6 +794,35 @@ export async function syncProfile(req, res, next) {
       });
     }
 
+    // Safely check if a profile with this email already exists (e.g. pre-seeded staff or admin)
+    const targetEmail = verifiedEmail || email;
+    if (targetEmail) {
+      const existingByEmail = await query(
+        'SELECT id, clerk_user_id, email, full_name, role, ward_id, is_active, created_at, updated_at FROM profiles WHERE LOWER(TRIM(email)) = LOWER(TRIM($1))',
+        [targetEmail]
+      );
+
+      if (existingByEmail.rows.length > 0) {
+        const existingProf = existingByEmail.rows[0];
+        const updateSql = `
+          UPDATE profiles
+          SET
+            clerk_user_id = $1,
+            full_name = CASE WHEN $2 <> 'Civic User' AND $2 <> '' THEN $2 ELSE full_name END,
+            phone_number = COALESCE($3, phone_number),
+            is_active = TRUE,
+            updated_at = NOW()
+          WHERE id = $4
+          RETURNING id, clerk_user_id, email, full_name, role, ward_id, is_active, created_at, updated_at
+        `;
+        const updated = await query(updateSql, [clerkUserId, fullName, phoneNumber, existingProf.id]);
+        return res.status(200).json({
+          status: 'success',
+          data: updated.rows[0],
+        });
+      }
+    }
+
     const adminList = getAdminEmails();
     const isAdmin = Boolean(verifiedEmail && adminList.includes(verifiedEmail));
     const assignedRole = isAdmin ? 'admin' : 'citizen';
@@ -1408,6 +1437,47 @@ export async function reopenReport(req, res, next) {
     res.status(200).json({
       status: 'success',
       data: reopened,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * DELETE /api/v1/reports/:id
+ * Soft delete a waste report.
+ */
+export async function deleteReport(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!isValidUUID(id)) {
+      const err = new Error('Invalid report ID format. Expected a valid UUID.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const actor = req.user;
+    if (!actor || !actor.id) {
+      const err = new Error('Authentication required.');
+      err.statusCode = 401;
+      return next(err);
+    }
+
+    const result = await query(
+      'UPDATE waste_reports SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL RETURNING id, report_number',
+      [id]
+    );
+
+    if (result.rows.length === 0) {
+      const err = new Error('Waste report not found or already deleted');
+      err.statusCode = 404;
+      return next(err);
+    }
+
+    res.status(200).json({
+      status: 'success',
+      message: 'Report deleted successfully',
+      data: result.rows[0],
     });
   } catch (err) {
     next(err);

@@ -42,6 +42,19 @@ export function CitizenReport() {
     }
   }, [targetedBinId]);
 
+  // Synchronize with database wards & categories when loaded
+  useEffect(() => {
+    if (wards.length > 0 && (!wardId || wardId === 'ward-01' || !wards.some((w) => w.id === wardId))) {
+      setWardId(wards[0].id);
+    }
+  }, [wards, wardId]);
+
+  useEffect(() => {
+    if (categories.length > 0 && (!categoryId || categoryId === 'cat-01' || !categories.some((c) => c.id === categoryId))) {
+      setCategoryId(categories[0].id);
+    }
+  }, [categories, categoryId]);
+
   // Request actual device location via GPS and reverse geocode to street address
   const handleDetectDeviceLocation = () => {
     if (!navigator.geolocation) {

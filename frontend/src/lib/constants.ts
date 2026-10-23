@@ -5,7 +5,7 @@
 
 export type BinState = 'Reported' | 'Assigned' | 'Proof uploaded' | 'Verified';
 
-export type UserRole = 'citizen' | 'driver' | 'supervisor';
+export type UserRole = 'citizen' | 'driver' | 'supervisor' | 'admin';
 
 export interface StateConfig {
   name: BinState;

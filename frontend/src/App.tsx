@@ -3,7 +3,8 @@ import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactLenis, useLenis } from 'lenis/react';
 import { ThemeProvider } from './hooks/useTheme';
-import { AuthRoleProvider } from './hooks/useAuthRole';
+import { AuthRoleProvider, useAuthRole } from './hooks/useAuthRole';
+import { useAuth, useUser } from '@clerk/clerk-react';
 import { BoardInteractionProvider } from './hooks/useBoardInteraction';
 import { CityScene } from './scene/CityScene';
 import { Navbar } from './components/Navbar';
@@ -14,6 +15,23 @@ import { DriverDashboard } from './pages/DriverDashboard';
 import { SupervisorVerification } from './pages/SupervisorVerification';
 import { AuthPage } from './pages/Auth';
 import { BinState } from './lib/constants';
+
+const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+const isClerkLive = Boolean(clerkPubKey && clerkPubKey.startsWith('pk_') && !clerkPubKey.includes('sample'));
+
+function ClerkSyncBridge() {
+  const { syncClerkSession } = useAuthRole();
+  const { isSignedIn, getToken } = useAuth();
+  const { user } = useUser();
+
+  useEffect(() => {
+    if (isSignedIn && user) {
+      syncClerkSession(getToken, user);
+    }
+  }, [isSignedIn, user, getToken, syncClerkSession]);
+
+  return null;
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -47,6 +65,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <AuthRoleProvider>
+          {isClerkLive && <ClerkSyncBridge />}
           <BoardInteractionProvider>
             <BrowserRouter>
               <ReactLenis

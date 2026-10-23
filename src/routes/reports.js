@@ -13,6 +13,7 @@ import {
   getEscalatedReports,
   submitReportFeedback,
   reopenReport,
+  deleteReport,
 } from '../controllers/reports.js';
 
 const router = Router();
@@ -28,6 +29,7 @@ router.get('/', getReports);
 router.get('/:id', getReportById);
 router.get('/:id/history', getReportHistory);
 router.patch('/:id/status', updateReportStatus);
+router.delete('/:id', deleteReport);
 router.post('/:id/feedback', submitReportFeedback);
 router.post('/:id/reopen', reopenReport);
 
