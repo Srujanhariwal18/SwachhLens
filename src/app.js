@@ -11,6 +11,12 @@ import verificationRouter from './routes/verification.js';
 import webhooksRouter from './routes/webhooks.js';
 import adminRouter from './routes/admin.js';
 import driverRouter from './routes/driver.js';
+import notificationsRouter from './routes/notifications.js';
+import analyticsRouter from './routes/analytics.js';
+import vehiclesRouter from './routes/vehicles.js';
+import routingRouter from './routes/routing.js';
+import aiRouter from './routes/ai.js';
+import uploadsRouter from './routes/uploads.js';
 
 const app = express();
 
@@ -164,6 +170,12 @@ app.use('/api/v1/verification', verificationRouter);
 app.use('/api/v1/webhooks', webhookLimiter, webhooksRouter);
 app.use('/api/v1/admin', adminRouter);
 app.use('/api/v1/driver', driverRouter);
+app.use('/api/v1/notifications', notificationsRouter);
+app.use('/api/v1/analytics', analyticsRouter);
+app.use('/api/v1/vehicles', vehiclesRouter);
+app.use('/api/v1/routes', routingRouter);
+app.use('/api/v1/ai', aiRouter);
+app.use('/api/v1/uploads', uploadsRouter);
 
 // 404 Not Found handler for unmatched routes
 app.use((req, res) => {

@@ -1,5 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { query, withTransaction } from '../config/database.js';
+import { createNotification } from '../services/notifications.js';
+import { getSupervisorWardIds } from '../services/wardAuthorization.js';
+import { findNearbyActiveReports } from '../services/duplicateDetection.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -63,7 +66,25 @@ export async function createReport(req, res, next) {
       description,
       photo_url,
       priority = 'medium',
+      idempotency_key,
     } = req.body || {};
+
+    if (typeof idempotency_key === 'string' && idempotency_key.trim().length > 0) {
+      const existing = await query(
+        `SELECT id, report_number, reporter_id, ward_id, bin_id, category_id,
+                latitude, longitude, address_description, description, photo_url,
+                status, priority, sla_deadline, is_escalated, created_at, updated_at
+         FROM waste_reports
+         WHERE idempotency_key = $1 AND deleted_at IS NULL`,
+        [idempotency_key.trim()]
+      );
+      if (existing.rows.length > 0) {
+        return res.status(200).json({
+          status: 'success',
+          data: existing.rows[0],
+        });
+      }
+    }
 
     // 1. Identity determination (Phase 3 safeguards)
     // When Clerk authentication middleware is mounted, req.user.id will supply the authenticated profile ID.
@@ -150,6 +171,9 @@ export async function createReport(req, res, next) {
 
     const reportNumber = generateReportNumber();
 
+    const slaHours = normalizedPriority === 'urgent' ? 12 : (normalizedPriority === 'high' ? 24 : (normalizedPriority === 'medium' ? 48 : 72));
+    const slaDeadline = new Date(Date.now() + slaHours * 3600 * 1000).toISOString();
+
     // Insert report and initial status history in a transaction
     const createdReport = await withTransaction(async (client) => {
       const insertSql = `
@@ -165,9 +189,11 @@ export async function createReport(req, res, next) {
           description,
           photo_url,
           status,
-          priority
+          priority,
+          sla_deadline,
+          idempotency_key
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
         RETURNING
           id,
           report_number,
@@ -182,6 +208,10 @@ export async function createReport(req, res, next) {
           photo_url,
           status,
           priority,
+          sla_deadline,
+          is_escalated,
+          reopened_count,
+          idempotency_key,
           resolved_at,
           created_at,
           updated_at
@@ -200,6 +230,8 @@ export async function createReport(req, res, next) {
         photoUrl,
         'submitted',
         normalizedPriority,
+        slaDeadline,
+        typeof idempotency_key === 'string' && idempotency_key.trim().length > 0 ? idempotency_key.trim() : null,
       ];
 
       const result = await client.query(insertSql, insertParams);
@@ -647,6 +679,17 @@ export async function updateReportStatus(req, res, next) {
         trimmedReason || `Status changed from ${currentStatus} to ${newStatus}`,
       ]);
 
+      if (report.reporter_id) {
+        await createNotification(client, {
+          recipient_id: report.reporter_id,
+          title: `Report Status: ${newStatus}`,
+          message: `Waste report ${report.report_number || ''} status has been updated to ${newStatus}.`,
+          type: 'report_update',
+          entity_type: 'waste_report',
+          entity_id: report.id,
+        });
+      }
+
       return report;
     });
 
@@ -784,6 +827,587 @@ export async function syncProfile(req, res, next) {
     res.status(200).json({
       status: 'success',
       data: inserted.rows[0],
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /api/v1/reports/:id/history
+ * Chronological audit history of report status transitions.
+ */
+export async function getReportHistory(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!isValidUUID(id)) {
+      const err = new Error('Invalid report ID format. Expected a valid UUID.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const reportCheck = await query(
+      'SELECT id, report_number, deleted_at FROM waste_reports WHERE id = $1',
+      [id]
+    );
+
+    if (reportCheck.rows.length === 0 || reportCheck.rows[0].deleted_at !== null) {
+      const err = new Error('Waste report not found');
+      err.statusCode = 404;
+      return next(err);
+    }
+
+    const historyResult = await query(
+      `SELECT
+         rsh.id,
+         rsh.report_id,
+         rsh.previous_status,
+         rsh.new_status,
+         rsh.changed_by,
+         rsh.reason,
+         rsh.created_at,
+         p.full_name AS changed_by_name,
+         p.role AS changed_by_role
+       FROM report_status_history rsh
+       LEFT JOIN profiles p ON rsh.changed_by = p.id
+       WHERE rsh.report_id = $1
+       ORDER BY rsh.created_at ASC`,
+      [id]
+    );
+
+    res.status(200).json({
+      status: 'success',
+      data: historyResult.rows,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * PATCH /api/v1/reports/me
+ * Update authenticated user's profile details & language preference.
+ */
+export async function updateProfile(req, res, next) {
+  try {
+    const actor = req.user;
+    if (!actor || !actor.id) {
+      const err = new Error('Authentication required.');
+      err.statusCode = 401;
+      return next(err);
+    }
+
+    const { full_name, phone_number, preferred_language } = req.body || {};
+
+    const updates = [];
+    const params = [];
+    let paramIndex = 1;
+
+    if (typeof full_name === 'string') {
+      const trimmed = full_name.trim();
+      if (!trimmed) {
+        const err = new Error('Full name cannot be empty.');
+        err.statusCode = 400;
+        return next(err);
+      }
+      updates.push(`full_name = $${paramIndex++}`);
+      params.push(trimmed);
+    }
+
+    if (phone_number !== undefined) {
+      const trimmedPhone = typeof phone_number === 'string' ? phone_number.trim() : null;
+      updates.push(`phone_number = $${paramIndex++}`);
+      params.push(trimmedPhone);
+    }
+
+    if (preferred_language !== undefined) {
+      const validLangs = ['en', 'kn', 'hi', 'ta', 'te'];
+      const lang = String(preferred_language).trim().toLowerCase();
+      if (!validLangs.includes(lang)) {
+        const err = new Error(`Invalid preferred_language. Allowed values: ${validLangs.join(', ')}.`);
+        err.statusCode = 400;
+        return next(err);
+      }
+      updates.push(`preferred_language = $${paramIndex++}`);
+      params.push(lang);
+    }
+
+    if (updates.length === 0) {
+      const err = new Error('No valid fields provided to update.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    updates.push('updated_at = NOW()');
+    params.push(actor.id);
+
+    const updateSql = `
+      UPDATE profiles
+      SET ${updates.join(', ')}
+      WHERE id = $${paramIndex}
+      RETURNING id, clerk_user_id, email, full_name, phone_number, role, ward_id, preferred_language, is_active, created_at, updated_at
+    `;
+
+    const result = await query(updateSql, params);
+    if (result.rows.length === 0) {
+      const err = new Error('User profile not found.');
+      err.statusCode = 404;
+      return next(err);
+    }
+
+    res.status(200).json({
+      status: 'success',
+      data: result.rows[0],
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Escapes fields for RFC 4180 CSV compliance and neutralizes formula injection attacks.
+ */
+export function sanitizeCsvField(val) {
+  if (val === null || val === undefined) return '';
+  let str = String(val);
+  // Neutralize formula injection
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+/**
+ * GET /api/v1/reports/export/csv
+ * Export waste reports as CSV stream with role scoping and formula injection protection.
+ */
+export async function exportReportsCsv(req, res, next) {
+  try {
+    const actor = req.user;
+    if (!actor || !actor.id) {
+      const err = new Error('Authentication required.');
+      err.statusCode = 401;
+      return next(err);
+    }
+
+    if (!['admin', 'supervisor'].includes(actor.role)) {
+      const err = new Error('Forbidden. CSV export requires supervisor or admin permissions.');
+      err.statusCode = 403;
+      return next(err);
+    }
+
+    let scopedWardIds = null;
+    if (actor.role === 'supervisor') {
+      scopedWardIds = await getSupervisorWardIds({ query }, actor.id);
+      if (scopedWardIds.length === 0) {
+        const emptyCsv = 'Report Number,Status,Priority,Ward Number,Ward Name,Category,Latitude,Longitude,Address,Submitted At,Resolved At\r\n';
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', 'attachment; filename="waste_reports.csv"');
+        return res.status(200).send(emptyCsv);
+      }
+    }
+
+    const { ward_id, status, date_from, date_to } = req.query;
+    const conditions = ['wr.deleted_at IS NULL'];
+    const params = [];
+    let paramIndex = 1;
+
+    if (scopedWardIds) {
+      conditions.push(`wr.ward_id = ANY($${paramIndex++})`);
+      params.push(scopedWardIds);
+    }
+
+    if (ward_id && isValidUUID(ward_id)) {
+      if (scopedWardIds && !scopedWardIds.includes(ward_id)) {
+        const err = new Error('Forbidden. You are not authorized for this ward.');
+        err.statusCode = 403;
+        return next(err);
+      }
+      conditions.push(`wr.ward_id = $${paramIndex++}`);
+      params.push(ward_id);
+    }
+
+    if (status && ALLOWED_STATUSES.has(status)) {
+      conditions.push(`wr.status = $${paramIndex++}`);
+      params.push(status);
+    }
+
+    if (date_from) {
+      conditions.push(`wr.created_at >= $${paramIndex++}`);
+      params.push(date_from);
+    }
+
+    if (date_to) {
+      conditions.push(`wr.created_at <= $${paramIndex++}`);
+      params.push(date_to);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const sql = `
+      SELECT
+        wr.report_number,
+        wr.status,
+        wr.priority,
+        w.ward_number,
+        w.name AS ward_name,
+        c.name AS category_name,
+        wr.latitude,
+        wr.longitude,
+        wr.address_description,
+        wr.created_at,
+        wr.resolved_at
+      FROM waste_reports wr
+      LEFT JOIN wards w ON wr.ward_id = w.id
+      LEFT JOIN waste_categories c ON wr.category_id = c.id
+      ${whereClause}
+      ORDER BY wr.created_at DESC
+      LIMIT 10000
+    `;
+
+    const result = await query(sql, params);
+
+    const headers = [
+      'Report Number',
+      'Status',
+      'Priority',
+      'Ward Number',
+      'Ward Name',
+      'Category',
+      'Latitude',
+      'Longitude',
+      'Address',
+      'Submitted At',
+      'Resolved At',
+    ];
+
+    const lines = [headers.join(',')];
+
+    for (const r of result.rows) {
+      const line = [
+        sanitizeCsvField(r.report_number),
+        sanitizeCsvField(r.status),
+        sanitizeCsvField(r.priority),
+        sanitizeCsvField(r.ward_number),
+        sanitizeCsvField(r.ward_name),
+        sanitizeCsvField(r.category_name),
+        sanitizeCsvField(r.latitude),
+        sanitizeCsvField(r.longitude),
+        sanitizeCsvField(r.address_description),
+        sanitizeCsvField(r.created_at ? new Date(r.created_at).toISOString() : ''),
+        sanitizeCsvField(r.resolved_at ? new Date(r.resolved_at).toISOString() : ''),
+      ].join(',');
+      lines.push(line);
+    }
+
+    const csvOutput = lines.join('\r\n') + '\r\n';
+    const dateStr = new Date().toISOString().slice(0, 10);
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="waste_reports_${dateStr}.csv"`);
+    res.status(200).send(csvOutput);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * POST /api/v1/reports/check-duplicate
+ * Checks if active reports already exist in close proximity for this category.
+ */
+export async function checkDuplicateReport(req, res, next) {
+  try {
+    const { latitude, longitude, category_id, radius_meters = 50 } = req.body || {};
+
+    const lat = parseFloat(latitude);
+    const lon = parseFloat(longitude);
+
+    if (isNaN(lat) || lat < -90 || lat > 90 || isNaN(lon) || lon < -180 || lon > 180) {
+      const err = new Error('Invalid coordinates provided.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const duplicates = await findNearbyActiveReports({ query }, {
+      latitude: lat,
+      longitude: lon,
+      category_id: category_id || null,
+      radiusMeters: Math.min(Math.max(parseInt(radius_meters, 10) || 50, 10), 500),
+    });
+
+    res.status(200).json({
+      status: 'success',
+      data: {
+        is_duplicate: duplicates.length > 0,
+        count: duplicates.length,
+        nearby_reports: duplicates,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /api/v1/reports/escalations
+ * Lists overdue reports past SLA deadlines or manually escalated reports.
+ * Scoped to assigned wards for supervisors.
+ */
+export async function getEscalatedReports(req, res, next) {
+  try {
+    const actor = req.user;
+    if (!actor || !actor.id) {
+      const err = new Error('Authentication required.');
+      err.statusCode = 401;
+      return next(err);
+    }
+
+    if (!['admin', 'supervisor'].includes(actor.role)) {
+      const err = new Error('Forbidden. Escalations can only be viewed by supervisors and administrators.');
+      err.statusCode = 403;
+      return next(err);
+    }
+
+    let scopedWardIds = null;
+    if (actor.role === 'supervisor') {
+      scopedWardIds = await getSupervisorWardIds({ query }, actor.id);
+      if (scopedWardIds.length === 0) {
+        return res.status(200).json({
+          status: 'success',
+          data: {
+            count: 0,
+            escalated_reports: [],
+          },
+        });
+      }
+    }
+
+    let sql = `
+      SELECT
+        wr.id,
+        wr.report_number,
+        wr.ward_id,
+        w.ward_number,
+        w.name AS ward_name,
+        wr.category_id,
+        c.name AS category_name,
+        wr.latitude,
+        wr.longitude,
+        wr.status,
+        wr.priority,
+        wr.sla_deadline,
+        wr.is_escalated,
+        wr.escalated_at,
+        wr.reopened_count,
+        wr.created_at,
+        ROUND(EXTRACT(EPOCH FROM (NOW() - COALESCE(wr.sla_deadline, wr.created_at))) / 3600, 1) AS hours_overdue
+      FROM waste_reports wr
+      LEFT JOIN wards w ON wr.ward_id = w.id
+      LEFT JOIN waste_categories c ON wr.category_id = c.id
+      WHERE wr.deleted_at IS NULL
+        AND wr.status IN ('submitted', 'verified', 'assigned', 'in_progress')
+        AND (wr.is_escalated = TRUE OR (wr.sla_deadline IS NOT NULL AND wr.sla_deadline < NOW()))
+    `;
+    const params = [];
+
+    if (scopedWardIds) {
+      sql += ' AND wr.ward_id = ANY($1)';
+      params.push(scopedWardIds);
+    }
+
+    sql += ' ORDER BY wr.sla_deadline ASC NULLS LAST, wr.created_at ASC LIMIT 100';
+
+    const result = await query(sql, params);
+
+    res.status(200).json({
+      status: 'success',
+      data: {
+        count: result.rows.length,
+        escalated_reports: result.rows,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * POST /api/v1/reports/:id/feedback
+ * Submit citizen rating and satisfaction feedback for a resolved waste report.
+ */
+export async function submitReportFeedback(req, res, next) {
+  try {
+    const actor = req.user;
+    if (!actor || !actor.id) {
+      const err = new Error('Authentication required.');
+      err.statusCode = 401;
+      return next(err);
+    }
+
+    const { id } = req.params;
+    if (!isValidUUID(id)) {
+      const err = new Error('Invalid report ID format. Expected a valid UUID.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const { rating, comments } = req.body || {};
+    const numRating = parseInt(rating, 10);
+    if (isNaN(numRating) || numRating < 1 || numRating > 5) {
+      const err = new Error('Rating must be an integer between 1 and 5.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const reportResult = await query(
+      'SELECT id, reporter_id, status FROM waste_reports WHERE id = $1 AND deleted_at IS NULL',
+      [id]
+    );
+
+    if (reportResult.rows.length === 0) {
+      const err = new Error('Waste report not found.');
+      err.statusCode = 404;
+      return next(err);
+    }
+
+    const report = reportResult.rows[0];
+
+    if (report.status !== 'resolved') {
+      const err = new Error(`Feedback can only be submitted for resolved reports (current status: '${report.status}').`);
+      err.statusCode = 409;
+      return next(err);
+    }
+
+    if (actor.role === 'citizen' && report.reporter_id !== actor.id) {
+      const err = new Error('Forbidden. You can only submit feedback for your own waste reports.');
+      err.statusCode = 403;
+      return next(err);
+    }
+
+    const insertSql = `
+      INSERT INTO report_feedback (report_id, citizen_id, rating, comments)
+      VALUES ($1, $2, $3, $4)
+      ON CONFLICT (report_id) DO UPDATE
+      SET rating = EXCLUDED.rating,
+          comments = EXCLUDED.comments,
+          created_at = NOW()
+      RETURNING id, report_id, citizen_id, rating, comments, created_at
+    `;
+
+    const feedbackResult = await query(insertSql, [
+      id,
+      actor.id,
+      numRating,
+      typeof comments === 'string' ? comments.trim() : null,
+    ]);
+
+    res.status(201).json({
+      status: 'success',
+      data: feedbackResult.rows[0],
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * POST /api/v1/reports/:id/reopen
+ * Reopen an unsatisfactorily resolved complaint within 7 days.
+ */
+export async function reopenReport(req, res, next) {
+  try {
+    const actor = req.user;
+    if (!actor || !actor.id) {
+      const err = new Error('Authentication required.');
+      err.statusCode = 401;
+      return next(err);
+    }
+
+    const { id } = req.params;
+    if (!isValidUUID(id)) {
+      const err = new Error('Invalid report ID format. Expected a valid UUID.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const { reason } = req.body || {};
+    if (!reason || typeof reason !== 'string' || !reason.trim()) {
+      const err = new Error('A non-empty reason is required to reopen a complaint.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const reopened = await withTransaction(async (client) => {
+      const selectResult = await client.query(
+        'SELECT id, report_number, reporter_id, ward_id, status, resolved_at FROM waste_reports WHERE id = $1 AND deleted_at IS NULL FOR UPDATE',
+        [id]
+      );
+
+      if (selectResult.rows.length === 0) {
+        const err = new Error('Waste report not found.');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      const report = selectResult.rows[0];
+
+      if (actor.role === 'citizen' && report.reporter_id !== actor.id) {
+        const err = new Error('Forbidden. You can only reopen your own waste reports.');
+        err.statusCode = 403;
+        throw err;
+      }
+
+      if (report.status !== 'resolved') {
+        const err = new Error(`Cannot reopen report with status '${report.status}'. Only resolved reports can be reopened.`);
+        err.statusCode = 409;
+        throw err;
+      }
+
+      if (report.resolved_at) {
+        const resolvedDate = new Date(report.resolved_at);
+        const daysSinceResolution = (Date.now() - resolvedDate.getTime()) / (1000 * 3600 * 24);
+        if (daysSinceResolution > 7) {
+          const err = new Error('Reports can only be reopened within 7 days of resolution.');
+          err.statusCode = 409;
+          throw err;
+        }
+      }
+
+      const updateResult = await client.query(
+        `UPDATE waste_reports
+         SET status = 'verified',
+             resolved_at = NULL,
+             is_escalated = TRUE,
+             escalated_at = NOW(),
+             reopened_count = reopened_count + 1,
+             sla_deadline = NOW() + INTERVAL '24 hours',
+             updated_at = NOW()
+         WHERE id = $1 AND status = 'resolved'
+         RETURNING id, report_number, status, priority, reopened_count, is_escalated, sla_deadline, updated_at`,
+        [id]
+      );
+
+      if (updateResult.rows.length === 0) {
+        const err = new Error('Concurrent modification detected. Could not reopen report.');
+        err.statusCode = 409;
+        throw err;
+      }
+
+      await client.query(
+        `INSERT INTO report_status_history (report_id, previous_status, new_status, changed_by, reason)
+         VALUES ($1, 'resolved', 'verified', $2, $3)`,
+        [id, actor.id, `Reopened by citizen: ${reason.trim()}`]
+      );
+
+      return updateResult.rows[0];
+    });
+
+    res.status(200).json({
+      status: 'success',
+      data: reopened,
     });
   } catch (err) {
     next(err);

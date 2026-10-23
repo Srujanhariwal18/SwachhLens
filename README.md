@@ -258,6 +258,9 @@ npm run seed
 # Development mode with native file-watching
 npm run dev
 
+# Start frontend application (React 18 + Three.js + Vite)
+npm run frontend
+
 # Production start
 npm start
 ```

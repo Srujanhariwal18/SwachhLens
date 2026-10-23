@@ -233,7 +233,117 @@ Content-Type: application/json
 - **Endpoint**: `DELETE /admin/supervisors/:supervisorId/wards/:wardId`
 - **Auth**: Active `admin` role only
 
+#### 4. List System Users
+- **Endpoint**: `GET /admin/users`
+- **Auth**: Active `admin` role only
+- **Query**: `role`, `is_active`, `search`, `page`, `limit`
+
+#### 5. Update User Role
+- **Endpoint**: `PATCH /admin/users/:id/role`
+- **Auth**: Active `admin` role only
+- **Payload**: `{ "role": "driver" }` (Allowed: `citizen`, `driver`, `supervisor`, `admin`)
+
+#### 6. Update User Status
+- **Endpoint**: `PATCH /admin/users/:id/status`
+- **Auth**: Active `admin` role only
+- **Payload**: `{ "is_active": false }`
+
+#### 7. Create & Update Wards
+- **Endpoint**: `POST /admin/wards`
+- **Auth**: Active `admin` role only
+- **Payload**: `{ "ward_number": 105, "name": "Koramangala", "zone_name": "South", "boundary_geojson": { ... } }`
+- **Endpoint**: `PATCH /admin/wards/:id`
+
+#### 8. Create & Update Categories
+- **Endpoint**: `POST /admin/categories`
+- **Auth**: Active `admin` role only
+- **Payload**: `{ "code": "E_WASTE", "name": "Electronic Waste", "name_kn": "ವಿದ್ಯುನ್ಮಾನ ತ್ಯಾಜ್ಯ", "name_hi": "ई-कचरा" }`
+- **Endpoint**: `PATCH /admin/categories/:id`
+
+#### 9. Supervisor Assignment Audit History
+- **Endpoint**: `GET /admin/audit/supervisors`
+- **Auth**: Active `admin` role only
+- **Query**: `supervisor_id`, `ward_id`, `page`, `limit`
+
 ---
+
+### F. Notifications APIs
+#### 1. List Notifications
+- **Endpoint**: `GET /notifications`
+- **Auth**: Authenticated user
+- **Query**: `unread_only=true`, `page=1`, `limit=20`
+- **Response**: `{ notifications: [...], unread_count: 3, pagination: { ... } }`
+
+#### 2. Mark Single Notification as Read
+- **Endpoint**: `PATCH /notifications/:id/read`
+- **Auth**: Authenticated user (must be recipient)
+
+#### 3. Mark All Notifications as Read
+- **Endpoint**: `PATCH /notifications/read-all`
+- **Auth**: Authenticated user
+
+---
+
+### G. Report History & User Profile Updates
+#### 1. Report Status History Audit
+- **Endpoint**: `GET /reports/:id/history`
+- **Auth**: Authenticated user
+- **Response**: Array of chronological transitions with actor names and notes.
+
+#### 2. Update Profile & Language
+- **Endpoint**: `PATCH /reports/me`
+- **Auth**: Authenticated user
+- **Payload**: `{ "full_name": "...", "phone_number": "...", "preferred_language": "kn" }` (Allowed: `en`, `kn`, `hi`, `ta`, `te`)
+
+---
+
+### H. Dashboard Analytics & Hotspots
+#### 1. Overview Analytics
+- **Endpoint**: `GET /analytics/overview`
+- **Auth**: `supervisor` (scoped to assigned wards) or `admin` (system-wide)
+- **Response**: Summary of report statuses, resolution rate %, collection weights, ward breakdown, and active staff counts.
+
+#### 2. Spatial Hotspot Predictions
+- **Endpoint**: `GET /analytics/hotspots?days=30`
+- **Auth**: Public or Authenticated
+- **Response**: Geographic clusters with report counts and severity (`low`, `moderate`, `high`, `critical`).
+
+---
+
+### I. CSV Exports
+#### 1. Export Reports to CSV
+- **Endpoint**: `GET /reports/export/csv`
+- **Auth**: `supervisor` or `admin`
+- **Query**: `ward_id`, `status`, `date_from`, `date_to`
+- **Security**: Sanitized against spreadsheet formula injection (`=`, `+`, `-`, `@`).
+
+---
+
+### J. Vehicle Live GPS Telemetry
+#### 1. Ingest Vehicle Coordinates
+- **Endpoint**: `POST /vehicles/:id/location`
+- **Auth**: `driver` or `admin`
+- **Payload**: `{ "latitude": 12.9716, "longitude": 77.5946, "speed_kmh": 32.5, "heading": 180 }`
+
+#### 2. Query Active Vehicle Locations
+- **Endpoint**: `GET /vehicles/locations`
+- **Auth**: Authenticated staff
+
+---
+
+### K. Route Optimization & AI Vision
+#### 1. Optimize Collection Route
+- **Endpoint**: `POST /routes/optimize`
+- **Payload**: `{ "start_location": { "latitude": 12.97, "longitude": 77.59 }, "waypoints": [ ... ] }`
+- **Algorithm**: Nearest-Neighbor TSP with Haversine distance matrix.
+
+#### 2. AI Waste Image Classification
+- **Endpoint**: `POST /ai/classify-waste`
+- **Payload**: `{ "photo_url": "https://..." }`
+- **Response**: Dominant waste category, confidence score, suggested priority, and overflow detection.
+
+---
+
 
 ## 5. Drop-in TypeScript API Client
 
