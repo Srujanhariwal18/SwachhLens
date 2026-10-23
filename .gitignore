@@ -56,6 +56,13 @@ temp/
 *.bak
 scratch/
 
+# GSD files and directories
+.gsd/
+**/.gsd/
+gsd/
+**/gsd/
+*.gsd
+
 # IDE and Editor configurations
 .vscode/*
 !.vscode/extensions.json

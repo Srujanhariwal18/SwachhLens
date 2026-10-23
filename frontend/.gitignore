@@ -30,3 +30,10 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# GSD files and directories
+.gsd/
+**/.gsd/
+gsd/
+**/gsd/
+*.gsd
