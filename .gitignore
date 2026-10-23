@@ -62,8 +62,9 @@ scratch/
 gsd/
 **/gsd/
 *.gsd
-
-# IDE and Editor configurations
+# IDE and Agent configurations
+.agents/
+.cursor/
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
