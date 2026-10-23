@@ -53,6 +53,11 @@ app.use(
         return callback(null, true);
       }
 
+      // In non-production, allow localhost and 127.0.0.1 on any port
+      if (process.env.NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        return callback(null, true);
+      }
+
       const corsError = new Error('Not allowed by CORS');
       corsError.statusCode = 403;
       callback(corsError);
