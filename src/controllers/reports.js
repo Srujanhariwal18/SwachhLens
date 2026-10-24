@@ -42,7 +42,7 @@ const ALLOWED_STATUSES = new Set(['submitted', 'verified', 'assigned', 'in_progr
  * and is explicitly forbidden as an unrestricted status update on this endpoint.
  */
 export const ALLOWED_STATUS_TRANSITIONS = {
-  submitted: new Set(['verified', 'rejected', 'in_progress'])
+  submitted: new Set(['verified', 'rejected']),
   verified: new Set(['assigned', 'rejected']),
   assigned: new Set(['in_progress']),
   in_progress: new Set(['resolved']),

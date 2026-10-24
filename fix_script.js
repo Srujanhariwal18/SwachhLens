@@ -1,1 +1,0 @@
-"const fs = require('fs'); let content = fs.readFileSync('src/controllers/reports.js', 'utf8'); content = content.replace(\"submitted: new Set(['verified', 'rejected']),\", \"submitted: new Set(['verified', 'rejected', 'in_progress'])\"); fs.writeFileSync('src/controllers/reports.js', content);"  
