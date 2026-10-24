@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useLenis } from 'lenis/react';
-import { BinState, REPORT_STATES } from '../lib/constants';
+import { BinState, REPORT_STATES, UserRole } from '../lib/constants';
+import { useAuthRole } from '../hooks/useAuthRole';
 import { StateChip } from '../components/StateChip';
 import { InteractiveHoverButton } from '@/components/ui/interactive-hover-button';
 import {
@@ -23,8 +25,15 @@ interface LandingProps {
 }
 
 export function Landing({ onStageChange }: LandingProps) {
+  const navigate = useNavigate();
+  const { loginAs } = useAuthRole();
   const lenis = useLenis();
   const [activeStage, setActiveStage] = useState<BinState>('Reported');
+
+  const handleRoleNavigate = (targetRole: UserRole, targetPath: string) => {
+    loginAs(targetRole);
+    navigate(targetPath);
+  };
 
   const handleStageSelect = (stage: BinState) => {
     setActiveStage(stage);
@@ -229,56 +238,107 @@ export function Landing({ onStageChange }: LandingProps) {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pointer-events-auto">
             {/* Bento Card 1: Citizens */}
-            <div className="rounded-[1.75rem] p-1.5 bg-white/[0.03] border border-white/[0.08] hover:border-accent/40 transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] shadow-lg group">
-              <div className="p-4 rounded-[calc(1.75rem-0.375rem)] bg-glass/60 h-full flex flex-col justify-between space-y-3">
+            <div
+              onClick={() => handleRoleNavigate('citizen', '/report')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') handleRoleNavigate('citizen', '/report');
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label="Open citizen waste reporting portal"
+              className="rounded-[1.75rem] p-1.5 bg-white/[0.03] border border-white/[0.08] hover:border-accent/60 hover:bg-white/[0.06] hover:shadow-[0_12px_32px_rgba(46,204,113,0.12)] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] shadow-lg group cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <div className="p-4 rounded-[calc(1.75rem-0.375rem)] bg-glass/60 group-hover:bg-glass/80 transition-colors duration-300 h-full flex flex-col justify-between space-y-3">
                 <div className="space-y-2">
-                  <div className="w-8 h-8 rounded-full bg-accent/20 border border-accent/40 flex items-center justify-center text-accent">
+                  <div className="w-8 h-8 rounded-full bg-accent/20 border border-accent/40 flex items-center justify-center text-accent group-hover:scale-110 group-hover:bg-accent group-hover:text-[#06140f] transition-all duration-300">
                     <User className="w-4 h-4" />
                   </div>
-                  <h3 className="font-headline font-bold text-sm text-ink">Citizens</h3>
+                  <h3 className="font-headline font-bold text-sm text-ink group-hover:text-accent transition-colors">
+                    Citizens
+                  </h3>
                   <p className="text-xs text-muted leading-relaxed">
                     Submit waste reports with GPS coordinates and photos. Track personal tickets in real time.
                   </p>
                 </div>
-                <span className="text-[10px] font-mono font-semibold text-accent uppercase tracking-wider">
-                  Open Portal →
-                </span>
+                <div className="pt-2 border-t border-line/40 flex items-center justify-between">
+                  <span className="text-[11px] font-mono font-bold text-accent uppercase tracking-wider flex items-center gap-1.5">
+                    <span>Open Portal</span>
+                    <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-1" />
+                  </span>
+                  <span className="text-[9px] px-2 py-0.5 rounded-full bg-accent/10 text-accent font-medium border border-accent/20">
+                    Citizen
+                  </span>
+                </div>
               </div>
             </div>
 
             {/* Bento Card 2: Drivers */}
-            <div className="rounded-[1.75rem] p-1.5 bg-white/[0.03] border border-white/[0.08] hover:border-state-assigned/50 transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] shadow-lg group">
-              <div className="p-4 rounded-[calc(1.75rem-0.375rem)] bg-glass/60 h-full flex flex-col justify-between space-y-3">
+            <div
+              onClick={() => handleRoleNavigate('driver', '/driver')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') handleRoleNavigate('driver', '/driver');
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label="Open driver ward route dashboard"
+              className="rounded-[1.75rem] p-1.5 bg-white/[0.03] border border-white/[0.08] hover:border-state-assigned/60 hover:bg-white/[0.06] hover:shadow-[0_12px_32px_rgba(62,198,255,0.12)] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] shadow-lg group cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-state-assigned"
+            >
+              <div className="p-4 rounded-[calc(1.75rem-0.375rem)] bg-glass/60 group-hover:bg-glass/80 transition-colors duration-300 h-full flex flex-col justify-between space-y-3">
                 <div className="space-y-2">
-                  <div className="w-8 h-8 rounded-full bg-state-assigned/20 border border-state-assigned/40 flex items-center justify-center text-state-assigned">
+                  <div className="w-8 h-8 rounded-full bg-state-assigned/20 border border-state-assigned/40 flex items-center justify-center text-state-assigned group-hover:scale-110 group-hover:bg-state-assigned group-hover:text-[#06140f] transition-all duration-300">
                     <Truck className="w-4 h-4" />
                   </div>
-                  <h3 className="font-headline font-bold text-sm text-ink">Drivers</h3>
+                  <h3 className="font-headline font-bold text-sm text-ink group-hover:text-state-assigned transition-colors">
+                    Drivers
+                  </h3>
                   <p className="text-xs text-muted leading-relaxed">
                     Access route stops strictly inside assigned ward. Upload photo evidence before marking completion.
                   </p>
                 </div>
-                <span className="text-[10px] font-mono font-semibold text-state-assigned uppercase tracking-wider">
-                  Ward Route →
-                </span>
+                <div className="pt-2 border-t border-line/40 flex items-center justify-between">
+                  <span className="text-[11px] font-mono font-bold text-state-assigned uppercase tracking-wider flex items-center gap-1.5">
+                    <span>Ward Route</span>
+                    <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-1" />
+                  </span>
+                  <span className="text-[9px] px-2 py-0.5 rounded-full bg-state-assigned/10 text-state-assigned font-medium border border-state-assigned/20">
+                    Driver
+                  </span>
+                </div>
               </div>
             </div>
 
             {/* Bento Card 3: Supervisors */}
-            <div className="rounded-[1.75rem] p-1.5 bg-white/[0.03] border border-white/[0.08] hover:border-state-verified/50 transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] shadow-lg group">
-              <div className="p-4 rounded-[calc(1.75rem-0.375rem)] bg-glass/60 h-full flex flex-col justify-between space-y-3">
+            <div
+              onClick={() => handleRoleNavigate('supervisor', '/supervisor')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') handleRoleNavigate('supervisor', '/supervisor');
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label="Open supervisor verification desk"
+              className="rounded-[1.75rem] p-1.5 bg-white/[0.03] border border-white/[0.08] hover:border-state-verified/60 hover:bg-white/[0.06] hover:shadow-[0_12px_32px_rgba(75,227,138,0.12)] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] shadow-lg group cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-state-verified"
+            >
+              <div className="p-4 rounded-[calc(1.75rem-0.375rem)] bg-glass/60 group-hover:bg-glass/80 transition-colors duration-300 h-full flex flex-col justify-between space-y-3">
                 <div className="space-y-2">
-                  <div className="w-8 h-8 rounded-full bg-state-verified/20 border border-state-verified/40 flex items-center justify-center text-state-verified">
+                  <div className="w-8 h-8 rounded-full bg-state-verified/20 border border-state-verified/40 flex items-center justify-center text-state-verified group-hover:scale-110 group-hover:bg-state-verified group-hover:text-[#06140f] transition-all duration-300">
                     <ShieldCheck className="w-4 h-4" />
                   </div>
-                  <h3 className="font-headline font-bold text-sm text-ink">Supervisors</h3>
+                  <h3 className="font-headline font-bold text-sm text-ink group-hover:text-state-verified transition-colors">
+                    Supervisors
+                  </h3>
                   <p className="text-xs text-muted leading-relaxed">
                     Review completed driver proofs only for designated ward. Compare before/after photos to prevent ghost pickups.
                   </p>
                 </div>
-                <span className="text-[10px] font-mono font-semibold text-state-verified uppercase tracking-wider">
-                  Verification Desk →
-                </span>
+                <div className="pt-2 border-t border-line/40 flex items-center justify-between">
+                  <span className="text-[11px] font-mono font-bold text-state-verified uppercase tracking-wider flex items-center gap-1.5">
+                    <span>Verification Desk</span>
+                    <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-1" />
+                  </span>
+                  <span className="text-[9px] px-2 py-0.5 rounded-full bg-state-verified/10 text-state-verified font-medium border border-state-verified/20">
+                    Supervisor
+                  </span>
+                </div>
               </div>
             </div>
           </div>
