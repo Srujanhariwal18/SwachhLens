@@ -39,6 +39,12 @@ export function buildPoolConfig(env = process.env) {
     }
 
     config.ssl = ssl;
+
+    if (config.connectionString && config.connectionString.includes('sslmode=')) {
+      config.connectionString = config.connectionString
+        .replace(/([?&])sslmode=[^&]+(&|$)/, '$1')
+        .replace(/[?&]$/, '');
+    }
   }
 
   config.max = Number(env.PG_POOL_MAX) || 10;
