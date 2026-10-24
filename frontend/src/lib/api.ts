@@ -512,9 +512,21 @@ export const api = {
   // Workflow: Assign to driver
   async assignToDriver(reportId: string, driverName: string): Promise<WasteReport> {
     const headers = await getAuthHeaders();
+    const existing = cachedReports.find((r) => r.id === reportId);
 
     // 1. Advance report status to 'assigned'
     try {
+      if (existing && existing.status === 'submitted') {
+        await fetch(`${API_BASE_URL}/reports/${reportId}/status`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({
+            status: 'verified',
+            reason: `Supervisor verified report for driver assignment.`,
+          }),
+        });
+      }
+
       const res = await fetch(`${API_BASE_URL}/reports/${reportId}/status`, {
         method: 'PATCH',
         headers,

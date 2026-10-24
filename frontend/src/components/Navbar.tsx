@@ -3,12 +3,12 @@ import { Link, useLocation } from 'react-router-dom';
 import { useTheme } from '../hooks/useTheme';
 import { useAuthRole } from '../hooks/useAuthRole';
 import { useBoardInteraction } from '../hooks/useBoardInteraction';
-import { Sun, Moon, User, ShieldCheck, Truck, RefreshCw, ListFilter, Bell, Settings, Check } from 'lucide-react';
+import { Sun, Moon, User, ShieldCheck, Truck, RefreshCw, ListFilter, Bell, Settings, Check, LogOut, KeyRound } from 'lucide-react';
 import { api, AppNotification } from '../lib/api';
 
 export function Navbar() {
   const { theme, toggleTheme } = useTheme();
-  const { role, loginAs } = useAuthRole();
+  const { role, logout, userName } = useAuthRole();
   const { setIsKeyboardListOpen } = useBoardInteraction();
   const location = useLocation();
 
@@ -109,91 +109,99 @@ export function Navbar() {
             >
               Report bin
             </Link>
-            <Link
-              to="/driver"
-              className={`px-3.5 py-1.5 rounded-full transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
-                location.pathname === '/driver'
-                  ? 'bg-state-assigned text-[#06140f] font-bold shadow-md scale-[1.02]'
-                  : 'text-muted hover:text-ink hover:bg-glass'
-              }`}
-            >
-              Driver route
-            </Link>
-            <Link
-              to="/supervisor"
-              className={`px-3.5 py-1.5 rounded-full transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
-                location.pathname === '/supervisor'
-                  ? 'bg-state-verified text-[#06140f] font-bold shadow-md scale-[1.02]'
-                  : 'text-muted hover:text-ink hover:bg-glass'
-              }`}
-            >
-              Supervisor audit
-            </Link>
-            <Link
-              to="/admin"
-              className={`px-3.5 py-1.5 rounded-full transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
-                location.pathname === '/admin'
-                  ? 'bg-state-reported text-[#06140f] font-bold shadow-md scale-[1.02]'
-                  : 'text-muted hover:text-ink hover:bg-glass'
-              }`}
-            >
-              Admin
-            </Link>
+
+            {/* Privileged Operational Routes (Visible strictly to authenticated staff) */}
+            {(role === 'driver' || role === 'admin') && (
+              <Link
+                to="/driver"
+                className={`px-3.5 py-1.5 rounded-full transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] flex items-center gap-1.5 ${
+                  location.pathname === '/driver'
+                    ? 'bg-state-assigned text-[#06140f] font-bold shadow-md scale-[1.02]'
+                    : 'text-muted hover:text-state-assigned hover:bg-state-assigned/10'
+                }`}
+              >
+                <Truck className="w-3.5 h-3.5" />
+                <span>Driver route</span>
+              </Link>
+            )}
+
+            {(role === 'supervisor' || role === 'admin') && (
+              <Link
+                to="/supervisor"
+                className={`px-3.5 py-1.5 rounded-full transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] flex items-center gap-1.5 ${
+                  location.pathname === '/supervisor'
+                    ? 'bg-state-verified text-[#06140f] font-bold shadow-md scale-[1.02]'
+                    : 'text-muted hover:text-state-verified hover:bg-state-verified/10'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Supervisor audit</span>
+              </Link>
+            )}
+
+            {role === 'admin' && (
+              <Link
+                to="/admin"
+                className={`px-3.5 py-1.5 rounded-full transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] flex items-center gap-1.5 ${
+                  location.pathname === '/admin'
+                    ? 'bg-state-reported text-[#06140f] font-bold shadow-md scale-[1.02]'
+                    : 'text-muted hover:text-state-reported hover:bg-state-reported/10'
+                }`}
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span>Admin</span>
+              </Link>
+            )}
           </nav>
 
-          {/* Right side controls: Role Switcher, Notification Bell, Theme Toggle, Board Objects List, Reset */}
-          <div className="flex items-center gap-1.5">
-            {/* Active Role Quick Switcher */}
-            <div className="flex items-center p-0.5 rounded-full glass-panel text-xs">
-              <button
-                onClick={() => loginAs('citizen')}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors ${
-                  role === 'citizen'
-                    ? 'btn-accent font-bold shadow-sm'
-                    : 'text-muted hover:text-ink'
-                }`}
-                title="Switch session to Citizen"
+          {/* Right side controls: Staff Authentication Portal / Active Staff Badge */}
+          <div className="flex items-center gap-2">
+            {role === 'citizen' ? (
+              /* Public View: Clean Staff Portal Login CTA (Privileged roles removed from public navbar) */
+              <Link
+                to="/sign-in"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full glass-panel hover:border-accent text-xs font-semibold text-ink hover:text-accent transition-all duration-300 shadow-sm border border-white/[0.08] group"
+                title="Staff Portal (Driver, Supervisor, Admin)"
               >
-                <User className="w-3 h-3" />
-                <span className="hidden sm:inline">Citizen</span>
-              </button>
-              <button
-                onClick={() => loginAs('driver')}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors ${
-                  role === 'driver'
-                    ? 'bg-state-assigned text-[#06140f] font-bold shadow-sm'
-                    : 'text-muted hover:text-ink'
-                }`}
-                title="Switch session to Driver"
-              >
-                <Truck className="w-3 h-3" />
-                <span className="hidden sm:inline">Driver</span>
-              </button>
-              <button
-                onClick={() => loginAs('supervisor')}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors ${
-                  role === 'supervisor'
-                    ? 'bg-state-verified text-[#06140f] font-bold shadow-sm'
-                    : 'text-muted hover:text-ink'
-                }`}
-                title="Switch session to Supervisor"
-              >
-                <ShieldCheck className="w-3 h-3" />
-                <span className="hidden sm:inline">Supervisor</span>
-              </button>
-              <button
-                onClick={() => loginAs('admin')}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors ${
-                  role === 'admin'
-                    ? 'bg-state-reported text-[#06140f] font-bold shadow-sm'
-                    : 'text-muted hover:text-ink'
-                }`}
-                title="Switch session to Administrator"
-              >
-                <Settings className="w-3 h-3" />
-                <span className="hidden sm:inline">Admin</span>
-              </button>
-            </div>
+                <KeyRound className="w-3.5 h-3.5 text-accent transition-transform duration-300 group-hover:rotate-12" />
+                <span>Staff Login</span>
+              </Link>
+            ) : (
+              /* Authenticated Staff View: Active Operational Session Badge + Exit/Sign Out */
+              <div className="flex items-center gap-1.5 p-1 rounded-full glass-panel border border-white/[0.08] shadow-sm">
+                <div
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
+                    role === 'driver'
+                      ? 'bg-state-assigned/15 text-state-assigned border border-state-assigned/30'
+                      : role === 'supervisor'
+                      ? 'bg-state-verified/15 text-state-verified border border-state-verified/30'
+                      : 'bg-state-reported/15 text-state-reported border border-state-reported/30'
+                  }`}
+                  title={`Active staff session: ${userName} (${role})`}
+                >
+                  {role === 'driver' && <Truck className="w-3.5 h-3.5" />}
+                  {role === 'supervisor' && <ShieldCheck className="w-3.5 h-3.5" />}
+                  {role === 'admin' && <Settings className="w-3.5 h-3.5" />}
+                  <span className="capitalize">{role}:</span>
+                  <span className="font-normal text-ink text-[11px] max-w-[120px] truncate hidden sm:inline">
+                    {userName}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    logout();
+                    window.location.href = '/';
+                  }}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs text-muted hover:text-state-reported hover:bg-state-reported/10 transition-colors"
+                  title="Sign out of staff session"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Sign out</span>
+                </button>
+              </div>
+            )}
 
             {/* Notification Bell with Dropdown Popover */}
             <div className="relative" ref={notifRef}>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useReports } from '../hooks/useReports';
 import { useAuthRole } from '../hooks/useAuthRole';
 import { StateChip } from '../components/StateChip';
@@ -23,6 +23,27 @@ export function DriverDashboard() {
   const [gpsBroadcasting, setGpsBroadcasting] = useState<boolean>(false);
   const [lastGpsUpdate, setLastGpsUpdate] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Auto-select stop when data arrives or changes
+  useEffect(() => {
+    if (assignedStops.length > 0) {
+      if (!selectedReport || !assignedStops.some((s) => s.id === selectedReport.id)) {
+        setSelectedReport(assignedStops[0]);
+      } else {
+        const match = assignedStops.find((s) => s.id === selectedReport.id);
+        if (match) setSelectedReport(match);
+      }
+    } else if (wardReports.length > 0) {
+      if (!selectedReport || !wardReports.some((s) => s.id === selectedReport.id)) {
+        setSelectedReport(wardReports[0]);
+      } else {
+        const match = wardReports.find((s) => s.id === selectedReport.id);
+        if (match) setSelectedReport(match);
+      }
+    } else {
+      setSelectedReport(null);
+    }
+  }, [reports, activeWardId]);
 
   const sampleProofs = [
     'https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=600&q=80',

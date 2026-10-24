@@ -74,6 +74,24 @@ export function SupervisorVerification() {
     });
   }, [activeWardId, getEscalatedReports]);
 
+  // Keep selected report auto-selected once reports load or update
+  useEffect(() => {
+    if (wardReports.length === 0) {
+      setSelectedReport(null);
+      return;
+    }
+    if (!selectedReport) {
+      setSelectedReport(proofQueue[0] || reportedQueue[0] || wardReports[0]);
+    } else {
+      const match = wardReports.find((r) => r.id === selectedReport.id);
+      if (match) {
+        setSelectedReport(match);
+      } else {
+        setSelectedReport(proofQueue[0] || reportedQueue[0] || wardReports[0]);
+      }
+    }
+  }, [reports, activeWardId]);
+
   const handleAssignDriver = async () => {
     if (!selectedReport) return;
     setProcessing(true);

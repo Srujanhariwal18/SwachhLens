@@ -26,13 +26,21 @@ interface LandingProps {
 
 export function Landing({ onStageChange }: LandingProps) {
   const navigate = useNavigate();
-  const { loginAs } = useAuthRole();
+  const { role, loginAs } = useAuthRole();
   const lenis = useLenis();
   const [activeStage, setActiveStage] = useState<BinState>('Reported');
 
   const handleRoleNavigate = (targetRole: UserRole, targetPath: string) => {
-    loginAs(targetRole);
-    navigate(targetPath);
+    if (targetRole === 'citizen') {
+      loginAs('citizen');
+      navigate(targetPath);
+      return;
+    }
+    if (role === targetRole || role === 'admin') {
+      navigate(targetPath);
+    } else {
+      navigate(`/sign-in?role=${targetRole}`);
+    }
   };
 
   const handleStageSelect = (stage: BinState) => {
