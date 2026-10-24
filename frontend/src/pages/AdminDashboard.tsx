@@ -23,7 +23,7 @@ import {
 import { InteractiveHoverButton } from '@/components/ui/interactive-hover-button';
 
 export function AdminDashboard() {
-  const { wards, categories } = useReports();
+  const { wards: initialWards, categories: initialCategories } = useReports();
   const { userName } = useAuthRole();
 
   const [activeTab, setActiveTab] = useState<'users' | 'wards' | 'categories' | 'audit'>('users');
@@ -31,6 +31,35 @@ export function AdminDashboard() {
   const [loadingUsers, setLoadingUsers] = useState<boolean>(true);
   const [userSearch, setUserSearch] = useState<string>('');
   const [selectedRoleFilter, setSelectedRoleFilter] = useState<string>('');
+
+  const [wardsList, setWardsList] = useState<Ward[]>(initialWards);
+  const [categoriesList, setCategoriesList] = useState<WasteCategory[]>(initialCategories);
+
+  useEffect(() => {
+    if (initialWards.length > 0) setWardsList(initialWards);
+  }, [initialWards]);
+
+  useEffect(() => {
+    if (initialCategories.length > 0) setCategoriesList(initialCategories);
+  }, [initialCategories]);
+
+  const refreshWards = async () => {
+    try {
+      const data = await api.getWards();
+      if (Array.isArray(data) && data.length > 0) setWardsList(data);
+    } catch (e) {
+      console.warn('Wards fetch note', e);
+    }
+  };
+
+  const refreshCategories = async () => {
+    try {
+      const data = await api.getCategories();
+      if (Array.isArray(data) && data.length > 0) setCategoriesList(data);
+    } catch (e) {
+      console.warn('Categories fetch note', e);
+    }
+  };
 
   const [escalations, setEscalations] = useState<EscalatedReport[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
@@ -119,7 +148,7 @@ export function AdminDashboard() {
     }
     setSubmitting(true);
     try {
-      await api.createWard({
+      const created = await api.createWard({
         ward_number: Number(newWardNumber),
         name: newWardName.trim(),
         zone_name: newWardZone.trim(),
@@ -129,6 +158,10 @@ export function AdminDashboard() {
       setShowAddWard(false);
       setNewWardName('');
       setNewWardDesc('');
+      if (created) {
+        setWardsList((prev) => [...prev.filter((w) => w.id !== created.id), created]);
+      }
+      refreshWards();
     } catch (e: any) {
       alert(e.message || 'Failed to create ward');
     } finally {
@@ -144,7 +177,7 @@ export function AdminDashboard() {
     }
     setSubmitting(true);
     try {
-      await api.createCategory({
+      const created = await api.createCategory({
         code: newCatCode.trim().toUpperCase(),
         name: newCatName.trim(),
         name_kn: newCatKn.trim() || undefined,
@@ -154,6 +187,10 @@ export function AdminDashboard() {
       });
       showToast(`Waste category "${newCatName}" added to system.`);
       setShowAddCat(false);
+      if (created) {
+        setCategoriesList((prev) => [...prev.filter((c) => c.id !== created.id), created]);
+      }
+      refreshCategories();
     } catch (e: any) {
       alert(e.message || 'Failed to create category');
     } finally {
@@ -221,7 +258,7 @@ export function AdminDashboard() {
             }`}
           >
             <MapPin className="w-3.5 h-3.5" />
-            <span>Wards ({wards.length})</span>
+            <span>Wards ({wardsList.length})</span>
           </button>
           <button
             onClick={() => setActiveTab('categories')}
@@ -232,7 +269,7 @@ export function AdminDashboard() {
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>Categories ({categories.length})</span>
+            <span>Categories ({categoriesList.length})</span>
           </button>
           <button
             onClick={() => setActiveTab('audit')}
@@ -451,7 +488,7 @@ export function AdminDashboard() {
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {wards.map((w) => (
+            {wardsList.map((w) => (
               <div key={w.id} className="p-4 rounded-xl glass-card border border-line space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-xs font-bold text-accent">Ward #{w.ward_number}</span>
@@ -579,7 +616,7 @@ export function AdminDashboard() {
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {categories.map((c) => (
+            {categoriesList.map((c) => (
               <div key={c.id} className="p-4 rounded-xl glass-card border border-line space-y-2.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">

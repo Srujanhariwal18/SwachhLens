@@ -12,10 +12,6 @@ import {
   ShieldCheck,
   Truck,
   User,
-  Server,
-  Database,
-  KeyRound,
-  CheckSquare,
   ArrowRight,
   Sparkles,
 } from 'lucide-react';
@@ -347,71 +343,6 @@ export function Landing({ onStageChange }: LandingProps) {
                     Supervisor
                   </span>
                 </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* SECTION: BUILT SO IT CAN BE AUDITED (DOUBLE BEZEL) */}
-        <section className="space-y-5 pt-4">
-          <div className="space-y-1.5 pointer-events-auto">
-            <span className="text-[10px] uppercase tracking-eyebrow font-bold text-accent">
-              Engineering Architecture
-            </span>
-            <h2 className="font-headline font-bold text-xl sm:text-2xl text-ink tracking-headline">
-              Built so it can be audited
-            </h2>
-            <p className="text-xs text-muted leading-relaxed">
-              Every transition is cryptographically verifiable, backed by dual gateways and transactional isolation.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pointer-events-auto">
-            <div className="rounded-[1.5rem] p-1 bg-white/[0.03] border border-white/[0.08] shadow-md">
-              <div className="p-3.5 rounded-[calc(1.5rem-0.25rem)] bg-glass/50 space-y-1.5">
-                <div className="flex items-center gap-2 text-ink font-bold">
-                  <Server className="w-4 h-4 text-accent" />
-                  <span>Two gateways</span>
-                </div>
-                <p className="text-muted leading-relaxed text-[11px]">
-                  Supabase Edge Functions on Deno paired with an Express 5 REST API for resilient failover.
-                </p>
-              </div>
-            </div>
-
-            <div className="rounded-[1.5rem] p-1 bg-white/[0.03] border border-white/[0.08] shadow-md">
-              <div className="p-3.5 rounded-[calc(1.5rem-0.25rem)] bg-glass/50 space-y-1.5">
-                <div className="flex items-center gap-2 text-ink font-bold">
-                  <KeyRound className="w-4 h-4 text-accent" />
-                  <span>Verified identity</span>
-                </div>
-                <p className="text-muted leading-relaxed text-[11px]">
-                  Clerk JWT Bearer authentication decoupled from PostgreSQL authorization roles and active state.
-                </p>
-              </div>
-            </div>
-
-            <div className="rounded-[1.5rem] p-1 bg-white/[0.03] border border-white/[0.08] shadow-md">
-              <div className="p-3.5 rounded-[calc(1.5rem-0.25rem)] bg-glass/50 space-y-1.5">
-                <div className="flex items-center gap-2 text-ink font-bold">
-                  <Database className="w-4 h-4 text-accent" />
-                  <span>Fixed workflow</span>
-                </div>
-                <p className="text-muted leading-relaxed text-[11px]">
-                  Check constraints in PostgreSQL guarantee reports and collections cannot skip proof steps.
-                </p>
-              </div>
-            </div>
-
-            <div className="rounded-[1.5rem] p-1 bg-white/[0.03] border border-white/[0.08] shadow-md">
-              <div className="p-3.5 rounded-[calc(1.5rem-0.25rem)] bg-glass/50 space-y-1.5">
-                <div className="flex items-center gap-2 text-ink font-bold">
-                  <CheckSquare className="w-4 h-4 text-accent" />
-                  <span>Native test suite</span>
-                </div>
-                <p className="text-muted leading-relaxed text-[11px]">
-                  Over 400 test cases run natively on Node:test, ensuring compliance and strict deterministic output.
-                </p>
               </div>
             </div>
           </div>

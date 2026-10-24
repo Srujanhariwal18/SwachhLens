@@ -7,13 +7,15 @@ import { Truck, Camera, CheckCircle2, AlertTriangle, RefreshCw, MapPin, Upload }
 import { InteractiveHoverButton } from '@/components/ui/interactive-hover-button';
 
 export function DriverDashboard() {
-  const { reports, uploadProof } = useReports();
+  const { reports, wards, uploadProof } = useReports();
   const { activeWardId, userName } = useAuthRole();
 
   // Filter strictly by driver's ward boundary
   const wardReports = reports.filter((r) => r.ward_id === activeWardId);
   const assignedStops = wardReports.filter((r) => r.ui_state === 'Assigned');
   const completedStops = wardReports.filter((r) => r.ui_state === 'Proof uploaded' || r.ui_state === 'Verified');
+  const activeWard = wards.find((w) => w.id === activeWardId);
+  const wardBoundaryLabel = activeWard ? activeWard.name : 'Ward 101 - Central Market';
 
   const [selectedReport, setSelectedReport] = useState<WasteReport | null>(assignedStops[0] || wardReports[0] || null);
   const [proofPhoto, setProofPhoto] = useState<string>('https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=600&q=80');
@@ -161,7 +163,7 @@ export function DriverDashboard() {
               Driver collection route
             </h1>
             <p className="text-xs text-muted">
-              {userName} — Ward Boundary: <strong className="text-ink">Ward 1 (North Quarter)</strong>
+              {userName} — Ward Boundary: <strong className="text-ink">{wardBoundaryLabel}</strong>
             </p>
           </div>
         </div>
