@@ -613,7 +613,7 @@ describe('POST /api/v1/webhooks/clerk', () => {
     assert.equal(body.data.profile.clerk_user_id, 'user_injected_123');
   });
 
-  test('user.created webhook for srujanhariwal464@gmail.com assigns admin role', async () => {
+  test('user.created webhook for admin@example.com assigns admin role', async () => {
     let capturedSql = '';
     let capturedParams = [];
 
@@ -628,9 +628,9 @@ describe('POST /api/v1/webhooks/clerk', () => {
           rows: [
             {
               id: '11111111-1111-1111-1111-111111111111',
-              clerk_user_id: 'user_clerk_srujan_test',
-              email: 'srujanhariwal464@gmail.com',
-              full_name: 'Srujan Hariwal',
+              clerk_user_id: 'user_clerk_admin_test',
+              email: 'admin@example.com',
+              full_name: 'System Admin',
               role: 'admin',
               is_active: true,
             },
@@ -643,16 +643,17 @@ describe('POST /api/v1/webhooks/clerk', () => {
     const payload = JSON.stringify({
       type: 'user.created',
       data: {
-        id: 'user_clerk_srujan_test',
+        id: 'user_clerk_admin_test',
         email_addresses: [
           {
-            id: 'email_srujan',
-            email_address: 'srujanhariwal464@gmail.com',
+            id: 'email_admin',
+            email_address: 'admin@example.com',
+            verification: { status: 'verified' },
           },
         ],
-        primary_email_address_id: 'email_srujan',
-        first_name: 'Srujan',
-        last_name: 'Hariwal',
+        primary_email_address_id: 'email_admin',
+        first_name: 'System',
+        last_name: 'Admin',
       },
     });
 

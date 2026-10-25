@@ -59,6 +59,15 @@ export async function createNotification(
     RETURNING id, recipient_id, title, message, type, entity_type, entity_id, is_read, created_at
   `;
 
+  const isTransaction = Boolean(maybeParams !== undefined && clientOrParams && typeof clientOrParams.query === 'function');
+  if (isTransaction) {
+    try {
+      await clientOrParams.query('SAVEPOINT notification_savepoint');
+    } catch {
+      // ignore
+    }
+  }
+
   try {
     const result = await db(sql, [
       recipient_id,
@@ -68,9 +77,22 @@ export async function createNotification(
       entity_type,
       entity_id,
     ]);
+    if (isTransaction) {
+      try {
+        await clientOrParams.query('RELEASE SAVEPOINT notification_savepoint');
+      } catch {
+        // ignore
+      }
+    }
     return result.rows ? result.rows[0] : null;
   } catch (err) {
-    // Non-fatal logging: failure to create notification should not crash main transaction unless critical
+    if (isTransaction) {
+      try {
+        await clientOrParams.query('ROLLBACK TO SAVEPOINT notification_savepoint');
+      } catch {
+        // ignore
+      }
+    }
     console.error('Failed to create in-app notification:', err.message);
     return null;
   }

@@ -17,10 +17,26 @@ export function calculateHaversineDistanceKm(lat1, lon1, lat2, lon2) {
 
 /**
  * Solve Traveling Salesperson Problem (TSP) using Nearest Neighbor heuristic.
+ * Produces consistent envelope for 0, 1, or N stops.
  */
-export function optimizeWaypoints(startLocation, waypoints) {
-  if (!waypoints || waypoints.length <= 1) {
-    return waypoints.map((w, idx) => ({ ...w, sequence: idx + 1, distance_to_next_km: 0 }));
+export function optimizeWaypoints(startLocation, waypoints = []) {
+  if (!waypoints || waypoints.length === 0) {
+    return {
+      total_distance_km: 0,
+      estimated_duration_minutes: 0,
+      stops_count: 0,
+      waypoints: [],
+    };
+  }
+
+  if (waypoints.length === 1) {
+    const single = { ...waypoints[0], sequence: 1, distance_to_next_km: 0 };
+    return {
+      total_distance_km: 0,
+      estimated_duration_minutes: 8,
+      stops_count: 1,
+      waypoints: [single],
+    };
   }
 
   const unvisited = [...waypoints];
@@ -76,7 +92,6 @@ export function optimizeWaypoints(startLocation, waypoints) {
     });
   }
 
-  // Average city collection speed ~25 km/h + 8 minutes service time per stop
   const travelMinutes = (totalDistanceKm / 25) * 60;
   const serviceMinutes = sequenced.length * 8;
   const totalDurationMinutes = Math.round(travelMinutes + serviceMinutes);
@@ -92,13 +107,20 @@ export function optimizeWaypoints(startLocation, waypoints) {
 /**
  * POST /api/v1/routes/optimize
  * Optimize sequence of collection stops for drivers.
+ * Supports 0, 1, or N stops with a consistent response shape and caps at 100 waypoints.
  */
 export async function optimizeRoute(req, res, next) {
   try {
-    const { start_location, waypoints } = req.body || {};
+    const { start_location, waypoints = [] } = req.body || {};
 
-    if (!Array.isArray(waypoints) || waypoints.length === 0) {
-      const err = new Error('waypoints must be a non-empty array of collection locations.');
+    if (!Array.isArray(waypoints)) {
+      const err = new Error('waypoints must be an array of collection locations.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    if (waypoints.length > 100) {
+      const err = new Error('waypoints cannot exceed 100 locations.');
       err.statusCode = 400;
       return next(err);
     }

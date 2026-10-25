@@ -156,3 +156,31 @@ export async function markAllAsRead(req, res, next) {
     next(err);
   }
 }
+
+/**
+ * GET /api/v1/notifications/unread-count
+ * Returns only the unread notifications count for the authenticated user.
+ */
+export async function getUnreadCount(req, res, next) {
+  try {
+    if (!req.user || !req.user.id) {
+      const err = new Error('Authentication required.');
+      err.statusCode = 401;
+      return next(err);
+    }
+
+    const result = await query(
+      'SELECT COUNT(*)::int AS count FROM notifications WHERE recipient_id = $1 AND is_read = FALSE',
+      [req.user.id]
+    );
+
+    res.status(200).json({
+      status: 'success',
+      data: {
+        unread_count: result.rows[0]?.count || 0,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}

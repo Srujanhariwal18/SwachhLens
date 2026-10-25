@@ -155,7 +155,20 @@ export function resolvePrimaryEmail(data: Record<string, any>): string | null {
   return null;
 }
 
-export const ADMIN_EMAILS = ['srujanhariwal464@gmail.com'];
+export function getAdminEmails(envOverrides?: Record<string, string>): string[] {
+  const envVal =
+    envOverrides?.ADMIN_EMAILS ||
+    (typeof Deno !== 'undefined' && (Deno as any).env ? (Deno as any).env.get('ADMIN_EMAILS') : undefined) ||
+    (typeof process !== 'undefined' ? process.env.ADMIN_EMAILS : undefined);
+  if (envVal) {
+    return envVal
+      .split(',')
+      .map((e: string) => e.trim().toLowerCase())
+      .filter(Boolean);
+  }
+  return [];
+}
+export const ADMIN_EMAILS = getAdminEmails();
 
 export function extractClerkUserData(data: Record<string, any>): {
   clerkUserId: string;
@@ -211,34 +224,17 @@ export function extractClerkUserData(data: Record<string, any>): {
   };
 }
 
-async function handleUserCreated(getDb: () => Promise<DbClient>, data: Record<string, any>) {
+async function handleUserCreated(
+  getDb: () => Promise<DbClient>,
+  data: Record<string, any>,
+  envOverrides?: Record<string, string>
+) {
   const { clerkUserId, email, fullName, phoneNumber } = extractClerkUserData(data);
   const db = await getDb();
-  const isAdmin = ADMIN_EMAILS.includes(email.toLowerCase());
+  const adminList = getAdminEmails(envOverrides);
+  const isAdmin = adminList.includes(email.toLowerCase());
 
   if (isAdmin) {
-    const existing = await db.query(
-      'SELECT id FROM profiles WHERE LOWER(TRIM(email)) = LOWER(TRIM($1)) LIMIT 1',
-      [email]
-    );
-
-    if (existing.rows && existing.rows.length > 0) {
-      const updateSql = `
-        UPDATE profiles
-        SET
-          clerk_user_id = $1,
-          full_name = $2,
-          phone_number = COALESCE($3, phone_number),
-          role = 'admin',
-          is_active = TRUE,
-          updated_at = NOW()
-        WHERE id = $4
-        RETURNING id, clerk_user_id, email, full_name, role, ward_id, is_active
-      `;
-      const result = await db.query(updateSql, [clerkUserId, fullName, phoneNumber, existing.rows[0].id]);
-      return result.rows[0];
-    }
-
     const insertAdminSql = `
       INSERT INTO profiles (
         clerk_user_id,
@@ -397,7 +393,7 @@ export async function handleRequest(
 
     switch (event.type) {
       case 'user.created':
-        resultData = await handleUserCreated(getDb, event.data || {});
+        resultData = await handleUserCreated(getDb, event.data || {}, envOverrides);
         break;
       case 'user.updated':
         resultData = await handleUserUpdated(getDb, event.data || {});
@@ -424,6 +420,11 @@ export async function handleRequest(
       corsHeaders
     );
   } catch (err: any) {
+    if (err?.code === '23505') {
+      console.warn('[clerk-webhook] Webhook email collision (23505) detected:', err.message);
+      return jsonResponse({ status: 'warning', message: 'Profile already exists with this email address.' }, 200, corsHeaders);
+    }
+
     const statusCode = typeof err.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600
       ? err.statusCode
       : 500;

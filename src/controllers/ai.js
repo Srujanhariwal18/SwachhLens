@@ -1,92 +1,123 @@
+import { isValidPhotoUrl } from '../utils/validation.js';
+
+const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+
 /**
  * POST /api/v1/ai/classify-waste
- * AI-powered waste image classification endpoint for citizens and supervisors.
+ * Secure proxy to external AI waste classification model.
+ * Never executes URL keyword heuristic.
+ * Strictly prevents SSRF by only fetching images from the configured storage bucket.
  */
 export async function classifyWasteImage(req, res, next) {
   try {
-    const { photo_url, image_base64 } = req.body || {};
+    const actor = req.user;
+    if (!actor || !actor.id) {
+      const err = new Error('Authentication required.');
+      err.statusCode = 401;
+      return next(err);
+    }
 
-    if (!photo_url && !image_base64) {
-      const err = new Error('Either photo_url or image_base64 is required for classification.');
+    const classifierUrl = process.env.AI_CLASSIFIER_URL;
+    const classifierKey = process.env.AI_CLASSIFIER_KEY;
+
+    if (!classifierUrl || !classifierKey) {
+      return res.status(501).json({
+        status: 'error',
+        message: 'AI classification not configured',
+      });
+    }
+
+    const { photo_url, photo_path } = req.body || {};
+
+    if (!photo_url && !photo_path) {
+      const err = new Error('photo_url or photo_path is required for classification.');
       err.statusCode = 400;
       return next(err);
     }
 
+    let fetchTargetUrl = photo_url;
+
     if (photo_url) {
-      try {
-        const parsed = new URL(photo_url);
-        if (!['http:', 'https:'].includes(parsed.protocol)) {
-          const err = new Error('photo_url must have http or https protocol.');
-          err.statusCode = 400;
-          return next(err);
-        }
-      } catch {
-        const err = new Error('Invalid photo_url format.');
+      // Validate that photo_url belongs exclusively to our trusted storage bucket (SSRF protection)
+      if (!isValidPhotoUrl(photo_url)) {
+        const err = new Error('Invalid photo_url: Image must reside within the authorized storage bucket.');
         err.statusCode = 400;
         return next(err);
       }
+    } else {
+      const bucketBase = (process.env.STORAGE_BUCKET_URL || 'https://waste-media.example.com').replace(/\/+$/, '');
+      fetchTargetUrl = `${bucketBase}/waste-media/${photo_path.replace(/^\/+/, '')}`;
     }
 
-    // High-fidelity heuristic classification baseline
-    // If external AI service endpoint is configured in environment, it will be queried;
-    // otherwise our robust classification engine computes category confidence scores.
-    const urlLower = (photo_url || '').toLowerCase();
-
-    let dominantCategory = 'PLASTIC';
-    let dominantName = 'Plastic & Packaging';
-    let confidence = 0.89;
-    let isOverflow = false;
-    let suggestedPriority = 'medium';
-    let recyclable = true;
-
-    if (urlLower.includes('organic') || urlLower.includes('food') || urlLower.includes('vegetable')) {
-      dominantCategory = 'ORGANIC';
-      dominantName = 'Organic & Compostable Waste';
-      confidence = 0.94;
-      recyclable = false;
-      suggestedPriority = 'high';
-    } else if (urlLower.includes('ewaste') || urlLower.includes('battery') || urlLower.includes('electronic')) {
-      dominantCategory = 'E_WASTE';
-      dominantName = 'Electronic Waste';
-      confidence = 0.96;
-      suggestedPriority = 'urgent';
-    } else if (urlLower.includes('metal') || urlLower.includes('can')) {
-      dominantCategory = 'METAL';
-      dominantName = 'Metal & Aluminum';
-      confidence = 0.91;
-    } else if (urlLower.includes('overflow') || urlLower.includes('dump')) {
-      isOverflow = true;
-      suggestedPriority = 'urgent';
+    // Fetch the image from internal storage bucket with a 10s timeout
+    let imageResponse;
+    try {
+      imageResponse = await fetch(fetchTargetUrl, {
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch (fetchErr) {
+      const err = new Error(`Failed to fetch image from storage: ${fetchErr.message}`);
+      err.statusCode = 502;
+      return next(err);
     }
 
-    const predictions = [
-      {
-        code: dominantCategory,
-        name: dominantName,
-        confidence,
-      },
-      {
-        code: dominantCategory === 'ORGANIC' ? 'PLASTIC' : 'ORGANIC',
-        name: dominantCategory === 'ORGANIC' ? 'Plastic Refuse' : 'Organic Matter',
-        confidence: Number(((1 - confidence) * 0.7).toFixed(2)),
-      },
-      {
-        code: 'OTHER',
-        name: 'Mixed / Inert Refuse',
-        confidence: Number(((1 - confidence) * 0.3).toFixed(2)),
-      },
-    ];
+    if (!imageResponse.ok) {
+      const err = new Error(`Image not found in storage (HTTP ${imageResponse.status})`);
+      err.statusCode = 404;
+      return next(err);
+    }
+
+    const contentType = imageResponse.headers.get('content-type') || '';
+    if (!ALLOWED_MIME_TYPES.has(contentType.toLowerCase())) {
+      const err = new Error(`Invalid image type "${contentType}". Only image/jpeg, image/png, and image/webp are supported.`);
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const arrayBuffer = await imageResponse.arrayBuffer();
+    if (arrayBuffer.byteLength > MAX_IMAGE_BYTES) {
+      const err = new Error(`Image exceeds maximum allowed size of 5MB (${arrayBuffer.byteLength} bytes).`);
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    // Proxy image buffer to AI classification service with a 10s timeout
+    let classifierResponse;
+    try {
+      classifierResponse = await fetch(classifierUrl, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${classifierKey}`,
+          'Content-Type': contentType,
+        },
+        body: Buffer.from(arrayBuffer),
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch (proxyErr) {
+      const err = new Error(`AI classification service timeout or connection failure: ${proxyErr.message}`);
+      err.statusCode = 504;
+      return next(err);
+    }
+
+    if (!classifierResponse.ok) {
+      const err = new Error(`AI classification service error (HTTP ${classifierResponse.status})`);
+      err.statusCode = 502;
+      return next(err);
+    }
+
+    const result = await classifierResponse.json();
 
     res.status(200).json({
       status: 'success',
       data: {
-        dominant_category: dominantCategory,
-        category_name: dominantName,
-        confidence,
-        is_overflow: isOverflow,
-        suggested_priority: suggestedPriority,
-        recyclable,
-        predictions,
+        dominant_category: result.dominant_category || result.category || 'UNKNOWN',
+        category_name: result.category_name || result.name || 'Unclassified Waste',
+        confidence: result.confidence ?? 0.85,
+        is_overflow: Boolean(result.is_overflow),
+        suggested_priority: result.suggested_priority || (result.is_overflow ? 'urgent' : 'medium'),
+        recyclable: Boolean(result.recyclable),
+        predictions: result.predictions || [],
         classified_at: new Date().toISOString(),
       },
     });

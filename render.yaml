@@ -1,0 +1,64 @@
+services:
+  # Web API Service (Express 5 Production Canonical Backend)
+  - type: web
+    name: waste-monitoring-api
+    runtime: node
+    plan: standard
+    region: oregon
+    buildCommand: npm ci
+    startCommand: node src/server.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: TRUST_PROXY_HOPS
+        value: 1
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
+      - key: CLERK_WEBHOOK_SECRET
+        sync: false
+      - key: STORAGE_BUCKET_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+
+  # Cron Job 1: Automated SLA Breach Monitoring (Runs every 5 minutes)
+  - type: cron
+    name: waste-monitoring-sla-job
+    runtime: node
+    plan: starter
+    region: oregon
+    schedule: "*/5 * * * *"
+    buildCommand: npm ci
+    startCommand: npm run job:sla
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+
+  # Cron Job 2: Vehicle Telemetry Retention Purge (Runs daily at midnight)
+  - type: cron
+    name: waste-monitoring-retention-job
+    runtime: node
+    plan: starter
+    region: oregon
+    schedule: "0 0 * * *"
+    buildCommand: npm ci
+    startCommand: npm run job:retention
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: VEHICLE_LOCATION_RETENTION_DAYS
+        value: 30

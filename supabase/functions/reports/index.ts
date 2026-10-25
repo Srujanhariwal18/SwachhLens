@@ -2,8 +2,18 @@ declare const Deno: any;
 import { isValidUUID, handleCorsPreflight, buildCorsHeaders, jsonResponse, errorResponse } from '../_shared/cors.ts';
 import { authenticateRequest, verifyClerkToken } from '../_shared/auth.ts';
 
-export function getAdminEmails(): string[] {
-  return ['srujanhariwal464@gmail.com'];
+export function getAdminEmails(envOverrides?: Record<string, string>): string[] {
+  const envVal =
+    envOverrides?.ADMIN_EMAILS ||
+    (typeof Deno !== 'undefined' && (Deno as any).env ? (Deno as any).env.get('ADMIN_EMAILS') : undefined) ||
+    (typeof process !== 'undefined' ? process.env.ADMIN_EMAILS : undefined);
+  if (envVal) {
+    return envVal
+      .split(',')
+      .map((e: string) => e.trim().toLowerCase())
+      .filter(Boolean);
+  }
+  return [];
 }
 export const ADMIN_EMAILS = getAdminEmails();
 import { getDbClient, withTransaction, type DbClient } from '../_shared/db.ts';
@@ -133,8 +143,8 @@ export async function handleRequest(
       }
 
       // Security hardening: Privileged roles cannot be self-assigned via unverified body payload.
-      // Admin role requires explicit verification from cryptographic token claims or webhook.
-      const isAdmin = Boolean(verifiedEmail && ADMIN_EMAILS.includes(verifiedEmail));
+      const adminList = getAdminEmails(envOverrides);
+      const isAdmin = Boolean(verifiedEmail && adminList.includes(verifiedEmail));
       const role = isAdmin ? 'admin' : 'citizen';
 
       const insertSql = `

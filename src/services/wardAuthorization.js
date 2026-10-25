@@ -154,17 +154,33 @@ export async function assertActorAuthorizedForWard(client, actor, wardId) {
 
 /**
  * Retrieves the list of ward IDs assigned to a supervisor.
+ * Supports both signatures: getSupervisorWardIds(supervisorId) and getSupervisorWardIds(client, supervisorId).
  *
- * @param {import('pg').PoolClient | { query: Function }} [client=defaultQuery]
- * @param {string} supervisorId
+ * @param {import('pg').PoolClient | { query: Function } | string} clientOrSupervisorId
+ * @param {string} [supervisorId]
  * @returns {Promise<string[]>}
  */
-export async function getSupervisorWardIds(client = defaultQuery, supervisorId) {
+export async function getSupervisorWardIds(clientOrSupervisorId, supervisorId) {
+  let dbClient = clientOrSupervisorId;
+  let targetSupervisorId = supervisorId;
+
+  if (targetSupervisorId === undefined && typeof clientOrSupervisorId === 'string') {
+    targetSupervisorId = clientOrSupervisorId;
+    dbClient = { query: defaultQuery };
+  } else if (!dbClient || typeof dbClient.query !== 'function') {
+    if (typeof dbClient === 'function') {
+      dbClient = { query: dbClient };
+    } else {
+      dbClient = { query: defaultQuery };
+    }
+  }
+
   const sql = `
     SELECT ward_id
     FROM supervisor_ward_assignments
     WHERE supervisor_id = $1
   `;
-  const result = await client.query(sql, [supervisorId]);
+  const result = await dbClient.query(sql, [targetSupervisorId]);
   return result.rows.map((row) => row.ward_id);
 }
+

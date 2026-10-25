@@ -1,4 +1,4 @@
-﻿import { describe, it, beforeEach } from 'node:test';
+import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { handleRequest as handleReportsRequest } from '../supabase/functions/reports/index.ts';
 import { handleRequest as handleAdminRequest } from '../supabase/functions/admin/index.ts';
@@ -7,6 +7,7 @@ import { resetTokenVerifier, setTokenVerifier } from '../supabase/functions/_sha
 const MOCK_ENV = {
   NODE_ENV: 'test',
   ALLOWED_ORIGINS: 'http://localhost:5173',
+  ADMIN_EMAILS: 'admin@example.com',
 };
 
 describe('User Profiles & Real Personnel Endpoints', () => {
@@ -23,7 +24,7 @@ describe('User Profiles & Real Personnel Endpoints', () => {
               {
                 id: '11111111-1111-4111-8111-111111111111',
                 clerk_user_id: 'user_123',
-                email: 'srujanhariwal464@gmail.com',
+                email: 'admin@example.com',
                 full_name: 'Srujan Hariwal',
                 role: 'admin',
                 ward_id: null,
@@ -51,7 +52,7 @@ describe('User Profiles & Real Personnel Endpoints', () => {
     const body = await res.json();
     assert.equal(body.status, 'success');
     assert.equal(body.data.role, 'admin');
-    assert.equal(body.data.email, 'srujanhariwal464@gmail.com');
+    assert.equal(body.data.email, 'admin@example.com');
   });
 
   it('POST /reports/sync-profile creates citizen profile safely for new clerk user', async () => {
@@ -263,7 +264,7 @@ describe('User Profiles & Real Personnel Endpoints', () => {
         Origin: 'http://localhost:5173',
       },
       body: JSON.stringify({
-        email: 'srujanhariwal464@gmail.com', // Spoofed admin email in body
+        email: 'admin@example.com', // Spoofed admin email in body
         fullName: 'Attacker Impersonator',
       }),
     });
@@ -306,7 +307,7 @@ describe('User Profiles & Real Personnel Endpoints', () => {
     // Authorized token contains verified email in cryptographic claims
     setTokenVerifier(async () => ({
       sub: 'user_legit_admin',
-      email: 'srujanhariwal464@gmail.com',
+      email: 'admin@example.com',
     }));
 
     const req = new Request('https://edge.supabase.co/functions/v1/reports/sync-profile', {

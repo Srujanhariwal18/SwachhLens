@@ -509,13 +509,13 @@ export const api = {
     return createdReport;
   },
 
-  // Workflow: Assign to driver
-  async assignToDriver(reportId: string, driverName: string): Promise<WasteReport> {
+  // Workflow: Assign to driver via POST /api/v1/assignments
+  async assignToDriver(reportId: string, driverNameOrId: string): Promise<WasteReport> {
     const headers = await getAuthHeaders();
     const existing = cachedReports.find((r) => r.id === reportId);
 
-    // 1. Advance report status to 'assigned'
     try {
+      // 1. Advance report status to 'verified' if currently 'submitted'
       if (existing && existing.status === 'submitted') {
         await fetch(`${API_BASE_URL}/reports/${reportId}/status`, {
           method: 'PATCH',
@@ -527,36 +527,76 @@ export const api = {
         });
       }
 
-      const res = await fetch(`${API_BASE_URL}/reports/${reportId}/status`, {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify({
-          status: 'assigned',
-          reason: `Assigned to driver ${driverName} for scheduled collection route.`,
-        }),
-      });
+      // 2. Resolve driver_id (UUID)
+      let driverId = driverNameOrId;
+      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(driverNameOrId.trim());
+      if (!isUUID) {
+        const workers = await this.getWorkers().catch(() => []);
+        const matched = workers.find((w) =>
+          w.id === driverNameOrId ||
+          w.full_name?.toLowerCase().includes(driverNameOrId.split(' ')[0].toLowerCase())
+        );
+        if (matched) {
+          driverId = matched.id;
+        }
+      }
 
-      if (res.ok) {
-        const json = await res.json();
-        const updatedReport = mapReportRow(json.data);
-        updatedReport.driver_name = driverName;
-        const updated = cachedReports.map((r) => (r.id === reportId ? updatedReport : r));
-        saveLocalBackup(updated);
-        notifySubscribers(updated);
-        return updatedReport;
+      // 3. Resolve vehicle_id
+      let vehicleId: string | undefined;
+      try {
+        const vehRes = await fetch(`${API_BASE_URL}/vehicles`, { headers });
+        if (vehRes.ok) {
+          const vehJson = await vehRes.json();
+          const vehicles = vehJson.data || [];
+          const assignedVeh = vehicles.find((v: any) => v.assigned_driver_id === driverId);
+          vehicleId = assignedVeh ? assignedVeh.id : (vehicles[0]?.id);
+        }
+      } catch {
+        // vehicle fetch fallback
+      }
+
+      // 4. Create assignment via POST /api/v1/assignments
+      if (driverId && vehicleId) {
+        const assignRes = await fetch(`${API_BASE_URL}/assignments`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            report_id: reportId,
+            driver_id: driverId,
+            vehicle_id: vehicleId,
+          }),
+        });
+
+        if (assignRes.ok) {
+          const assignJson = await assignRes.json();
+          const assignment = assignJson.data;
+          const updatedReports = [...cachedReports];
+          const target = updatedReports.find((r) => r.id === reportId);
+          if (target) {
+            target.status = 'assigned';
+            target.ui_state = 'Assigned';
+            target.assignment_id = assignment.id;
+            target.driver_id = driverId;
+            target.driver_name = driverNameOrId;
+            target.updated_at = new Date().toISOString();
+            saveLocalBackup(updatedReports);
+            notifySubscribers(updatedReports);
+            return target;
+          }
+        }
       }
     } catch (e) {
-      console.warn('Direct assignment API call warning', e);
+      console.warn('Assignment API workflow warning', e);
     }
 
-    // Local state fallback update
+    // Offline cache fallback update
     const reports = [...cachedReports];
     const target = reports.find((r) => r.id === reportId);
     if (!target) throw new Error('Report not found');
 
     target.status = 'assigned';
     target.ui_state = 'Assigned';
-    target.driver_name = driverName;
+    target.driver_name = driverNameOrId;
     target.updated_at = new Date().toISOString();
     target.audit_trail.push({
       id: `aud-${Date.now()}`,
@@ -564,7 +604,7 @@ export const api = {
       action: 'Dispatched to route driver',
       actor_name: 'Ward Supervisor',
       actor_role: 'supervisor',
-      notes: `Assigned to driver ${driverName} for collection.`,
+      notes: `Assigned to driver for collection.`,
     });
 
     saveLocalBackup(reports);
@@ -572,7 +612,22 @@ export const api = {
     return target;
   },
 
-  // Workflow: Driver uploads proof of collection
+  // Workflow: Start assignment
+  async startAssignment(assignmentId: string): Promise<any> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/assignments/${assignmentId}/start`, {
+      method: 'PATCH',
+      headers,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || 'Failed to start assignment');
+    }
+    const json = await res.json();
+    return json.data;
+  },
+
+  // Workflow: Driver completes collection with photo evidence
   async uploadProof(
     reportId: string,
     proofPhotoUrl: string,
@@ -583,30 +638,53 @@ export const api = {
     }
 
     const headers = await getAuthHeaders();
-
-    // Attempt backend complete call
-    try {
-      const res = await fetch(`${API_BASE_URL}/reports/${reportId}/status`, {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify({
-          status: 'in_progress',
-          reason: proofNotes || 'Proof uploaded by driver. Awaiting supervisor sign-off.',
-        }),
-      });
-
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        console.warn('Status update warning:', errJson.message);
-      }
-    } catch (e) {
-      console.warn('Assignment proof upload network note:', e);
-    }
-
-    // Update report state with proof
     const reports = [...cachedReports];
     const target = reports.find((r) => r.id === reportId);
     if (!target) throw new Error('Report not found');
+
+    let assignmentId = target.assignment_id;
+
+    // Look up assignment if not cached on report
+    if (!assignmentId) {
+      try {
+        const assignRes = await fetch(`${API_BASE_URL}/assignments?report_id=${reportId}`, { headers });
+        if (assignRes.ok) {
+          const assignJson = await assignRes.json();
+          const items = assignJson.data || [];
+          const active = items.find((a: any) => a.report_id === reportId && a.status !== 'cancelled');
+          if (active) assignmentId = active.id;
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    if (assignmentId) {
+      try {
+        // Start assignment if needed
+        await fetch(`${API_BASE_URL}/assignments/${assignmentId}/start`, {
+          method: 'PATCH',
+          headers,
+        }).catch(() => {});
+
+        // Complete assignment with proof
+        const compRes = await fetch(`${API_BASE_URL}/assignments/${assignmentId}/complete`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({
+            after_photo_url: proofPhotoUrl,
+            driver_notes: proofNotes || 'Proof of collection submitted.',
+          }),
+        });
+
+        if (compRes.ok) {
+          const compJson = await compRes.json();
+          target.record_id = compJson.data?.record?.id;
+        }
+      } catch (e) {
+        console.warn('Assignment completion network note:', e);
+      }
+    }
 
     target.status = 'in_progress';
     target.ui_state = 'Proof uploaded';
@@ -634,8 +712,40 @@ export const api = {
     notes: string = 'Audited photographic proof against initial report. Verified clean.'
   ): Promise<WasteReport> {
     const headers = await getAuthHeaders();
+    const reports = [...cachedReports];
+    const target = reports.find((r) => r.id === reportId);
 
-    // 1. Advance report status to resolved in PostgreSQL
+    // Look for pending collection record
+    try {
+      const pendingRes = await fetch(`${API_BASE_URL}/verification/pending`, { headers });
+      if (pendingRes.ok) {
+        const pendingJson = await pendingRes.json();
+        const records = pendingJson.data || [];
+        const record = records.find((rec: any) => rec.report_id === reportId);
+        if (record) {
+          const approveRes = await fetch(`${API_BASE_URL}/verification/${record.id}/approve`, {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({ notes }),
+          });
+          if (approveRes.ok) {
+            if (target) {
+              target.status = 'resolved';
+              target.ui_state = 'Verified';
+              target.verification_notes = notes;
+              target.updated_at = new Date().toISOString();
+              saveLocalBackup(reports);
+              notifySubscribers(reports);
+              return target;
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Verification approve note', e);
+    }
+
+    // Direct report status resolution fallback
     const res = await fetch(`${API_BASE_URL}/reports/${reportId}/status`, {
       method: 'PATCH',
       headers,
@@ -668,20 +778,51 @@ export const api = {
     }
 
     const headers = await getAuthHeaders();
-
     const reports = [...cachedReports];
     const target = reports.find((r) => r.id === reportId);
+
+    // Look for pending collection record
+    try {
+      const pendingRes = await fetch(`${API_BASE_URL}/verification/pending`, { headers });
+      if (pendingRes.ok) {
+        const pendingJson = await pendingRes.json();
+        const records = pendingJson.data || [];
+        const record = records.find((rec: any) => rec.report_id === reportId);
+        if (record) {
+          const rejectRes = await fetch(`${API_BASE_URL}/verification/${record.id}/reject`, {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({ reason }),
+          });
+          if (rejectRes.ok) {
+            if (target) {
+              target.status = 'verified';
+              target.ui_state = 'Reported';
+              target.proof_photo_url = undefined;
+              target.proof_notes = undefined;
+              target.updated_at = new Date().toISOString();
+              saveLocalBackup(reports);
+              notifySubscribers(reports);
+              return target;
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Verification reject note', e);
+    }
+
     if (!target) throw new Error('Report not found');
 
-    target.status = 'assigned';
-    target.ui_state = 'Assigned';
+    target.status = 'verified';
+    target.ui_state = 'Reported';
     target.proof_photo_url = undefined;
     target.proof_notes = undefined;
     target.updated_at = new Date().toISOString();
     target.audit_trail.push({
       id: `aud-${Date.now()}`,
       timestamp: new Date().toISOString(),
-      action: 'Supervisor rejected proof — reassigned for remediation',
+      action: 'Supervisor rejected proof — returned to verified for re-assignment',
       actor_name: 'Ward Supervisor',
       actor_role: 'supervisor',
       notes: reason,
@@ -690,6 +831,24 @@ export const api = {
     saveLocalBackup(reports);
     notifySubscribers(reports);
     return target;
+  },
+
+  // Pending Verifications queue
+  async getPendingVerifications(): Promise<any[]> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/verification/pending`, { headers });
+    if (!res.ok) return [];
+    const json = await res.json();
+    return json.data || [];
+  },
+
+  // Driver Dashboard
+  async getDriverDashboard(): Promise<any> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/driver/dashboard`, { headers });
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json.data;
   },
 
   // Reports: Delete / soft delete

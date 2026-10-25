@@ -7,6 +7,7 @@ const testEnv = {
   NODE_ENV: 'test',
   FRONTEND_ORIGINS: 'https://waste-monitoring.vercel.app,http://localhost:5173',
   CLERK_WEBHOOK_SECRET: 'whsec_sample_secret',
+  ADMIN_EMAILS: 'admin@example.com',
 };
 
 describe('Supabase Edge Function: clerk-webhook', () => {
@@ -379,16 +380,16 @@ describe('Supabase Edge Function: clerk-webhook', () => {
     assert.equal(body.data.is_active, false);
   });
 
-  test('user.created webhook for srujanhariwal464@gmail.com assigns admin role', async () => {
+  test('user.created webhook for admin@example.com assigns admin role', async () => {
     setWebhookVerifier(() => {
       return {
         type: 'user.created',
         data: {
-          id: 'user_clerk_srujan_admin',
-          email_addresses: [{ id: 'email_admin', email_address: 'srujanhariwal464@gmail.com' }],
+          id: 'user_clerk_admin_test',
+          email_addresses: [{ id: 'email_admin', email_address: 'admin@example.com' }],
           primary_email_address_id: 'email_admin',
-          first_name: 'Srujan',
-          last_name: 'Hariwal',
+          first_name: 'System',
+          last_name: 'Admin',
         },
       };
     });

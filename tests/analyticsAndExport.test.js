@@ -127,7 +127,12 @@ describe('Dashboard Analytics & Hotspots API', () => {
       },
     });
 
-    const res = await fetch(`${baseUrl}/api/v1/analytics/hotspots?days=30`);
+    const res = await fetch(`${baseUrl}/api/v1/analytics/hotspots?days=30`, {
+      headers: {
+        Authorization: `Bearer ${sampleAdminId}`,
+        'x-test-role': 'admin',
+      },
+    });
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.equal(body.status, 'success');

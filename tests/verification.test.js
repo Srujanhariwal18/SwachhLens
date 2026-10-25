@@ -931,7 +931,8 @@ describe('PATCH /api/v1/verification/:recordId/reject', () => {
     assert.equal(body.data.supervisor_notes, validRejectPayload.reason);
 
     const reportUpdate = executedQueries.find((q) => q.sql.includes('UPDATE waste_reports'));
-    assert.equal(reportUpdate, undefined, 'Rejection must not resolve or update waste_reports');
+    assert.ok(reportUpdate, 'Rejection must return waste_reports to verified for rework');
+    assert.match(reportUpdate.sql, /status = 'verified'/);
 
     assert.equal(clientReleased, true);
   });

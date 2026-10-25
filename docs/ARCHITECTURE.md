@@ -17,9 +17,44 @@ The **Public Waste Collection Monitoring System** is a multi-tier, event-driven,
 
 ---
 
-## 2. High-Level Architecture Topology
+## 2. Canonical Backend & High-Level Architecture Topology
 
-The platform implements a **Dual-Gateway Hybrid Topology**: a serverless Edge Function gateway for scalable production execution, accompanied by an Express 5 REST API for local development and failover resilience.
+> [!IMPORTANT]
+> **Canonical Production Backend:** The Node.js / Express 5 application (`src/`) running on Node.js >= 22 is the **authoritative, canonical production backend** for the entire platform. All business logic, transaction lifecycles, background cron jobs, rate limiting, and new features reside in Express.
+>
+> **Secondary/Legacy Edge Functions:** The Deno / TypeScript Supabase Edge Functions in `supabase/functions/` are maintained as a secondary legacy surface. They contain **strictly security fixes** (anti-takeover profile sync, fail-closed mock auth outside test, centralized admin bootstrap) and do NOT receive new operational features.
+
+### Endpoints Implemented Exclusively in Express 5
+
+The following enterprise capabilities and operational endpoints exist **only in the canonical Express backend**:
+
+| Domain | Route & Method | Purpose |
+| :--- | :--- | :--- |
+| **Assignment Lifecycle** | `PATCH /api/v1/assignments/:id/cancel` | Cancel assignment, return report to `verified`, free vehicle |
+| **Assignment Lifecycle** | `PATCH /api/v1/assignments/:id/reassign` | Reassign driver/vehicle before dispatch |
+| **Report SLA & Escalation** | `POST /api/v1/reports/:id/escalate` | Force priority escalation with SLA recalculation |
+| **Report SLA & Escalation** | `PATCH /api/v1/reports/:id/priority` | Update priority with automatic SLA recalculation |
+| **Citizen Engagement** | `POST /api/v1/reports/:id/feedback` | Citizen satisfaction rating and resolution feedback |
+| **Citizen Engagement** | `POST /api/v1/reports/:id/reopen` | Reopen resolved reports within 7 days |
+| **Citizen Engagement** | `DELETE /api/v1/reports/:id` | Soft-deletion of unverified civic reports |
+| **Smart Bins & IoT** | `POST /api/v1/bins/:id/fill-level` | Ingest IoT fill levels; auto-flag `full` at >=90% |
+| **Smart Bins Fleet** | `GET/POST/PATCH /api/v1/bins` | CRUD management for municipal bin assets |
+| **Vehicle Telemetry** | `POST /api/v1/vehicles/:id/location` | 5s rate-limited GPS telemetry ingest |
+| **Vehicle Telemetry** | `GET /api/v1/vehicles/:id/history` | Audit trail of historical vehicle coordinates |
+| **Fleet Management** | `GET/POST/PATCH /api/v1/vehicles` | CRUD management for fleet vehicles |
+| **Fleet Management** | `PATCH /api/v1/vehicles/:id/driver` | 1-to-1 driver-vehicle binding with 409 conflict protection |
+| **Routing Engine** | `POST /api/v1/routes/optimize` | TSP nearest-neighbor collection path optimization |
+| **AI Classification** | `POST /api/v1/ai/classify-waste` | SSRF-safe vision AI proxy for waste categorization |
+| **Media Storage** | `POST /api/v1/uploads/presigned-url` | MIME-validated presigned storage upload URLs |
+| **Media Storage** | `GET /api/v1/uploads/presigned-read-url` | Signed read URLs for authenticated media viewing |
+| **Spatial Analytics** | `GET /api/v1/analytics/overview` | Ward-scoped and global KPI aggregation |
+| **Spatial Analytics** | `GET /api/v1/analytics/hotspots` | Geographic waste accumulation density clustering |
+| **Staff & Security** | `POST /api/v1/admin/staff/invite` | Secure tokenized invitations for drivers and supervisors |
+| **Staff & Security** | `GET /api/v1/admin/audit/actions` | Immutable administrative audit log viewer |
+| **Notifications** | `GET /api/v1/notifications/unread-count` | Unread badge counts |
+| **Observability** | `GET /metrics` | Prometheus metrics scrape target (`METRICS_TOKEN`) |
+| **Background Cron** | `npm run job:sla` | SLA breach escalation and stale GPS alert job |
+| **Background Cron** | `npm run job:retention` | Periodic vehicle telemetry cleanup job |
 
 ```mermaid
 flowchart TD
@@ -34,8 +69,8 @@ flowchart TD
     end
 
     subgraph Gateway["API Gateway Layer"]
-        EF["Supabase Edge Functions\n(Deno / TypeScript)\nhttps://<ref>.supabase.co/functions/v1/"]
-        EX["Express 5 Fallback Backend\n(Node.js >= 22 / Render)\nhttps://<host>/api/v1/"]
+        EX["Express 5 Canonical Backend\n(Node.js >= 22 / Render)\nhttps://<host>/api/v1/"]
+        EF["Supabase Edge Functions (Secondary/Legacy)\n(Deno / TypeScript)\nhttps://<ref>.supabase.co/functions/v1/"]
     end
 
     subgraph CoreLogic["Domain & Business Logic Services"]
@@ -53,10 +88,10 @@ flowchart TD
 
     CA -->|1. Authenticate| CK
     MA -->|1. Authenticate| CK
-    CA -->|2. Bearer JWT Requests| EF
-    MA -->|2. Bearer JWT Requests| EF
-    CA -.->|Fallback Requests| EX
-    MA -.->|Fallback Requests| EX
+    CA -->|2. Canonical API Requests| EX
+    MA -->|2. Canonical API Requests| EX
+    CA -.->|Legacy Requests| EF
+    MA -.->|Legacy Requests| EF
 
     CK -->|Webhook Events: user.created, user.updated| WH
     WH -->|Signed Event POST| EF

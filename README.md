@@ -33,7 +33,7 @@
 The **Public Waste Collection Monitoring System** solves the transparency and coordination challenges of municipal waste collection. By unifying citizen reporting, driver dispatching, photographic proof of collection, and supervisor verification into a single verifiable audit chain, the platform ensures civic accountability, prevents unserviced bins, and eliminates "ghost collections."
 
 ### Core Architectural Pillars
-- **Dual-Gateway Hybrid Topology:** High-performance, serverless **Supabase Edge Functions (Deno)** for cloud-edge scalability paired with a resilient **Express 5 REST API** for local development and zero-downtime failover.
+- **Canonical Production Backend:** Resilient **Express 5 REST API (Node.js >= 22)** as canonical production gateway with background cron jobs, Prometheus observability, and comprehensive PostgreSQL transactional integrity, accompanied by hardened Supabase Edge Functions for legacy compatibility.
 - **Identity & Authorization Decoupling:** Cryptographic authentication via **Clerk JWTs**, while PostgreSQL maintains absolute authority over user roles, account-active states, and spatial ward assignments.
 - **Ward-Isolated Governance:** Supervisors are strictly partitioned to designated wards, backed by relational constraints and database-level audit triggers.
 - **Strict Photographic Evidence & State Machines:** Unidirectional, transactional status transitions for reports and assignments with mandatory proof-of-work validation.

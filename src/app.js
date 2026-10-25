@@ -17,8 +17,16 @@ import vehiclesRouter from './routes/vehicles.js';
 import routingRouter from './routes/routing.js';
 import aiRouter from './routes/ai.js';
 import uploadsRouter from './routes/uploads.js';
+import binsRouter from './routes/bins.js';
+import requestIdMiddleware from './middlewares/requestId.js';
+import metricsRouter from './routes/metrics.js';
 
 const app = express();
+
+app.use(requestIdMiddleware);
+
+// Trust reverse proxy hops (configurable via TRUST_PROXY_HOPS)
+app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 1));
 
 // Secure HTTP headers
 app.use(helmet());
@@ -34,6 +42,18 @@ const allowedOrigins =
   process.env.NODE_ENV === 'production'
     ? configuredOrigins
     : Array.from(new Set([...defaultDevOrigins, ...configuredOrigins]));
+
+const baseAllowedHeaders = [
+  'Content-Type',
+  'Authorization',
+  'svix-id',
+  'svix-timestamp',
+  'svix-signature',
+];
+
+if (process.env.NODE_ENV === 'test') {
+  baseAllowedHeaders.push('x-test-role');
+}
 
 app.use(
   cors({
@@ -64,14 +84,7 @@ app.use(
     },
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: [
-      'Content-Type',
-      'Authorization',
-      'x-test-role',
-      'svix-id',
-      'svix-timestamp',
-      'svix-signature',
-    ],
+    allowedHeaders: baseAllowedHeaders,
     exposedHeaders: ['Content-Range', 'X-Total-Count'],
     maxAge: 86400,
   })
@@ -99,6 +112,9 @@ app.get('/health', (req, res) => {
     uptime: process.uptime(),
   });
 });
+
+// Prometheus metrics endpoint
+app.use('/metrics', metricsRouter);
 
 let readinessCheck = null;
 
@@ -138,7 +154,7 @@ const apiLimiter = createRateLimiter({
 });
 
 // Stricter rate limiter for report creation and public mutations (30 req/min)
-const reportMutationLimiter = createRateLimiter({
+const _reportMutationLimiter = createRateLimiter({
   windowMs: 60000,
   max: 30,
   keyPrefix: 'rep_post',
@@ -169,6 +185,7 @@ app.use('/api/v1', (req, res, next) => {
 app.use('/api/v1', apiLimiter);
 app.use('/api/v1/wards', wardsRouter);
 app.use('/api/v1/categories', categoriesRouter);
+app.use('/api/v1/bins', binsRouter);
 app.use('/api/v1/reports', reportsRouter);
 app.use('/api/v1/assignments', assignmentsRouter);
 app.use('/api/v1/verification', verificationRouter);

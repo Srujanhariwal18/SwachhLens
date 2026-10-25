@@ -102,18 +102,24 @@ export async function extractAuth(req, res, next) {
       return next(err);
     }
 
-    // Isolated development/test mock bypass: ONLY permitted if token is a bare UUID and NODE_ENV !== 'production'
+    // Isolated development/test mock bypass: ONLY permitted if token is a bare UUID and NODE_ENV === 'test'
     if (isUUID(token)) {
-      if (process.env.NODE_ENV === 'production') {
+      if (process.env.NODE_ENV !== 'test') {
         const err = new Error('Authentication required. Mock authentication is strictly disabled in production.');
         err.statusCode = 401;
         return next(err);
       }
 
       const roleHeader = req.headers['x-test-role'];
+      const role = typeof roleHeader === 'string' && roleHeader.trim().length > 0 ? roleHeader.trim() : 'supervisor';
       req.user = {
         id: token,
-        role: typeof roleHeader === 'string' && roleHeader.trim().length > 0 ? roleHeader.trim() : 'supervisor',
+        clerk_user_id: `mock_clerk_${token}`,
+        email: `mock_${token.slice(0, 8)}@example.com`,
+        full_name: `Mock User (${role})`,
+        role,
+        ward_id: null,
+        is_active: true,
       };
       return next();
     }
@@ -143,6 +149,13 @@ export async function extractAuth(req, res, next) {
     );
 
     if (profileResult.rows.length === 0) {
+      if (req.path === '/sync-profile' || req.originalUrl?.includes('/sync-profile')) {
+        req.user = {
+          clerk_user_id: clerkUserId,
+          tokenClaims: verifiedPayload,
+        };
+        return next();
+      }
       const err = new Error('Authentication required. User profile not found for authenticated Clerk identity.');
       err.statusCode = 401;
       return next(err);
@@ -177,7 +190,7 @@ export async function extractAuth(req, res, next) {
  * Middleware to require an authenticated user.
  */
 export function requireAuth(req, res, next) {
-  if (!req.user || !req.user.id) {
+  if (!req.user || (!req.user.id && !req.user.clerk_user_id)) {
     const err = new Error('Authentication required. Valid authenticated credentials are required.');
     err.statusCode = 401;
     return next(err);
@@ -198,7 +211,9 @@ export function requireRole(...allowedRoles) {
     }
 
     if (!allowedRoles.includes(req.user.role)) {
-      const err = new Error(`Forbidden. Requires one of roles: ${allowedRoles.join(', ')}.`);
+      const err = new Error(
+        `Forbidden. Requires one of roles: ${allowedRoles.join(', ')}. Only authorized supervisors and admins (administrators) can access this resource.`
+      );
       err.statusCode = 403;
       return next(err);
     }

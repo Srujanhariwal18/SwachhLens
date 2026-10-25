@@ -108,8 +108,8 @@ export async function authenticateRequest(
   const nodeEnv = getEnv('NODE_ENV', envOverrides);
 
   if (isValidUUID(token)) {
-    // Isolated dev/test mock: strictly rejected in production
-    if (nodeEnv === 'production') {
+    // Isolated dev/test mock: strictly rejected outside test
+    if (nodeEnv !== 'test') {
       return {
         profile: null,
         error: errorResponse('Authentication required. Mock authentication is strictly disabled in production.', 401),

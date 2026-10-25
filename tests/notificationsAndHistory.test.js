@@ -209,8 +209,8 @@ describe('Report Status History API', () => {
     setPool({
       end: async () => {},
       async query(text, params) {
-        if (text.includes('SELECT id, report_number, deleted_at FROM waste_reports')) {
-          return { rows: [{ id: sampleReportId, report_number: 'REP-001', deleted_at: null }] };
+        if (text.includes('FROM waste_reports WHERE id = $1') || text.includes('FROM waste_reports')) {
+          return { rows: [{ id: sampleReportId, report_number: 'REP-001', reporter_id: sampleUserId, deleted_at: null }] };
         }
         if (text.includes('FROM report_status_history rsh')) {
           return {

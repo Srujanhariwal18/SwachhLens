@@ -50,7 +50,45 @@ Configure the following environment variables in the Render Dashboard (**Environ
 | `CLERK_PUBLISHABLE_KEY` | Yes | `pk_live_...` | Clerk production publishable key for JWT verification. |
 | `CLERK_SECRET_KEY` | Yes | `sk_live_...` | Clerk production secret key for backend API client and token validation. |
 | `CLERK_WEBHOOK_SECRET` | Yes | `whsec_...` | Svix webhook secret configured in Clerk Dashboard for user sync events. |
+| `ADMIN_EMAILS` | Yes | `admin@example.com,director@example.com` | Comma-separated list of authorized administrator emails for bootstrap elevation. |
+| `SUPABASE_URL` | Optional | `https://<ref>.supabase.co` | Supabase project URL for Storage upload signing and DB management. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Optional | `eyJhb...` | Supabase service role key for backend operations. |
+| `STORAGE_BUCKET_URL` | Optional | `https://<ref>.supabase.co/storage/v1/object/public/waste-media` | Base URL of validated waste media storage. |
+| `GEMINI_API_KEY` | Optional | `AIza...` | Google Gemini API key for automated waste classification proxy. |
+| `BIN_INGEST_API_KEY` | Optional | `bin-secret-key-1234` | Shared API key for hardware IoT bin telemetry sensors. |
+| `METRICS_TOKEN` | Optional | `metrics-secret-token-1234` | Bearer token required for Prometheus scraping `/metrics`. |
+| `REDIS_URL` | Optional | `rediss://default:pass@redis-host:6379` | Distributed Redis connection for multi-instance rate limiting. |
+| `EMAIL_DELIVERY_ENABLED` | Optional | `false` | Set to `true` to enable outbound email notifications. |
+| `RESEND_API_KEY` | Optional | `re_...` | API key for Resend email delivery. |
+| `SMTP_HOST` | Optional | `smtp.mailgun.org` | Host for SMTP delivery fallback. |
+| `SMTP_USER` | Optional | `postmaster@domain.com` | Username for SMTP delivery. |
+| `SMTP_PASS` | Optional | `password` | Password for SMTP delivery. |
+| `PUSH_DELIVERY_ENABLED` | Optional | `false` | Set to `true` to enable mobile push notification delivery. |
 | `SHUTDOWN_TIMEOUT_MS` | Optional | `10000` | Grace period in milliseconds for draining inflight requests and DB pool before termination. |
+
+---
+
+### Manual Setup Steps Before First Launch
+
+1. **Create Supabase Storage Bucket:**
+   - Log into your Supabase Dashboard -> **Storage**.
+   - Create a bucket named `waste-media`.
+   - Toggle **Public bucket** to `ON` (or keep private and use signed read URLs).
+   - Set Allowed MIME types: `image/jpeg`, `image/png`, `image/webp`.
+   - Max file size: `5MB`.
+2. **Apply Database Migrations (001-015):**
+   ```bash
+   npm run migrate
+   ```
+   Ensures all 15 versioned migrations are applied, RLS is enabled on all 17 public tables, spatial indexes are built, and audit triggers are active.
+3. **Configure Centralized Administrators:**
+   Set `ADMIN_EMAILS="admin@example.com,director@example.com"` in Render and Clerk environment variables.
+4. **Deploy Background Cron Tasks via render.yaml:**
+   Render automatically provisions the two background jobs defined in `render.yaml`:
+   - `job-sla`: Runs every 15 minutes (`*/15 * * * *`) executing `node src/jobs/sla.js`.
+   - `job-retention`: Runs daily at 3:00 AM UTC (`0 3 * * *`) executing `node src/jobs/retention.js`.
+5. **Verify Readiness:**
+   Send a GET request to `/ready` to confirm PostgreSQL connectivity and pool initialization.
 
 ---
 

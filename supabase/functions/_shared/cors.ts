@@ -38,11 +38,21 @@ export function buildCorsHeaders(
     .map((o) => o.trim())
     .filter(Boolean);
 
+  const allowedHeadersList = [
+    'Content-Type',
+    'Authorization',
+    'x-client-info',
+    'apikey',
+    ...(getEnv('NODE_ENV', overrides) === 'test' ? ['x-test-role'] : []),
+    'svix-id',
+    'svix-timestamp',
+    'svix-signature',
+  ];
+
   const baseHeaders: Record<string, string> = {
     Vary: 'Origin',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers':
-      'Content-Type, Authorization, x-client-info, apikey, x-test-role, svix-id, svix-timestamp, svix-signature',
+    'Access-Control-Allow-Headers': allowedHeadersList.join(', '),
     'Access-Control-Max-Age': '86400',
   };
 

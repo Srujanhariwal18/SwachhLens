@@ -163,6 +163,8 @@ describe('Route Optimization API', () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        Authorization: `Bearer ${sampleDriverId}`,
+        'x-test-role': 'driver',
       },
       body: JSON.stringify({
         start_location: { latitude: 12.9700, longitude: 77.5900 },
@@ -181,50 +183,83 @@ describe('Route Optimization API', () => {
 });
 
 describe('AI Waste Classification API', () => {
-  test('POST /api/v1/ai/classify-waste predicts dominant category from photo URL', async () => {
+  test('POST /api/v1/ai/classify-waste rejects unauthenticated request with 401', async () => {
     const res = await fetch(`${baseUrl}/api/v1/ai/classify-waste`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        photo_url: 'https://images.example.com/waste_organic_vegetables.jpg',
+        photo_url: 'https://waste-media.example.com/waste-media/reports/photo.jpg',
       }),
     });
 
-    assert.equal(res.status, 200);
-    const body = await res.json();
-    assert.equal(body.status, 'success');
-    assert.equal(body.data.dominant_category, 'ORGANIC');
-    assert.equal(body.data.recyclable, false);
-    assert(body.data.confidence > 0.8);
+    assert.equal(res.status, 401);
   });
 
-  test('POST /api/v1/ai/classify-waste detects overflow keywords and returns urgent priority', async () => {
+  test('POST /api/v1/ai/classify-waste returns 501 when AI_CLASSIFIER_URL is not configured', async () => {
+    const prevUrl = process.env.AI_CLASSIFIER_URL;
+    delete process.env.AI_CLASSIFIER_URL;
+
     const res = await fetch(`${baseUrl}/api/v1/ai/classify-waste`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        Authorization: `Bearer ${sampleCitizenId}`,
+        'x-test-role': 'citizen',
       },
       body: JSON.stringify({
-        photo_url: 'https://images.example.com/overflowing_bin_dump.jpg',
+        photo_url: 'https://waste-media.example.com/waste-media/reports/photo.jpg',
       }),
     });
 
-    assert.equal(res.status, 200);
+    if (prevUrl) process.env.AI_CLASSIFIER_URL = prevUrl;
+
+    assert.equal(res.status, 501);
     const body = await res.json();
-    assert.equal(body.data.is_overflow, true);
-    assert.equal(body.data.suggested_priority, 'urgent');
+    assert.match(body.message, /AI classification not configured/i);
   });
 
-  test('POST /api/v1/ai/classify-waste rejects request when neither photo_url nor base64 is provided', async () => {
+  test('POST /api/v1/ai/classify-waste rejects SSRF attempt with URL outside storage bucket', async () => {
+    process.env.AI_CLASSIFIER_URL = 'https://ai-service.internal/classify';
+    process.env.AI_CLASSIFIER_KEY = 'test-key';
+
     const res = await fetch(`${baseUrl}/api/v1/ai/classify-waste`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        Authorization: `Bearer ${sampleCitizenId}`,
+        'x-test-role': 'citizen',
+      },
+      body: JSON.stringify({
+        photo_url: 'http://169.254.169.254/latest/meta-data',
+      }),
+    });
+
+    delete process.env.AI_CLASSIFIER_URL;
+    delete process.env.AI_CLASSIFIER_KEY;
+
+    assert.equal(res.status, 400);
+    const body = await res.json();
+    assert.match(body.message, /storage bucket/i);
+  });
+
+  test('POST /api/v1/ai/classify-waste rejects request when photo is missing', async () => {
+    process.env.AI_CLASSIFIER_URL = 'https://ai-service.internal/classify';
+    process.env.AI_CLASSIFIER_KEY = 'test-key';
+
+    const res = await fetch(`${baseUrl}/api/v1/ai/classify-waste`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${sampleCitizenId}`,
+        'x-test-role': 'citizen',
       },
       body: JSON.stringify({}),
     });
+
+    delete process.env.AI_CLASSIFIER_URL;
+    delete process.env.AI_CLASSIFIER_KEY;
 
     assert.equal(res.status, 400);
   });

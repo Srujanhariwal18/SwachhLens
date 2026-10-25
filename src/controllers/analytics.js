@@ -156,7 +156,7 @@ export async function getOverviewAnalytics(req, res, next) {
     const wardResult = await query(wardSql, wardParams);
 
     // 4. Active Personnel Count (Drivers and Supervisors)
-    let personnel = { active_drivers: 0, active_supervisors: 0 };
+    const personnel = { active_drivers: 0, active_supervisors: 0 };
     if (actor.role === 'admin') {
       const pResult = await query(`
         SELECT role, COUNT(*)::int AS count
@@ -199,12 +199,48 @@ export const getAnalyticsOverview = getOverviewAnalytics;
 /**
  * GET /api/v1/analytics/hotspots
  * Spatial clustering of waste reports over recent days to detect recurring accumulation hotspots.
+ * Restricted to staff members with supervisor ward scoping.
  */
 export async function getHotspotAnalytics(req, res, next) {
   try {
+    const actor = req.user;
+    if (!actor || !actor.id) {
+      const err = new Error('Authentication required.');
+      err.statusCode = 401;
+      return next(err);
+    }
+
+    if (!['driver', 'supervisor', 'admin'].includes(actor.role)) {
+      const err = new Error('Forbidden. Hotspot analytics are restricted to staff.');
+      err.statusCode = 403;
+      return next(err);
+    }
+
     let days = parseInt(req.query.days, 10);
     if (isNaN(days) || days < 1) days = 30;
     if (days > 180) days = 180;
+
+    let scopedWardIds = null;
+    if (actor.role === 'supervisor') {
+      scopedWardIds = await getSupervisorWardIds({ query }, actor.id);
+      if (scopedWardIds.length === 0) {
+        return res.status(200).json({
+          status: 'success',
+          data: {
+            lookback_days: days,
+            hotspots: [],
+          },
+        });
+      }
+    }
+
+    let whereClause = `WHERE deleted_at IS NULL AND created_at >= NOW() - ($1 || ' days')::interval`;
+    const params = [days];
+
+    if (scopedWardIds) {
+      whereClause += ` AND ward_id = ANY($2)`;
+      params.push(scopedWardIds);
+    }
 
     const sql = `
       SELECT
@@ -219,15 +255,14 @@ export async function getHotspotAnalytics(req, res, next) {
           ELSE 'low'
         END AS severity
       FROM waste_reports
-      WHERE deleted_at IS NULL
-        AND created_at >= NOW() - ($1 || ' days')::interval
+      ${whereClause}
       GROUP BY ROUND(latitude, 3), ROUND(longitude, 3)
       HAVING COUNT(*) >= 1
       ORDER BY report_count DESC
       LIMIT 100
     `;
 
-    const result = await query(sql, [days]);
+    const result = await query(sql, params);
 
     res.status(200).json({
       status: 'success',

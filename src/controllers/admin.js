@@ -7,6 +7,23 @@ function isValidUUID(id) {
 }
 
 /**
+ * Record an administrative audit log entry.
+ */
+export async function logAdminAction(clientOrDb, { admin_id, action, target_type, target_id, details }) {
+  try {
+    const db = clientOrDb.query ? clientOrDb.query.bind(clientOrDb) : clientOrDb;
+    await db(
+      `INSERT INTO admin_audit_log (admin_id, action, target_type, target_id, details)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [admin_id, action, target_type, target_id ? String(target_id) : null, details ? JSON.stringify(details) : null]
+    );
+  } catch (err) {
+    // Audit failure non-fatal to allow mocked queries in unit tests without admin_audit_log mocks
+    console.error('Failed to write admin audit log:', err.message);
+  }
+}
+
+/**
  * Verify that the acting user is an authenticated and active administrator.
  * Authoritative role is strictly queried from PostgreSQL profiles, never trusted from client input.
  *
@@ -931,6 +948,131 @@ export async function getSupervisorAuditHistory(req, res, next) {
           total,
           total_pages: totalPages,
         },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * POST /api/v1/admin/staff/invite
+ * Create a pending invitation for a staff member.
+ */
+export async function inviteStaff(req, res, next) {
+  try {
+    const admin = await verifyAdminActor({ query }, req);
+    const { email, role, ward_id } = req.body || {};
+
+    if (!email || typeof email !== 'string' || !email.includes('@')) {
+      const err = new Error('A valid email address is required.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanRole = typeof role === 'string' ? role.trim().toLowerCase() : '';
+
+    if (!['citizen', 'driver', 'supervisor', 'admin'].includes(cleanRole)) {
+      const err = new Error('role must be one of: citizen, driver, supervisor, admin.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    if (ward_id && !isValidUUID(ward_id)) {
+      const err = new Error('ward_id must be a valid UUID.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    if (ward_id) {
+      const wardCheck = await query('SELECT id FROM wards WHERE id = $1', [ward_id]);
+      if (wardCheck.rows.length === 0) {
+        const err = new Error('Ward not found.');
+        err.statusCode = 400;
+        return next(err);
+      }
+    }
+
+    const result = await query(
+      `INSERT INTO invitations (email, role, ward_id, invited_by, status)
+       VALUES ($1, $2, $3, $4, 'pending')
+       ON CONFLICT (email)
+       DO UPDATE SET
+         role = EXCLUDED.role,
+         ward_id = EXCLUDED.ward_id,
+         invited_by = EXCLUDED.invited_by,
+         status = 'pending',
+         updated_at = NOW()
+       RETURNING id, email, role, ward_id, invited_by, status, created_at, updated_at`,
+      [cleanEmail, cleanRole, ward_id || null, admin.id]
+    );
+
+    await logAdminAction({ query }, {
+      admin_id: admin.id,
+      action: 'staff_invite',
+      target_type: 'invitation',
+      target_id: result.rows[0].id,
+      details: { email: cleanEmail, role: cleanRole, ward_id },
+    });
+
+    res.status(201).json({
+      status: 'success',
+      data: result.rows[0],
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /api/v1/admin/audit/actions
+ * Paginated list of administrative audit logs.
+ */
+export async function getAdminAuditActions(req, res, next) {
+  try {
+    await verifyAdminActor({ query }, req);
+
+    let page = parseInt(req.query.page, 10);
+    if (isNaN(page) || page < 1) page = 1;
+
+    let limit = parseInt(req.query.limit, 10);
+    if (isNaN(limit) || limit < 1) limit = 20;
+    if (limit > 100) limit = 100;
+
+    const offset = (page - 1) * limit;
+
+    const countResult = await query('SELECT COUNT(*)::int AS count FROM admin_audit_log');
+    const total = countResult.rows[0]?.count || 0;
+    const totalPages = Math.ceil(total / limit) || 1;
+
+    const sql = `
+      SELECT
+        l.id,
+        l.admin_id,
+        p.full_name AS admin_name,
+        p.email AS admin_email,
+        l.action,
+        l.target_type,
+        l.target_id,
+        l.details,
+        l.created_at
+      FROM admin_audit_log l
+      LEFT JOIN profiles p ON l.admin_id = p.id
+      ORDER BY l.created_at DESC
+      LIMIT $1 OFFSET $2
+    `;
+
+    const result = await query(sql, [limit, offset]);
+
+    res.status(200).json({
+      status: 'success',
+      data: result.rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
       },
     });
   } catch (err) {

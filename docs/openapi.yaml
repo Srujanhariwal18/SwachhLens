@@ -1,0 +1,407 @@
+openapi: 3.1.0
+info:
+  title: Public Waste Collection Monitoring System API
+  version: 1.0.0
+  description: |
+    Production REST API for civic waste collection reporting, smart bin telemetry,
+    automated route optimization, driver verification workflows, and municipal analytics.
+    
+    Canonical Gateway: Express 5 backend (src/)
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+  - url: https://waste-monitor-api.onrender.com
+    description: Production API
+
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      description: Returns service uptime and memory health without requiring authentication.
+      responses:
+        '200':
+          description: Service is healthy.
+
+  /ready:
+    get:
+      summary: Readiness probe
+      description: Validates live connectivity to the PostgreSQL database.
+      responses:
+        '200':
+          description: Database connected and ready.
+        '503':
+          description: Database unreachable.
+
+  /metrics:
+    get:
+      summary: Prometheus metrics endpoint
+      security:
+        - MetricsTokenAuth: []
+      responses:
+        '200':
+          description: Prometheus text exposition.
+        '401':
+          description: Invalid or missing METRICS_TOKEN.
+
+  /api/v1/wards:
+    get:
+      summary: List all municipal wards
+      description: Public reference data for geographic ward divisions.
+      responses:
+        '200':
+          description: List of active wards.
+
+  /api/v1/categories:
+    get:
+      summary: List waste categories
+      description: Public reference data for report classification and default SLA hours.
+      responses:
+        '200':
+          description: List of waste categories.
+
+  /api/v1/reports:
+    post:
+      summary: Submit a waste report
+      security:
+        - BearerAuth: []
+      description: Citizen or staff submissions with automatic SLA calculation and deduplication.
+      responses:
+        '201':
+          description: Report created with status 'submitted'.
+        '400':
+          description: Validation error or referenced entity missing.
+        '409':
+          description: Idempotency conflict.
+    get:
+      summary: List reports with role-based filtering
+      security:
+        - BearerAuth: []
+      description: Scoped to citizen's own reports, driver's assigned reports, supervisor's assigned wards, or admin global.
+      responses:
+        '200':
+          description: Paginated reports list.
+
+  /api/v1/reports/sync-profile:
+    post:
+      summary: Anti-takeover profile sync
+      security:
+        - BearerAuth: []
+      description: Synchronizes verified Clerk identity with PostgreSQL profile. Rejects email conflicts (409) and consumes staff invitations.
+      responses:
+        '200':
+          description: Profile synchronized.
+        '409':
+          description: Email already claimed by another identity.
+
+  /api/v1/reports/{id}/status:
+    patch:
+      summary: Update report status
+      security:
+        - BearerAuth: []
+      description: Restricted to supervisors in the report's ward, or administrators.
+      responses:
+        '200':
+          description: Status updated.
+        '403':
+          description: Forbidden outside assigned ward.
+        '409':
+          description: Invalid state transition.
+
+  /api/v1/reports/{id}/priority:
+    patch:
+      summary: Update priority and recalculate SLA
+      security:
+        - BearerAuth: []
+      description: Staff updates report priority with automatic SLA deadline recalculation.
+      responses:
+        '200':
+          description: Priority updated.
+
+  /api/v1/reports/{id}/escalate:
+    post:
+      summary: Force report escalation
+      security:
+        - BearerAuth: []
+      description: Escalates report priority to high/urgent and records escalation audit history.
+      responses:
+        '200':
+          description: Report escalated.
+
+  /api/v1/reports/{id}/reopen:
+    post:
+      summary: Reopen a resolved report
+      security:
+        - BearerAuth: []
+      description: Original citizen reporter can reopen within 7 days of resolution.
+      responses:
+        '200':
+          description: Report reopened.
+        '400':
+          description: Reopen window expired or limit exceeded.
+
+  /api/v1/assignments:
+    post:
+      summary: Create collection assignment
+      security:
+        - BearerAuth: []
+      description: Supervisor or Admin assigns driver and vehicle to a report or bin.
+      responses:
+        '201':
+          description: Assignment created in 'assigned' status.
+        '409':
+          description: Driver or vehicle already has an active assignment.
+    get:
+      summary: List assignments
+      security:
+        - BearerAuth: []
+      description: Operational assignments filtered by driver, supervisor ward, or global admin.
+      responses:
+        '200':
+          description: Paginated assignments.
+
+  /api/v1/assignments/{id}/start:
+    patch:
+      summary: Start collection route
+      security:
+        - BearerAuth: []
+      description: Driver begins route. Sets assignment and report status to 'in_progress', vehicle to 'on_route'.
+      responses:
+        '200':
+          description: Route started.
+
+  /api/v1/assignments/{id}/complete:
+    patch:
+      summary: Complete assignment with proof
+      security:
+        - BearerAuth: []
+      description: Driver uploads weight, before photo, and after photo. Creates collection record awaiting verification.
+      responses:
+        '200':
+          description: Assignment completed.
+
+  /api/v1/assignments/{id}/cancel:
+    patch:
+      summary: Cancel assignment
+      security:
+        - BearerAuth: []
+      description: Supervisor or Admin cancels assignment. Returns report to 'verified' and frees vehicle.
+      responses:
+        '200':
+          description: Assignment cancelled.
+
+  /api/v1/assignments/{id}/reassign:
+    patch:
+      summary: Reassign driver or vehicle
+      security:
+        - BearerAuth: []
+      description: Supervisor or Admin changes driver or vehicle on an assignment before route starts.
+      responses:
+        '200':
+          description: Assignment updated.
+
+  /api/v1/verification/pending:
+    get:
+      summary: List pending collection verifications
+      security:
+        - BearerAuth: []
+      description: Ward-scoped queue for supervisors; global for admins.
+      responses:
+        '200':
+          description: Pending verification queue.
+
+  /api/v1/verification/{recordId}/approve:
+    patch:
+      summary: Approve collection verification
+      security:
+        - BearerAuth: []
+      description: Supervisor approves proof. Atomically resolves report, resets bin fill level to 0, frees vehicle to available, and notifies reporter.
+      responses:
+        '200':
+          description: Verification approved.
+
+  /api/v1/verification/{recordId}/reject:
+    patch:
+      summary: Reject collection for rework
+      security:
+        - BearerAuth: []
+      description: Supervisor rejects proof with required reason. Cancels assignment, frees vehicle, returns report to 'verified', and notifies driver.
+      responses:
+        '200':
+          description: Verification rejected and rework dispatched.
+
+  /api/v1/driver/dashboard:
+    get:
+      summary: Driver portal dashboard
+      security:
+        - BearerAuth: []
+      description: Return authenticated driver stats (assigned, in_progress, completed) and active task route.
+      responses:
+        '200':
+          description: Driver dashboard payload.
+
+  /api/v1/bins:
+    get:
+      summary: List smart bins
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of bins.
+    post:
+      summary: Create smart bin
+      security:
+        - BearerAuth: []
+      description: Admin only.
+      responses:
+        '201':
+          description: Bin registered.
+
+  /api/v1/bins/{id}/fill-level:
+    post:
+      summary: Ingest bin sensor fill level
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      description: Ingests IoT fill level percentage. Automatically triggers status 'full' and alert when >=90%.
+      responses:
+        '200':
+          description: Fill level recorded.
+
+  /api/v1/vehicles:
+    get:
+      summary: List collection vehicles
+      security:
+        - BearerAuth: []
+      description: Staff only.
+      responses:
+        '200':
+          description: Vehicle fleet list.
+    post:
+      summary: Register vehicle
+      security:
+        - BearerAuth: []
+      description: Admin only.
+      responses:
+        '201':
+          description: Vehicle registered.
+
+  /api/v1/vehicles/{id}/driver:
+    patch:
+      summary: Assign unique driver to vehicle
+      security:
+        - BearerAuth: []
+      description: Admin only. Enforces 1-to-1 driver to vehicle mapping (409 on conflict).
+      responses:
+        '200':
+          description: Driver assigned to vehicle.
+
+  /api/v1/vehicles/{id}/location:
+    post:
+      summary: Telemetry GPS ping
+      security:
+        - BearerAuth: []
+      description: Ingests live latitude/longitude with 5s rate limiting.
+      responses:
+        '200':
+          description: Location recorded.
+
+  /api/v1/routes/optimize:
+    post:
+      summary: Route waypoint optimization
+      security:
+        - BearerAuth: []
+      description: TSP solver calculating nearest-neighbor sequence, distance, and duration between collection stops.
+      responses:
+        '200':
+          description: Optimized route path.
+
+  /api/v1/ai/classify-waste:
+    post:
+      summary: Waste classification proxy
+      security:
+        - BearerAuth: []
+      description: Secure server-side proxy invoking Gemini AI vision model with bucket URL restriction.
+      responses:
+        '200':
+          description: Waste type, recyclability score, and confidence.
+        '501':
+          description: AI classification service not configured.
+
+  /api/v1/uploads/presigned-url:
+    post:
+      summary: Get presigned upload URL
+      security:
+        - BearerAuth: []
+      description: Generates isolated signed upload path in Supabase Storage with MIME type and size checks.
+      responses:
+        '200':
+          description: Signed upload URL and public URL.
+        '503':
+          description: Storage service unconfigured.
+
+  /api/v1/analytics/overview:
+    get:
+      summary: Operational KPI analytics
+      security:
+        - BearerAuth: []
+      description: Total reports, resolution rates, average SLA response times. Ward-scoped for supervisors.
+      responses:
+        '200':
+          description: KPI metrics.
+
+  /api/v1/analytics/hotspots:
+    get:
+      summary: Waste hotspot geographic clusters
+      security:
+        - BearerAuth: []
+      description: Spatial density analysis of waste accumulations.
+      responses:
+        '200':
+          description: Hotspot clusters.
+
+  /api/v1/admin/staff/invite:
+    post:
+      summary: Invite staff member
+      security:
+        - BearerAuth: []
+      description: Admin generates secure invitation token with predefined role (driver, supervisor) and ward.
+      responses:
+        '201':
+          description: Invitation created.
+
+  /api/v1/admin/audit/actions:
+    get:
+      summary: Immutable admin audit log
+      security:
+        - BearerAuth: []
+      description: View audit trails of security events and administrative actions.
+      responses:
+        '200':
+          description: Audit log records.
+
+  /api/v1/webhooks/clerk:
+    post:
+      summary: Clerk auth webhook receiver
+      description: Svix-verified webhook endpoint synchronizing user creations, updates, and deactivations.
+      responses:
+        '200':
+          description: Webhook processed.
+        '400':
+          description: Invalid signature or payload.
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Clerk user JWT or test bearer token with mock headers.
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: Ingestion API key for IoT bin sensors.
+    MetricsTokenAuth:
+      type: http
+      scheme: bearer
+      description: Prometheus scraping token (METRICS_TOKEN).

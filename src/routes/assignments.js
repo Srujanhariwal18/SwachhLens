@@ -1,18 +1,26 @@
 import { Router } from 'express';
+import { requireAuth, requireRole } from '../middlewares/auth.js';
 import {
   createAssignment,
   getAssignments,
   getAssignmentById,
   startAssignment,
   completeAssignment,
+  cancelAssignment,
+  reassignAssignment,
 } from '../controllers/assignments.js';
 
 const router = Router();
 
-router.post('/', createAssignment);
-router.get('/', getAssignments);
-router.get('/:id', getAssignmentById);
-router.patch('/:id/start', startAssignment);
-router.patch('/:id/complete', completeAssignment);
+// Authentication required for all assignment routes
+router.use(requireAuth);
+
+router.post('/', requireRole('supervisor', 'admin'), createAssignment);
+router.get('/', requireRole('driver', 'supervisor', 'admin'), getAssignments);
+router.get('/:id', requireRole('driver', 'supervisor', 'admin'), getAssignmentById);
+router.patch('/:id/start', requireRole('driver', 'supervisor', 'admin'), startAssignment);
+router.patch('/:id/complete', requireRole('driver', 'supervisor', 'admin'), completeAssignment);
+router.patch('/:id/cancel', requireRole('supervisor', 'admin'), cancelAssignment);
+router.patch('/:id/reassign', requireRole('supervisor', 'admin'), reassignAssignment);
 
 export default router;

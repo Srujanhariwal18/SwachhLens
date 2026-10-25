@@ -8,6 +8,16 @@ const HOST = process.env.HOST || '0.0.0.0';
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const SHUTDOWN_TIMEOUT_MS = Number(process.env.SHUTDOWN_TIMEOUT_MS) || 10000;
 
+import { getAdminEmails } from './config/admin.js';
+
+// Validate admin emails at startup (fails fast in production)
+try {
+  getAdminEmails();
+} catch (adminErr) {
+  console.error('Fatal startup configuration error:', adminErr.message);
+  process.exit(1);
+}
+
 // Mount the database readiness endpoint
 mountReadiness(checkConnection);
 
@@ -16,7 +26,7 @@ try {
   if (!process.env.DATABASE_URL || process.env.DATABASE_URL.includes('[YOUR_DB_PASSWORD]')) {
     console.warn('\n⚠️  Supabase DATABASE_URL is not configured in .env.');
     console.warn('   To connect to your Supabase PostgreSQL database, open .env and set your database password:');
-    console.warn('   DATABASE_URL=postgresql://postgres.hcvvkufstsecrklodobo:[YOUR_DB_PASSWORD]@aws-0-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require\n');
+    console.warn('   DATABASE_URL=postgresql://postgres.YOUR_PROJECT_REF:[YOUR_DB_PASSWORD]@aws-0-region.pooler.supabase.com:5432/postgres?sslmode=require\n');
   } else {
     const dbReady = await checkConnection();
     if (dbReady) {

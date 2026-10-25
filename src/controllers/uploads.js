@@ -1,13 +1,14 @@
 import { randomBytes } from 'node:crypto';
+import { getStorageClient } from '../services/storage.js';
 
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_FOLDERS = new Set(['reports', 'evidence']);
+const BUCKET_NAME = 'waste-media';
 
 /**
  * POST /api/v1/uploads/presigned-url
- * Generate a validated, isolated upload path and presigned storage metadata.
- * Enforces image-only MIME types, maximum 5MB size limit, and user folder isolation.
+ * Generate a validated, isolated upload path and presigned storage URL using Supabase Storage.
  */
 export async function getPresignedUploadUrl(req, res, next) {
   try {
@@ -15,6 +16,13 @@ export async function getPresignedUploadUrl(req, res, next) {
     if (!actor || !actor.id) {
       const err = new Error('Authentication required.');
       err.statusCode = 401;
+      return next(err);
+    }
+
+    const storage = getStorageClient();
+    if (!storage) {
+      const err = new Error('Storage service unavailable: Supabase storage is not configured.');
+      err.statusCode = 503;
       return next(err);
     }
 
@@ -55,25 +63,99 @@ export async function getPresignedUploadUrl(req, res, next) {
       return next(err);
     }
 
-    // Sanitize filename to prevent directory traversal or unsafe characters
+    // Sanitize filename
     const sanitizedName = file_name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100);
     const uniqueToken = randomBytes(8).toString('hex');
     const objectPath = `${folder}/${actor.id}/${Date.now()}_${uniqueToken}_${sanitizedName}`;
-    const bucket = 'waste-media';
 
-    const supabaseUrl = (process.env.SUPABASE_URL || 'https://supabase.local').replace(/\/+$/, '');
-    const uploadUrl = `${supabaseUrl}/storage/v1/object/${bucket}/${objectPath}`;
-    const publicUrl = `${supabaseUrl}/storage/v1/object/public/${bucket}/${objectPath}`;
+    const { data, error } = await storage
+      .storage
+      .from(BUCKET_NAME)
+      .createSignedUploadUrl(objectPath);
+
+    if (error || !data) {
+      const err = new Error(`Failed to generate signed upload URL: ${error?.message || 'Unknown storage error'}`);
+      err.statusCode = 502;
+      return next(err);
+    }
+
+    const signedUrl = data.signedUrl || data.signed_url;
 
     res.status(200).json({
       status: 'success',
       data: {
-        bucket,
+        bucket: BUCKET_NAME,
         path: objectPath,
-        upload_url: uploadUrl,
-        public_url: publicUrl,
+        signed_url: signedUrl,
+        upload_url: signedUrl, // backward compatibility
+        token: data.token || uniqueToken,
+        expires_in: 3600,
         file_type: file_type.toLowerCase(),
         max_bytes: MAX_FILE_SIZE_BYTES,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /api/v1/uploads/signed-read-url?path=
+ * Authorize and generate a temporary signed URL for viewing private waste-media objects.
+ */
+export async function getSignedReadUrl(req, res, next) {
+  try {
+    const actor = req.user;
+    if (!actor || !actor.id) {
+      const err = new Error('Authentication required.');
+      err.statusCode = 401;
+      return next(err);
+    }
+
+    const { path } = req.query;
+    if (!path || typeof path !== 'string' || !path.trim()) {
+      const err = new Error('Query parameter "path" is required.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const cleanPath = path.trim().replace(/^\/+/, '');
+
+    // Authorization checks:
+    // 1. If path is inside actor's own user folder (reports/userId/... or evidence/userId/...)
+    const isOwnUpload = cleanPath.includes(`/${actor.id}/`);
+
+    if (!isOwnUpload && actor.role === 'citizen') {
+      const err = new Error('Forbidden. You can only view media for your own reports.');
+      err.statusCode = 403;
+      return next(err);
+    }
+
+    const storage = getStorageClient();
+    if (!storage) {
+      const err = new Error('Storage service unavailable: Supabase storage is not configured.');
+      err.statusCode = 503;
+      return next(err);
+    }
+
+    const expiresIn = 3600; // 1 hour
+    const { data, error } = await storage
+      .storage
+      .from(BUCKET_NAME)
+      .createSignedUrl(cleanPath, expiresIn);
+
+    if (error || !data) {
+      const err = new Error(`Failed to generate read URL: ${error?.message || 'Object not found'}`);
+      err.statusCode = 404;
+      return next(err);
+    }
+
+    res.status(200).json({
+      status: 'success',
+      data: {
+        path: cleanPath,
+        signed_url: data.signedUrl,
+        expires_in: expiresIn,
       },
     });
   } catch (err) {
