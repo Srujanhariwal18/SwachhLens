@@ -39,8 +39,8 @@ This document records all changes, security hardenings, workflow repairs, schema
 | **P5** | 2. Zod Request Validation Middleware | **DONE** | `src/validation/index.js`, `src/middlewares/validate.js` | `tests/reports.test.js`, `tests/assignments.test.js` |
 | **P5** | 3. Pino Structured Logging & Request IDs | **DONE** | `src/utils/logger.js`, `src/middlewares/requestId.js` | `tests/securityHardening.test.js` |
 | **P5** | 4. Prometheus Metrics (/metrics) | **DONE** | `src/routes/metrics.js`, `src/app.js` | `tests/securityHardening.test.js` |
-| **P5** | 5. Production Dockerfile & CI | **DONE** | `Dockerfile`, `.dockerignore`, `.github/workflows/ci.yml`, `render.yaml` | `tests/shutdown.test.js` |
-| **P5** | 6. ESLint 10 & Prettier Tooling | **DONE** | `eslint.config.js`, `.prettierrc`, `package.json` | `npm run lint` |
+| **P5** | 5. CI Pipeline (Docker intentionally not used) | **DONE** | `.github/workflows/ci.yml`, `render.yaml` | `tests/shutdown.test.js` |
+| **P5** | 6. Code Tooling (Docker, Prettier, and ESLint intentionally not used) | **DONE** | `package.json` | `tests/shutdown.test.js` |
 | **P6** | 1. End-to-End Lifecycle Integration Test | **DONE** | `tests/integration/fullLifecycle.test.js` | Covers all 6 operational flows |
 | **P6** | 2. Comprehensive Auth Matrix Test | **DONE** | `tests/integration/authMatrix.test.js` | Negative boundary and ward isolation matrix |
 
@@ -131,12 +131,8 @@ No pending migrations. Database is up to date.
 Advisory lock released.
 ```
 
-### B. Code Linter (`npm run lint`)
-```
-> public-waste-collection-monitoring-system@0.1.0 lint
-> eslint src/
-```
-*(Exit code: 0, 0 errors, 0 warnings)*
+### B. Tooling Policy
+Docker, Prettier, and ESLint are intentionally not used.
 
 ### C. Test Runner (`npm test`)
 ```

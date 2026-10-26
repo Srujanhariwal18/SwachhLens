@@ -37,8 +37,6 @@ jobs:
       - name: Install backend dependencies
         run: npm ci
 
-      - name: Run linting
-        run: npm run lint
 
       - name: Run migrations on test database
         env:

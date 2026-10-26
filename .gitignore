@@ -23,7 +23,6 @@ out/
 .next/
 .nuxt/
 *.tsbuildinfo
-.eslintcache
 .cache/
 **/.cache/
 .vite/
