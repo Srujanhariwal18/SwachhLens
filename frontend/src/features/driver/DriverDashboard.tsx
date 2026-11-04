@@ -1,0 +1,243 @@
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { getDriverDashboard } from '@/lib/api';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { StatusBadge } from '@/shared/components/StatusBadge';
+import { StatCard } from '@/shared/components/StatCard';
+import { EmptyState } from '@/shared/components/EmptyState';
+import { Button } from '@/shared/ui/Button';
+import { Card } from '@/shared/ui/Card';
+import { formatDate } from '@/lib/utils';
+import { 
+  Truck, 
+  MapPin, 
+  CheckCircle2, 
+  Clock, 
+  ArrowRight, 
+  Navigation, 
+  AlertTriangle 
+} from 'lucide-react';
+
+export const DriverDashboard: React.FC = () => {
+  const { user } = useAuth();
+  const [activeTab, setActiveTab] = useState<'todo' | 'inprogress' | 'completed'>('todo');
+
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ['driver-dashboard', user?.id],
+    queryFn: () => getDriverDashboard(user?.id),
+    enabled: !!user?.id,
+  });
+
+  const summary = data?.summary || { total_assigned: 0, in_progress: 0, completed_today: 0 };
+  const allAssignments = data?.assignments || [];
+
+  const todoAssignments = allAssignments.filter((a) => a.status === 'assigned');
+  const inProgressAssignments = allAssignments.filter((a) => a.status === 'in_progress');
+  const completedAssignments = allAssignments.filter((a) => a.status === 'completed' || a.status === 'verified');
+
+  const currentList =
+    activeTab === 'todo'
+      ? todoAssignments
+      : activeTab === 'inprogress'
+      ? inProgressAssignments
+      : completedAssignments;
+
+  return (
+    <div className="max-w-2xl mx-auto space-y-6">
+      {/* Driver Vehicle Banner */}
+      <div className="p-5 rounded-2xl bg-linear-to-r from-blue-700 to-indigo-800 text-white shadow-md">
+        <div className="flex items-center justify-between">
+          <div>
+            <span className="text-[11px] uppercase font-mono font-bold tracking-wider text-blue-200">
+              Sanitation Fleet Driver
+            </span>
+            <h1 className="text-2xl font-bold tracking-tight mt-0.5">{user?.name}</h1>
+          </div>
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 backdrop-blur-xs">
+            <Truck className="w-6 h-6 text-white" />
+          </div>
+        </div>
+
+        <div className="mt-4 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-mono bg-white/15 px-2.5 py-1 rounded-md font-semibold">
+            🚛 {user?.vehicle_registration || 'KA-01-EA-1234 (Compactor #04)'}
+          </span>
+          <span className="text-blue-100">
+            📍 {user?.ward_name || 'Ward 151 - Koramangala'}
+          </span>
+        </div>
+      </div>
+
+      {/* Summary KPI Cards */}
+      <div className="grid grid-cols-3 gap-3">
+        <StatCard
+          title="Assigned Stops"
+          value={summary.total_assigned}
+          className="text-center p-3 sm:p-4"
+        />
+        <StatCard
+          title="In Progress"
+          value={summary.in_progress}
+          className="text-center p-3 sm:p-4"
+        />
+        <StatCard
+          title="Done Today"
+          value={summary.completed_today}
+          className="text-center p-3 sm:p-4"
+        />
+      </div>
+
+      {/* Segmented Filter Tabs (Large touch targets for on-road use) */}
+      <div className="grid grid-cols-3 p-1 rounded-xl bg-secondary border border-border">
+        <button
+          onClick={() => setActiveTab('todo')}
+          className={`h-11 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 ${
+            activeTab === 'todo'
+              ? 'bg-card text-foreground shadow-xs'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <span>To Do</span>
+          <span className="px-1.5 py-0.5 rounded-full bg-secondary text-[11px] font-mono">
+            {todoAssignments.length}
+          </span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('inprogress')}
+          className={`h-11 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 ${
+            activeTab === 'inprogress'
+              ? 'bg-card text-foreground shadow-xs'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <span>In Route</span>
+          <span className="px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 text-[11px] font-mono">
+            {inProgressAssignments.length}
+          </span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('completed')}
+          className={`h-11 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 ${
+            activeTab === 'completed'
+              ? 'bg-card text-foreground shadow-xs'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <span>Completed</span>
+          <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[11px] font-mono">
+            {completedAssignments.length}
+          </span>
+        </button>
+      </div>
+
+      {/* Stops Feed */}
+      <div className="space-y-3">
+        {isLoading ? (
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-32 rounded-xl bg-card border border-border animate-pulse" />
+            ))}
+          </div>
+        ) : currentList.length === 0 ? (
+          <EmptyState
+            icon={<Truck className="w-8 h-8" />}
+            title="No Stops in this Bucket"
+            description="All scheduled pickups for this tab have been addressed."
+          />
+        ) : (
+          currentList.map((asg) => {
+            const hasRejection = !!asg.rejection_reason;
+            return (
+              <Card
+                key={asg.id}
+                className={`overflow-hidden border-2 transition-all hover:shadow-md ${
+                  hasRejection
+                    ? 'border-rose-400 bg-rose-50/20 dark:bg-rose-950/20'
+                    : asg.status === 'in_progress'
+                    ? 'border-blue-500/60'
+                    : 'border-border'
+                }`}
+              >
+                {/* Rejection Alert Header if remediating */}
+                {hasRejection && (
+                  <div className="px-4 py-2 bg-rose-500 text-white text-xs font-semibold flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5" /> SUPERVISOR REJECTED - RETRY REQUIRED
+                    </span>
+                    <span className="text-[10px] uppercase font-mono">Action Needed</span>
+                  </div>
+                )}
+
+                <div className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <img
+                        src={asg.initial_photo_url}
+                        alt="Stop thumbnail"
+                        className="w-16 h-16 rounded-xl object-cover border border-border shrink-0"
+                      />
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-foreground">
+                            {asg.report_number}
+                          </span>
+                          <StatusBadge status={asg.status} size="sm" />
+                        </div>
+                        <h3 className="text-base font-bold text-foreground mt-1">
+                          {asg.address_description}
+                        </h3>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
+                          <span className="flex items-center gap-1 font-medium">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full"
+                              style={{ backgroundColor: asg.category_color }}
+                            />
+                            {asg.category_name}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Rejection Feedback Quote */}
+                  {asg.rejection_reason && (
+                    <div className="p-2.5 rounded-lg bg-rose-100/70 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-xs text-rose-900 dark:text-rose-200">
+                      <strong>Supervisor Note:</strong> {asg.rejection_reason}
+                    </div>
+                  )}
+
+                  {/* Action Bar (Large touch targets for on-field tapping) */}
+                  <div className="pt-2 border-t border-border/60 flex items-center justify-between gap-2">
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${asg.latitude},${asg.longitude}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 py-2 px-2"
+                    >
+                      <Navigation className="w-3.5 h-3.5 text-blue-600" /> Navigate
+                    </a>
+
+                    <Link to={`/driver/assignments/${asg.id}`}>
+                      <Button size="default" className="min-h-[44px] gap-2 font-bold px-4">
+                        {asg.status === 'assigned'
+                          ? 'Start Stop'
+                          : asg.status === 'in_progress'
+                          ? 'Submit Proof'
+                          : 'View Stop Proof'}
+                        <ArrowRight className="w-4 h-4" />
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              </Card>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+};
+

@@ -1,0 +1,57 @@
+import React from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import { Navbar } from './Navbar';
+import { PublicNavbar } from '@/features/public/PublicNavbar';
+import { DesktopSidebar } from './DesktopSidebar';
+import { MobileBottomNav } from './MobileBottomNav';
+import { useAuth } from '@/features/auth/AuthProvider';
+
+export const AppShell: React.FC = () => {
+  const { isSignedIn } = useAuth();
+  const location = useLocation();
+
+  // Public route check
+  const publicPaths = [
+    '/',
+    '/wards',
+    '/categories',
+    '/how-it-works',
+    '/sign-in',
+    '/sign-up',
+    '/forgot-password',
+    '/inactive-account',
+  ];
+
+  const isPublicRoute = publicPaths.includes(location.pathname);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary">
+      {/* 
+        NO DEMO QUICK-SWITCHER BAR!
+        Use PublicNavbar on public routes; Navbar on authenticated application routes.
+      */}
+      {isPublicRoute ? <PublicNavbar /> : <Navbar />}
+
+      <div className="flex-1 flex">
+        {/* Role-Specific Desktop Sidebar only on authenticated non-public routes */}
+        {isSignedIn && !isPublicRoute && <DesktopSidebar />}
+
+        {/* Main Content Area */}
+        <main
+          className={`flex-1 transition-all duration-200 ${
+            isSignedIn && !isPublicRoute
+              ? 'lg:pl-64 pb-20 lg:pb-8'
+              : 'pb-12'
+          }`}
+        >
+          <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+
+      {/* Role-Specific Mobile Bottom Navigation Bar */}
+      {isSignedIn && !isPublicRoute && <MobileBottomNav />}
+    </div>
+  );
+};

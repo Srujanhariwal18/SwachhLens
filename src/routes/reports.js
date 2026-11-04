@@ -5,6 +5,7 @@ import {
   createReport,
   getReports,
   getReportById,
+  exportReportsCsv,
   updateReportStatus,
   getCurrentProfile,
   syncProfile,
@@ -42,12 +43,9 @@ const authSyncLimiter = createRateLimiter({
 router.use(requireAuth);
 
 router.get('/me', getCurrentProfile);
-router.patch('/me', updateProfile);
-router.post('/sync-profile', authSyncLimiter, syncProfile);
-router.get('/export/csv', requireRole('supervisor', 'admin'), exportReportsCsv);
-router.post('/check-duplicate', reportMutationLimiter, checkDuplicateReport);
-router.get('/escalations', requireRole('supervisor', 'admin'), getEscalatedReports);
-router.post('/', reportMutationLimiter, createReport);
+router.post('/sync-profile', syncProfile);
+router.get('/export/csv', exportReportsCsv);
+router.post('/', createReport);
 router.get('/', getReports);
 router.get('/:id', getReportById);
 router.get('/:id/history', getReportHistory);

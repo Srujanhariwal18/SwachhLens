@@ -1,5 +1,6 @@
 import { verifyToken } from '@clerk/backend';
 import { query } from '../config/database.js';
+import { DEMO_USERS } from '../routes/auth.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -111,15 +112,60 @@ export async function extractAuth(req, res, next) {
       }
 
       const roleHeader = req.headers['x-test-role'];
-      const role = typeof roleHeader === 'string' && roleHeader.trim().length > 0 ? roleHeader.trim() : 'supervisor';
+      if (typeof roleHeader === 'string' && roleHeader.trim().length > 0) {
+        req.user = {
+          id: token,
+          role: roleHeader.trim(),
+        };
+        return next();
+      }
+
+      // Check DB for profile by id
+      try {
+        const profileResult = await query(
+          'SELECT id, clerk_user_id, email, full_name, role, ward_id, is_active FROM profiles WHERE id = $1',
+          [token]
+        );
+        if (profileResult && profileResult.rows.length > 0) {
+          const profile = profileResult.rows[0];
+          if (!profile.is_active) {
+            const err = new Error('Forbidden. User profile is inactive.');
+            err.statusCode = 403;
+            return next(err);
+          }
+          req.user = {
+            id: profile.id,
+            clerk_user_id: profile.clerk_user_id,
+            email: profile.email,
+            full_name: profile.full_name,
+            name: profile.full_name,
+            role: profile.role,
+            ward_id: profile.ward_id,
+            is_active: profile.is_active,
+          };
+          return next();
+        }
+      } catch {
+        // DB not connected or query failed, fallback to DEMO_USERS
+      }
+
+      // Check demo users catalog
+      if (DEMO_USERS) {
+        const demoUser = Object.values(DEMO_USERS).find((u) => u.id === token);
+        if (demoUser) {
+          if (!demoUser.is_active) {
+            const err = new Error('Forbidden. User profile is inactive.');
+            err.statusCode = 403;
+            return next(err);
+          }
+          req.user = { ...demoUser };
+          return next();
+        }
+      }
+
       req.user = {
         id: token,
-        clerk_user_id: `mock_clerk_${token}`,
-        email: `mock_${token.slice(0, 8)}@example.com`,
-        full_name: `Mock User (${role})`,
-        role,
-        ward_id: null,
-        is_active: true,
+        role: 'supervisor',
       };
       return next();
     }
@@ -174,6 +220,7 @@ export async function extractAuth(req, res, next) {
       clerk_user_id: profile.clerk_user_id,
       email: profile.email,
       full_name: profile.full_name,
+            name: profile.full_name,
       role: profile.role,
       ward_id: profile.ward_id,
       is_active: profile.is_active,

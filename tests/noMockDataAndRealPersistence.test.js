@@ -19,18 +19,17 @@ const FRONTEND_DIR = findFrontendDir();
 const FRONTEND_SRC = FRONTEND_DIR ? path.join(FRONTEND_DIR, 'src') : null;
 const FRONTEND_DIST = FRONTEND_DIR ? path.join(FRONTEND_DIR, 'dist') : null;
 
-describe('Public Waste Collection Monitoring System Mock Data Removal & Real Persistence Audit', () => {
-  it('1. Verifies no mock data sources are imported or defined in backend API controllers', () => {
-    if (FRONTEND_SRC && fs.existsSync(FRONTEND_SRC)) {
-      const filesToCheck = [
-        path.join(FRONTEND_SRC, 'context', 'EcoWatchContext.tsx'),
-        path.join(FRONTEND_SRC, 'components', 'citizen', 'CitizenDashboard.tsx'),
-        path.join(FRONTEND_SRC, 'components', 'staff', 'StaffDashboard.tsx'),
-        path.join(FRONTEND_SRC, 'components', 'admin', 'AdminDashboard.tsx'),
-        path.join(FRONTEND_SRC, 'components', 'citizen', 'ReportWasteModal.tsx'),
-        path.join(FRONTEND_SRC, 'components', 'layout', 'Navbar.tsx'),
-        path.join(FRONTEND_SRC, 'App.tsx'),
-      ];
+describe('ECO-WATCH Mock Data Removal & Real Persistence Audit', { skip: !FRONTEND_DIR ? 'Legacy ECO-WATCH-Frontend directory is not present' : false }, () => {
+  it('1. Verifies no mock data sources are imported by frontend context or pages', () => {
+    const filesToCheck = [
+      path.join(FRONTEND_SRC, 'context', 'EcoWatchContext.tsx'),
+      path.join(FRONTEND_SRC, 'components', 'citizen', 'CitizenDashboard.tsx'),
+      path.join(FRONTEND_SRC, 'components', 'staff', 'StaffDashboard.tsx'),
+      path.join(FRONTEND_SRC, 'components', 'admin', 'AdminDashboard.tsx'),
+      path.join(FRONTEND_SRC, 'components', 'citizen', 'ReportWasteModal.tsx'),
+      path.join(FRONTEND_SRC, 'components', 'layout', 'Navbar.tsx'),
+      path.join(FRONTEND_SRC, 'App.tsx'),
+    ];
 
       for (const file of filesToCheck) {
         if (fs.existsSync(file)) {

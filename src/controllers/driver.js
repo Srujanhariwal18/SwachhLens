@@ -49,6 +49,11 @@ export function formatAssignmentRow(row) {
     ward_name: row.ward_name,
     record_id: row.record_id,
     verification_status: row.verification_status || null,
+    latitude: row.report_latitude != null ? Number(row.report_latitude) : (row.bin_latitude != null ? Number(row.bin_latitude) : 12.9716),
+    longitude: row.report_longitude != null ? Number(row.report_longitude) : (row.bin_longitude != null ? Number(row.bin_longitude) : 77.5946),
+    address_description: row.report_address_description || row.bin_address_description || 'Municipal Site',
+    category_name: row.waste_category_name || 'General',
+    category_color: '#3b82f6',
 
     // Rich structured associations
     vehicle: row.vehicle_id ? {

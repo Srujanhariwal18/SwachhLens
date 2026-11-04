@@ -11,15 +11,9 @@ import verificationRouter from './routes/verification.js';
 import webhooksRouter from './routes/webhooks.js';
 import adminRouter from './routes/admin.js';
 import driverRouter from './routes/driver.js';
-import notificationsRouter from './routes/notifications.js';
-import analyticsRouter from './routes/analytics.js';
-import vehiclesRouter from './routes/vehicles.js';
-import routingRouter from './routes/routing.js';
-import aiRouter from './routes/ai.js';
-import uploadsRouter from './routes/uploads.js';
-import binsRouter from './routes/bins.js';
-import requestIdMiddleware from './middlewares/requestId.js';
-import metricsRouter from './routes/metrics.js';
+import authRouter from './routes/auth.js';
+import publicRouter from './routes/public.js';
+import usersRouter from './routes/users.js';
 
 const app = express();
 
@@ -192,12 +186,9 @@ app.use('/api/v1/verification', verificationRouter);
 app.use('/api/v1/webhooks', webhookLimiter, webhooksRouter);
 app.use('/api/v1/admin', adminRouter);
 app.use('/api/v1/driver', driverRouter);
-app.use('/api/v1/notifications', notificationsRouter);
-app.use('/api/v1/analytics', analyticsRouter);
-app.use('/api/v1/vehicles', vehiclesRouter);
-app.use('/api/v1/routes', routingRouter);
-app.use('/api/v1/ai', aiRouter);
-app.use('/api/v1/uploads', uploadsRouter);
+app.use('/api/v1/auth', authRouter);
+app.use('/api/v1/public', publicRouter);
+app.use('/api/v1/users', usersRouter);
 
 // 404 Not Found handler for unmatched routes
 app.use((req, res) => {
@@ -233,12 +224,10 @@ export function errorHandler(err, req, res, next) {
     ? err.statusCode
     : (typeof err.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500);
 
-  const rawMessage = (typeof err.message === 'string' && err.message.trim().length > 0)
-    ? err.message
-    : (err.errors && err.errors[0]?.message ? err.errors[0].message : (err.code || 'Internal Server Error'));
-
-  // Safe logging: log sanitized error message only; never dump connection strings, credentials, or stack traces
-  console.error('Unhandled request error:', sanitizeLogMessage(rawMessage));
+  // Safe logging: log internal server errors (5xx) only; 4xx are normal client responses
+  if (statusCode >= 500) {
+    console.error('Unhandled server error:', err.message || 'Internal Server Error');
+  }
 
   res.status(statusCode).json({
     status: 'error',
