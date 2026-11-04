@@ -133,7 +133,7 @@ export async function run() {
     const seedSql = readFileSync(
       findSeedFile(),
       'utf8'
-    );
+    ).replace(/^\uFEFF/, '');
 
     await client.query('BEGIN');
     try {

@@ -357,25 +357,81 @@ export async function removeSupervisorWard(req, res, next) {
  */
 export async function getWorkers(req, res, next) {
   try {
-    await verifyAdminActor({ query }, req);
+    const actor = req.user;
+    if (!actor || !actor.id || !isValidUUID(actor.id)) {
+      const err = new Error('Authentication required. Valid authenticated credentials are required.');
+      err.statusCode = 401;
+      throw err;
+    }
+
+    const profileResult = await query(
+      'SELECT id, role, is_active FROM profiles WHERE id = $1',
+      [actor.id]
+    );
+
+    if (
+      profileResult.rows.length === 0 ||
+      !profileResult.rows[0].is_active ||
+      !['admin', 'supervisor'].includes(profileResult.rows[0].role)
+    ) {
+      const err = new Error('Forbidden. Only administrators and supervisors can access the workforce roster.');
+      err.statusCode = 403;
+      throw err;
+    }
 
     const result = await query(
       `SELECT
          p.id,
          p.full_name,
+         p.full_name AS name,
          p.email,
          p.role,
          p.phone_number,
          p.ward_id,
          w.name AS ward_name,
+         v.vehicle_number AS vehicle_registration,
          p.is_active,
          p.created_at
        FROM profiles p
        LEFT JOIN wards w ON p.ward_id = w.id
+       LEFT JOIN collection_vehicles v ON v.assigned_driver_id = p.id
        WHERE p.role IN ('driver', 'supervisor')
        ORDER BY p.full_name ASC`
     );
 
+    res.status(200).json({
+      status: 'success',
+      data: result.rows,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /api/v1/admin/audit/supervisors
+ * Retrieve append-only supervisor ward assignment history audit log.
+ */
+export async function getSupervisorAudit(req, res, next) {
+  try {
+    const sql = `
+      SELECT 
+        h.id,
+        h.supervisor_id,
+        COALESCE(sp.full_name, 'Supervisor') AS supervisor_name,
+        h.ward_id,
+        COALESCE(w.name, 'Ward') AS ward_name,
+        h.action,
+        h.reason,
+        h.created_at AS assigned_at,
+        h.created_at
+      FROM supervisor_ward_assignment_history h
+      LEFT JOIN profiles sp ON h.supervisor_id = sp.id
+      LEFT JOIN wards w ON h.ward_id = w.id
+      ORDER BY h.created_at DESC
+      LIMIT 100
+    `;
+    const result = await query(sql);
     res.status(200).json({
       status: 'success',
       data: result.rows,

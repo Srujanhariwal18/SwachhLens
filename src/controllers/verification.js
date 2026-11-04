@@ -88,14 +88,29 @@ export async function getPendingVerifications(req, res, next) {
       params.push(dbActor.id);
     }
 
-    if (ward_id) {
-      if (!isValidUUID(ward_id)) {
-        const err = new Error('Invalid ward_id filter. Expected a valid UUID.');
-        err.statusCode = 400;
-        return next(err);
+    if (ward_id && ward_id !== 'all' && ward_id !== '') {
+      const rawWardIds = Array.isArray(ward_id)
+        ? ward_id
+        : (typeof ward_id === 'string' && ward_id.includes(',') ? ward_id.split(',').map((s) => s.trim()) : [ward_id]);
+      const wardIds = rawWardIds.filter(Boolean);
+
+      if (wardIds.length > 0) {
+        for (const wid of wardIds) {
+          if (!isValidUUID(wid)) {
+            const err = new Error('Invalid ward_id filter. Expected a valid UUID.');
+            err.statusCode = 400;
+            return next(err);
+          }
+        }
+
+        if (wardIds.length === 1) {
+          conditions.push(`COALESCE(r.ward_id, b.ward_id) = $${paramIdx++}`);
+          params.push(wardIds[0]);
+        } else {
+          conditions.push(`COALESCE(r.ward_id, b.ward_id) = ANY($${paramIdx++}::uuid[])`);
+          params.push(wardIds);
+        }
       }
-      conditions.push(`COALESCE(r.ward_id, b.ward_id) = $${paramIdx++}`);
-      params.push(ward_id);
     }
 
     if (assignment_id) {
@@ -427,10 +442,12 @@ export async function rejectVerification(req, res, next) {
     }
 
     // 3. Rejection reason validation (mandatory non-empty string)
-    const { reason, supervisor_notes } = req.body || {};
-    const rejectionReason = typeof reason === 'string' && reason.trim().length > 0
-      ? reason.trim()
-      : (typeof supervisor_notes === 'string' && supervisor_notes.trim().length > 0 ? supervisor_notes.trim() : null);
+    const { reason, supervisor_notes, rejection_reason } = req.body || {};
+    const rejectionReason = typeof rejection_reason === 'string' && rejection_reason.trim().length > 0
+      ? rejection_reason.trim()
+      : (typeof reason === 'string' && reason.trim().length > 0
+        ? reason.trim()
+        : (typeof supervisor_notes === 'string' && supervisor_notes.trim().length > 0 ? supervisor_notes.trim() : null));
 
     if (!rejectionReason) {
       const err = new Error('A non-empty rejection reason is required.');

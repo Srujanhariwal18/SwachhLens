@@ -289,17 +289,32 @@ export async function getReports(req, res, next) {
     const params = [];
     let paramIdx = 1;
 
-    if (ward_id) {
-      if (!isValidUUID(ward_id)) {
-        const err = new Error('Invalid ward_id filter. Expected a valid UUID.');
-        err.statusCode = 400;
-        return next(err);
+    if (ward_id && ward_id !== 'all' && ward_id !== '') {
+      const rawWardIds = Array.isArray(ward_id)
+        ? ward_id
+        : (typeof ward_id === 'string' && ward_id.includes(',') ? ward_id.split(',').map((s) => s.trim()) : [ward_id]);
+      const wardIds = rawWardIds.filter(Boolean);
+
+      if (wardIds.length > 0) {
+        for (const wid of wardIds) {
+          if (!isValidUUID(wid)) {
+            const err = new Error('Invalid ward_id filter. Expected a valid UUID.');
+            err.statusCode = 400;
+            return next(err);
+          }
+        }
+
+        if (wardIds.length === 1) {
+          conditions.push(`r.ward_id = $${paramIdx++}`);
+          params.push(wardIds[0]);
+        } else {
+          conditions.push(`r.ward_id = ANY($${paramIdx++}::uuid[])`);
+          params.push(wardIds);
+        }
       }
-      conditions.push(`r.ward_id = $${paramIdx++}`);
-      params.push(ward_id);
     }
 
-    if (category_id) {
+    if (category_id && category_id !== 'all' && category_id !== '') {
       if (!isValidUUID(category_id)) {
         const err = new Error('Invalid category_id filter. Expected a valid UUID.');
         err.statusCode = 400;
@@ -309,7 +324,7 @@ export async function getReports(req, res, next) {
       params.push(category_id);
     }
 
-    if (reporter_id) {
+    if (reporter_id && reporter_id !== 'all' && reporter_id !== '') {
       if (!isValidUUID(reporter_id)) {
         const err = new Error('Invalid reporter_id filter. Expected a valid UUID.');
         err.statusCode = 400;
@@ -355,6 +370,7 @@ export async function getReports(req, res, next) {
         r.id,
         r.report_number,
         r.reporter_id,
+        rep.full_name AS reporter_name,
         r.ward_id,
         w.name AS ward_name,
         w.ward_number,
@@ -377,6 +393,7 @@ export async function getReports(req, res, next) {
       LEFT JOIN wards w ON r.ward_id = w.id
       LEFT JOIN bins b ON r.bin_id = b.id
       LEFT JOIN waste_categories c ON r.category_id = c.id
+      LEFT JOIN profiles rep ON r.reporter_id = rep.id
       ${whereClause}
       ORDER BY r.created_at DESC
       LIMIT $${paramIdx++} OFFSET $${paramIdx++}
@@ -419,6 +436,7 @@ export async function getReportById(req, res, next) {
         r.id,
         r.report_number,
         r.reporter_id,
+        rep.full_name AS reporter_name,
         r.ward_id,
         w.name AS ward_name,
         w.ward_number,
@@ -436,11 +454,36 @@ export async function getReportById(req, res, next) {
         r.priority,
         r.resolved_at,
         r.created_at,
-        r.updated_at
+        r.updated_at,
+        ca.id AS assignment_id,
+        dp.full_name AS driver_name,
+        v.vehicle_number AS vehicle_registration,
+        rec.after_photo_url AS proof_photo_url,
+        rec.weight_collected_kg AS proof_weight_kg,
+        rec.weight_collected_kg,
+        rec.driver_notes AS proof_notes,
+        (
+          SELECT reason 
+          FROM report_status_history 
+          WHERE report_id = r.id AND new_status = 'rejected' 
+          ORDER BY created_at DESC 
+          LIMIT 1
+        ) AS rejection_reason
       FROM waste_reports r
       LEFT JOIN wards w ON r.ward_id = w.id
       LEFT JOIN bins b ON r.bin_id = b.id
       LEFT JOIN waste_categories c ON r.category_id = c.id
+      LEFT JOIN profiles rep ON r.reporter_id = rep.id
+      LEFT JOIN LATERAL (
+        SELECT id, driver_id, vehicle_id 
+        FROM collection_assignments 
+        WHERE report_id = r.id 
+        ORDER BY created_at DESC 
+        LIMIT 1
+      ) ca ON true
+      LEFT JOIN profiles dp ON ca.driver_id = dp.id
+      LEFT JOIN collection_vehicles v ON ca.vehicle_id = v.id
+      LEFT JOIN collection_records rec ON rec.assignment_id = ca.id
       WHERE r.id = $1 AND r.deleted_at IS NULL
     `;
 
@@ -784,3 +827,83 @@ export async function syncProfile(req, res, next) {
   }
 }
 
+/**
+ * GET /api/v1/reports/export/csv
+ * Export non-deleted reports as downloadable CSV with incident details.
+ */
+export async function exportReportsCsv(req, res, next) {
+  try {
+    const sql = `
+      SELECT 
+        r.id,
+        r.report_number,
+        r.status,
+        r.priority,
+        c.name AS category_name,
+        w.name AS ward_name,
+        w.ward_number,
+        r.address_description,
+        r.latitude,
+        r.longitude,
+        rep.full_name AS reporter_name,
+        r.created_at,
+        r.resolved_at
+      FROM waste_reports r
+      LEFT JOIN wards w ON r.ward_id = w.id
+      LEFT JOIN waste_categories c ON r.category_id = c.id
+      LEFT JOIN profiles rep ON r.reporter_id = rep.id
+      WHERE r.deleted_at IS NULL
+      ORDER BY r.created_at DESC
+    `;
+    const result = await query(sql);
+
+    const headers = [
+      'Report Number',
+      'Status',
+      'Priority',
+      'Category',
+      'Ward',
+      'Ward Number',
+      'Address',
+      'Latitude',
+      'Longitude',
+      'Reporter',
+      'Created At',
+      'Resolved At'
+    ];
+
+    const escapeCsv = (val) => {
+      if (val === null || val === undefined) return '';
+      const str = String(val);
+      if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const rows = [headers.join(',')];
+    for (const r of result.rows) {
+      rows.push([
+        escapeCsv(r.report_number),
+        escapeCsv(r.status),
+        escapeCsv(r.priority),
+        escapeCsv(r.category_name),
+        escapeCsv(r.ward_name),
+        escapeCsv(r.ward_number),
+        escapeCsv(r.address_description),
+        escapeCsv(r.latitude),
+        escapeCsv(r.longitude),
+        escapeCsv(r.reporter_name),
+        escapeCsv(r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at),
+        escapeCsv(r.resolved_at instanceof Date ? r.resolved_at.toISOString() : r.resolved_at)
+      ].join(','));
+    }
+
+    const csvContent = rows.join('\r\n');
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename="reports-export.csv"');
+    res.status(200).send(csvContent);
+  } catch (err) {
+    next(err);
+  }
+}

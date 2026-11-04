@@ -10,6 +10,9 @@ import verificationRouter from './routes/verification.js';
 import webhooksRouter from './routes/webhooks.js';
 import adminRouter from './routes/admin.js';
 import driverRouter from './routes/driver.js';
+import authRouter from './routes/auth.js';
+import publicRouter from './routes/public.js';
+import usersRouter from './routes/users.js';
 
 const app = express();
 
@@ -127,6 +130,9 @@ app.use('/api/v1/verification', verificationRouter);
 app.use('/api/v1/webhooks', webhooksRouter);
 app.use('/api/v1/admin', adminRouter);
 app.use('/api/v1/driver', driverRouter);
+app.use('/api/v1/auth', authRouter);
+app.use('/api/v1/public', publicRouter);
+app.use('/api/v1/users', usersRouter);
 
 // 404 Not Found handler for unmatched routes
 app.use((req, res) => {
@@ -150,8 +156,10 @@ export function errorHandler(err, req, res, next) {
     ? err.statusCode
     : (typeof err.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500);
 
-  // Safe logging: log error message only; never dump connection strings, credentials, or stack traces
-  console.error('Unhandled request error:', err.message || 'Internal Server Error');
+  // Safe logging: log internal server errors (5xx) only; 4xx are normal client responses
+  if (statusCode >= 500) {
+    console.error('Unhandled server error:', err.message || 'Internal Server Error');
+  }
 
   res.status(statusCode).json({
     status: 'error',

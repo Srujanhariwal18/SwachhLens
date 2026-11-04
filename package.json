@@ -11,7 +11,12 @@
     "test:all": "node --test",
     "migrate": "node bin/migrate.js",
     "seed": "node bin/seed.js",
-    "supabase": "supabase"
+    "supabase": "supabase",
+    "user:list": "node bin/manage-user.js list",
+    "user:set": "node bin/manage-user.js",
+    "frontend:dev": "npm run dev --prefix frontend",
+    "frontend:build": "npm run build --prefix frontend",
+    "frontend:test": "npm run test --prefix frontend"
   },
   "dependencies": {
     "@clerk/backend": "^3.25.0",

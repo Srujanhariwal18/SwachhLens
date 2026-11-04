@@ -1,4 +1,4 @@
-﻿import { describe, it } from 'node:test';
+import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,14 +12,14 @@ function findFrontendDir() {
   for (const c of candidates) {
     if (fs.existsSync(c)) return c;
   }
-  return path.resolve('ECO-WATCH-Frontend');
+  return null;
 }
 
 const FRONTEND_DIR = findFrontendDir();
-const FRONTEND_SRC = path.join(FRONTEND_DIR, 'src');
-const FRONTEND_DIST = path.join(FRONTEND_DIR, 'dist');
+const FRONTEND_SRC = FRONTEND_DIR ? path.join(FRONTEND_DIR, 'src') : null;
+const FRONTEND_DIST = FRONTEND_DIR ? path.join(FRONTEND_DIR, 'dist') : null;
 
-describe('ECO-WATCH Mock Data Removal & Real Persistence Audit', () => {
+describe('ECO-WATCH Mock Data Removal & Real Persistence Audit', { skip: !FRONTEND_DIR ? 'Legacy ECO-WATCH-Frontend directory is not present' : false }, () => {
   it('1. Verifies no mock data sources are imported by frontend context or pages', () => {
     const filesToCheck = [
       path.join(FRONTEND_SRC, 'context', 'EcoWatchContext.tsx'),

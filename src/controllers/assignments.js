@@ -71,8 +71,28 @@ export async function createAssignment(req, res, next) {
       return next(err);
     }
 
-    // 3. Validate Vehicle & Driver IDs
-    if (!vehicle_id || !isValidUUID(vehicle_id)) {
+    // 3. Validate Vehicle & Driver IDs (auto-resolve driver vehicle if omitted)
+    let resolvedVehicleId = vehicle_id;
+    if (!resolvedVehicleId && driver_id && isValidUUID(driver_id)) {
+      try {
+        const vRes = await query(
+          'SELECT id FROM collection_vehicles WHERE assigned_driver_id = $1 LIMIT 1',
+          [driver_id]
+        );
+        if (vRes.rows.length > 0) {
+          resolvedVehicleId = vRes.rows[0].id;
+        } else {
+          const anyV = await query(
+            "SELECT id FROM collection_vehicles WHERE status = 'available' LIMIT 1"
+          );
+          if (anyV.rows.length > 0) {
+            resolvedVehicleId = anyV.rows[0].id;
+          }
+        }
+      } catch {}
+    }
+
+    if (!resolvedVehicleId || !isValidUUID(resolvedVehicleId)) {
       const err = new Error('vehicle_id is required and must be a valid UUID.');
       err.statusCode = 400;
       return next(err);
@@ -799,8 +819,16 @@ export async function completeAssignment(req, res, next) {
       after_photo_url,
       before_photo_url,
       weight_collected_kg,
+      collected_weight_kg,
       driver_notes,
+      notes,
     } = req.body || {};
+
+    const rawWeight = weight_collected_kg !== undefined && weight_collected_kg !== null
+      ? weight_collected_kg
+      : collected_weight_kg;
+
+    const rawNotes = driver_notes || notes;
 
     if (typeof after_photo_url !== 'string' || after_photo_url.trim().length === 0) {
       const err = new Error('after_photo_url is required as proof of collection.');
@@ -814,9 +842,9 @@ export async function completeAssignment(req, res, next) {
       : null;
 
     let parsedWeight = null;
-    if (weight_collected_kg !== undefined && weight_collected_kg !== null) {
-      const num = Number(weight_collected_kg);
-      if (typeof weight_collected_kg === 'boolean' || Number.isNaN(num) || num < 0 || num > 999999.99) {
+    if (rawWeight !== undefined && rawWeight !== null) {
+      const num = Number(rawWeight);
+      if (typeof rawWeight === 'boolean' || Number.isNaN(num) || num < 0 || num > 999999.99) {
         const err = new Error('weight_collected_kg must be a non-negative number up to 999999.99.');
         err.statusCode = 400;
         return next(err);
@@ -824,8 +852,8 @@ export async function completeAssignment(req, res, next) {
       parsedWeight = num;
     }
 
-    const trimmedDriverNotes = typeof driver_notes === 'string' && driver_notes.trim().length > 0
-      ? driver_notes.trim()
+    const trimmedDriverNotes = typeof rawNotes === 'string' && rawNotes.trim().length > 0
+      ? rawNotes.trim()
       : null;
 
     // 4. Atomic transaction
@@ -950,6 +978,8 @@ export async function completeAssignment(req, res, next) {
       return {
         ...completedAssignment,
         collection_record: record,
+        assignment: completedAssignment,
+        record: record,
       };
     });
 

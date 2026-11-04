@@ -1,4 +1,4 @@
-﻿-- seeds/dev_seed.sql
+-- seeds/dev_seed.sql
 -- Development seed data for Public Waste Collection Monitoring System.
 --
 -- SAFETY: This file must never be executed against a production database.

@@ -4,11 +4,13 @@ import {
   assignSupervisorWard,
   removeSupervisorWard,
   getWorkers,
+  getSupervisorAudit,
 } from '../controllers/admin.js';
 
 const router = Router();
 
 router.get('/workers', getWorkers);
+router.get('/audit/supervisors', getSupervisorAudit);
 router.get('/supervisors/:supervisorId/wards', listSupervisorWards);
 router.post('/supervisors/:supervisorId/wards', assignSupervisorWard);
 router.post('/supervisors/:supervisorId/wards/:wardId', assignSupervisorWard);
