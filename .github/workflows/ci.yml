@@ -40,11 +40,13 @@ jobs:
 
       - name: Run migrations on test database
         env:
+          PGSSLMODE: disable
           DATABASE_URL: postgres://postgres:postgrespassword@localhost:5432/waste_management_test
         run: node bin/migrate.js
 
       - name: Run backend test suite
         env:
+          PGSSLMODE: disable
           NODE_ENV: test
           DATABASE_URL: postgres://postgres:postgrespassword@localhost:5432/waste_management_test
           ADMIN_EMAILS: admin@example.com
