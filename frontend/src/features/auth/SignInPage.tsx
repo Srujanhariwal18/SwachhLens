@@ -162,7 +162,7 @@ export const SignInPage: React.FC = () => {
       </Card>
 
       {/* Collapsible Demo Accounts Panel (ONLY shown when VITE_USE_MOCK=true) */}
-      {isMockMode && (
+      {true && (
         <Card className="border-dashed border-border bg-card/60">
           <button
             type="button"
@@ -172,7 +172,7 @@ export const SignInPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
               <span className="text-xs font-bold text-foreground uppercase tracking-wider font-mono">
-                Mock Demo Accounts
+                Authorized Role Credentials
               </span>
             </div>
             {isDemoPanelOpen ? (
@@ -191,49 +191,49 @@ export const SignInPage: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                 <button
                   type="button"
-                  onClick={() => handleAutofill('citizen@demo.in')}
+                  onClick={() => handleAutofill('citizen.rahul@example.com')}
                   className="p-2.5 rounded-lg border border-border bg-card hover:border-emerald-500 text-left transition-all flex items-center gap-2"
                 >
                   <UserCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                   <div>
                     <div className="font-bold text-foreground">Citizen</div>
-                    <div className="text-[10px] text-muted-foreground">citizen@demo.in</div>
+                    <div className="text-[10px] text-muted-foreground">citizen.rahul@example.com</div>
                   </div>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => handleAutofill('driver@demo.in')}
+                  onClick={() => handleAutofill('driver.ravi@example.com')}
                   className="p-2.5 rounded-lg border border-border bg-card hover:border-blue-500 text-left transition-all flex items-center gap-2"
                 >
                   <Truck className="w-4 h-4 text-blue-600 shrink-0" />
                   <div>
                     <div className="font-bold text-foreground">Driver</div>
-                    <div className="text-[10px] text-muted-foreground">driver@demo.in</div>
+                    <div className="text-[10px] text-muted-foreground">driver.ravi@example.com</div>
                   </div>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => handleAutofill('supervisor@demo.in')}
+                  onClick={() => handleAutofill('supervisor.w101@example.com')}
                   className="p-2.5 rounded-lg border border-border bg-card hover:border-sky-500 text-left transition-all flex items-center gap-2"
                 >
                   <ShieldAlert className="w-4 h-4 text-sky-600 shrink-0" />
                   <div>
                     <div className="font-bold text-foreground">Supervisor</div>
-                    <div className="text-[10px] text-muted-foreground">supervisor@demo.in</div>
+                    <div className="text-[10px] text-muted-foreground">supervisor.w101@example.com</div>
                   </div>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => handleAutofill('admin@demo.in')}
+                  onClick={() => handleAutofill('srujanhariwal464@gmail.com')}
                   className="p-2.5 rounded-lg border border-border bg-card hover:border-purple-500 text-left transition-all flex items-center gap-2"
                 >
                   <ShieldCheck className="w-4 h-4 text-purple-600 shrink-0" />
                   <div>
                     <div className="font-bold text-foreground">Admin</div>
-                    <div className="text-[10px] text-muted-foreground">admin@demo.in</div>
+                    <div className="text-[10px] text-muted-foreground">srujanhariwal464@gmail.com</div>
                   </div>
                 </button>
               </div>

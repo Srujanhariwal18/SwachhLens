@@ -182,7 +182,7 @@ export async function createAssignment(req, res, next) {
       // Step B: Validate Collection Vehicle
       const vehicleResult = await client.query(
         'SELECT id, vehicle_number, vehicle_type, status, ward_id, assigned_driver_id FROM collection_vehicles WHERE id = $1 FOR UPDATE',
-        [vehicle_id]
+        [resolvedVehicleId]
       );
 
       if (vehicleResult.rows.length === 0) {
@@ -354,7 +354,7 @@ export async function createAssignment(req, res, next) {
             assignmentCode,
             report_id || null,
             bin_id || null,
-            vehicle_id,
+            resolvedVehicleId,
             driver_id,
             assignedBy,
             scheduledDate,

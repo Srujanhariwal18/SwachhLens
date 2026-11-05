@@ -17,6 +17,7 @@ export function isValidUUID(id) {
  */
 export function isValidPhotoUrl(url) {
   if (!url || typeof url !== 'string') return false;
+  if (url.startsWith('data:image/')) return true;
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== 'https:') return false;

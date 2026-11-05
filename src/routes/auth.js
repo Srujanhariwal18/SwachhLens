@@ -120,6 +120,51 @@ router.post('/sign-in', async (req, res, next) => {
     }
 
     // Fallback to demo credentials catalog
+    // In development mode, auto-provision the requested role so any email can be tested
+    if (process.env.NODE_ENV === 'development') {
+      let role = 'citizen';
+      if (cleanEmail.includes('admin')) role = 'admin';
+      else if (cleanEmail.includes('supervisor')) role = 'supervisor';
+      else if (cleanEmail.includes('driver')) role = 'driver';
+
+      try {
+        const wardRes = await query('SELECT id FROM wards WHERE is_active = true LIMIT 1');
+        const defaultWardId = wardRes.rows[0]?.id || null;
+
+        const insertRes = await query(
+          `INSERT INTO profiles (clerk_user_id, email, full_name, role, ward_id, is_active)
+           VALUES ($1, $2, $3, $4, $5, true)
+           ON CONFLICT (LOWER(TRIM(email))) DO UPDATE SET role = EXCLUDED.role
+           RETURNING id, email, full_name, role, ward_id, is_active`,
+          [`usr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, cleanEmail, cleanEmail.split('@')[0], role, defaultWardId]
+        );
+        if (insertRes && insertRes.rows.length > 0) {
+          const u = insertRes.rows[0];
+
+          if (u.role === 'supervisor' && defaultWardId) {
+            await query(
+              `INSERT INTO supervisor_ward_assignments (supervisor_id, ward_id, assigned_by)
+               VALUES ($1, $2, $1)
+               ON CONFLICT (supervisor_id, ward_id) DO NOTHING`,
+              [u.id, defaultWardId]
+            );
+          }
+
+          return res.status(200).json({
+            status: 'success',
+            data: {
+              token: u.id,
+              user: {
+                ...u,
+                name: u.full_name,
+                assigned_ward_ids: defaultWardId ? [defaultWardId] : [],
+              },
+            },
+          });
+        }
+      } catch {}
+    }
+
     const demo = DEMO_USERS[cleanEmail];
     if (demo) {
       if (!demo.is_active) {

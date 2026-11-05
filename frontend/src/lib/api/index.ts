@@ -95,7 +95,7 @@ export async function getReports(
 ): Promise<PaginatedResponse<WasteReport>> {
   const query = new URLSearchParams();
   if (params?.status && params.status !== 'all') query.set('status', params.status);
-  if (params?.ward_id && params.ward_id !== 'all') query.set('ward_id', params.ward_id);
+  if (params?.ward_id && params.ward_id !== 'all' && params.ward_id !== 'undefined' && params.ward_id !== 'null') query.set('ward_id', params.ward_id);
   if (params?.reporter_id && params.reporter_id !== 'all') query.set('reporter_id', params.reporter_id);
   if (params?.page) query.set('page', params.page.toString());
   if (params?.limit) query.set('limit', params.limit.toString());
@@ -243,7 +243,7 @@ export async function getPendingVerifications(
 ): Promise<CollectionRecord[]> {
   const query = new URLSearchParams();
   if (wardIds && wardIds.length > 0) {
-    wardIds.forEach((w) => query.append('ward_id', w));
+    wardIds.filter(Boolean).filter((w) => w !== 'all' && w !== 'undefined' && w !== 'null').forEach((w) => query.append('ward_id', w));
   }
   const qStr = query.toString();
   return apiClient<CollectionRecord[]>(`/verification/pending${qStr ? `?${qStr}` : ''}`);

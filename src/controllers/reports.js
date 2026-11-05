@@ -21,6 +21,7 @@ export function isValidUUID(val) {
  */
 export function isValidPhotoUrl(url) {
   if (!url || typeof url !== 'string') return false;
+  if (url.startsWith('data:image/')) return true;
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== 'https:') return false;
@@ -460,11 +461,11 @@ export async function getReports(req, res, next) {
     const params = [];
     let paramIdx = 1;
 
-    if (ward_id && ward_id !== 'all' && ward_id !== '') {
+    if (ward_id && ward_id !== 'all' && ward_id !== 'undefined' && ward_id !== 'null' && ward_id !== '') {
       const rawWardIds = Array.isArray(ward_id)
         ? ward_id
         : (typeof ward_id === 'string' && ward_id.includes(',') ? ward_id.split(',').map((s) => s.trim()) : [ward_id]);
-      const wardIds = rawWardIds.filter(Boolean);
+      const wardIds = rawWardIds.filter((id) => id && id !== 'all' && id !== 'undefined' && id !== 'null');
 
       if (wardIds.length > 0) {
         for (const wid of wardIds) {

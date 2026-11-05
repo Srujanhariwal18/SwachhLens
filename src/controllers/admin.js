@@ -408,7 +408,15 @@ export async function getWorkers(req, res, next) {
          w.name AS ward_name,
          v.vehicle_number AS vehicle_registration,
          p.is_active,
-         p.created_at
+         p.created_at,
+         COALESCE(
+           (
+             SELECT array_agg(swa.ward_id::text)
+             FROM supervisor_ward_assignments swa
+             WHERE swa.supervisor_id = p.id
+           ),
+           CASE WHEN p.ward_id IS NOT NULL THEN ARRAY[p.ward_id::text] ELSE ARRAY[]::text[] END
+         ) AS assigned_ward_ids
        FROM profiles p
        LEFT JOIN wards w ON p.ward_id = w.id
        LEFT JOIN collection_vehicles v ON v.assigned_driver_id = p.id
