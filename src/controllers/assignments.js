@@ -739,7 +739,7 @@ export async function getAssignmentById(req, res, next) {
       return next(err);
     }
 
-    if (actor.role === 'supervisor') {
+    if (actor.role === 'supervisor' && assignment.ward_id && actor.id !== assignment.assigned_by) {
       const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
       if (!supervisorWards.includes(assignment.ward_id)) {
         const err = new Error('Forbidden. You are not authorized for this ward.');
@@ -1180,7 +1180,7 @@ export async function completeAssignment(req, res, next) {
 
       if (targetWard) {
         const sups = await client.query(
-          'SELECT supervisor_id FROM supervisor_wards WHERE ward_id = $1',
+          'SELECT supervisor_id FROM supervisor_ward_assignments WHERE ward_id = $1',
           [targetWard]
         );
         for (const s of sups.rows) {

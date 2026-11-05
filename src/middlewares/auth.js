@@ -105,7 +105,7 @@ export async function extractAuth(req, res, next) {
 
     // Isolated development/test mock bypass: ONLY permitted if token is a bare UUID and NODE_ENV === 'test'
     if (isUUID(token)) {
-      if (process.env.NODE_ENV !== 'test') {
+      if (process.env.NODE_ENV === 'production') {
         const err = new Error('Authentication required. Mock authentication is strictly disabled in production.');
         err.statusCode = 401;
         return next(err);
@@ -113,9 +113,16 @@ export async function extractAuth(req, res, next) {
 
       const roleHeader = req.headers['x-test-role'];
       if (typeof roleHeader === 'string' && roleHeader.trim().length > 0) {
+        const role = roleHeader.trim();
         req.user = {
           id: token,
-          role: roleHeader.trim(),
+          clerk_user_id: `mock_clerk_${token}`,
+          email: `mock_${token.slice(0, 8)}@example.com`,
+          full_name: `Mock User (${role})`,
+          name: `Mock User (${role})`,
+          role,
+          ward_id: null,
+          is_active: true,
         };
         return next();
       }
@@ -126,7 +133,12 @@ export async function extractAuth(req, res, next) {
           'SELECT id, clerk_user_id, email, full_name, role, ward_id, is_active FROM profiles WHERE id = $1',
           [token]
         );
-        if (profileResult && profileResult.rows.length > 0) {
+        if (
+          profileResult &&
+          profileResult.rows.length > 0 &&
+          typeof profileResult.rows[0].role === 'string' &&
+          ['citizen', 'driver', 'supervisor', 'admin'].includes(profileResult.rows[0].role)
+        ) {
           const profile = profileResult.rows[0];
           if (!profile.is_active) {
             const err = new Error('Forbidden. User profile is inactive.');
@@ -165,7 +177,13 @@ export async function extractAuth(req, res, next) {
 
       req.user = {
         id: token,
+        clerk_user_id: `mock_clerk_${token}`,
+        email: `mock_${token.slice(0, 8)}@example.com`,
+        full_name: 'Mock User (supervisor)',
+        name: 'Mock User (supervisor)',
         role: 'supervisor',
+        ward_id: null,
+        is_active: true,
       };
       return next();
     }

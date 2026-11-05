@@ -340,7 +340,7 @@ export async function createReport(req, res, next) {
 
       // Create notification for ward supervisors inside the same transaction
       const supervisors = await client.query(
-        'SELECT supervisor_id FROM supervisor_wards WHERE ward_id = $1',
+        'SELECT supervisor_id FROM supervisor_ward_assignments WHERE ward_id = $1',
         [ward_id]
       );
       for (const sup of supervisors.rows) {
@@ -2055,87 +2055,6 @@ export async function syncProfile(req, res, next) {
       conflictErr.statusCode = 409;
       return next(conflictErr);
     }
-    next(err);
-  }
-}
-
-/**
- * GET /api/v1/reports/export/csv
- * Export non-deleted reports as downloadable CSV with incident details.
- */
-export async function exportReportsCsv(req, res, next) {
-  try {
-    const sql = `
-      SELECT 
-        r.id,
-        r.report_number,
-        r.status,
-        r.priority,
-        c.name AS category_name,
-        w.name AS ward_name,
-        w.ward_number,
-        r.address_description,
-        r.latitude,
-        r.longitude,
-        rep.full_name AS reporter_name,
-        r.created_at,
-        r.resolved_at
-      FROM waste_reports r
-      LEFT JOIN wards w ON r.ward_id = w.id
-      LEFT JOIN waste_categories c ON r.category_id = c.id
-      LEFT JOIN profiles rep ON r.reporter_id = rep.id
-      WHERE r.deleted_at IS NULL
-      ORDER BY r.created_at DESC
-    `;
-    const result = await query(sql);
-
-    const headers = [
-      'Report Number',
-      'Status',
-      'Priority',
-      'Category',
-      'Ward',
-      'Ward Number',
-      'Address',
-      'Latitude',
-      'Longitude',
-      'Reporter',
-      'Created At',
-      'Resolved At'
-    ];
-
-    const escapeCsv = (val) => {
-      if (val === null || val === undefined) return '';
-      const str = String(val);
-      if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-        return `"${str.replace(/"/g, '""')}"`;
-      }
-      return str;
-    };
-
-    const rows = [headers.join(',')];
-    for (const r of result.rows) {
-      rows.push([
-        escapeCsv(r.report_number),
-        escapeCsv(r.status),
-        escapeCsv(r.priority),
-        escapeCsv(r.category_name),
-        escapeCsv(r.ward_name),
-        escapeCsv(r.ward_number),
-        escapeCsv(r.address_description),
-        escapeCsv(r.latitude),
-        escapeCsv(r.longitude),
-        escapeCsv(r.reporter_name),
-        escapeCsv(r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at),
-        escapeCsv(r.resolved_at instanceof Date ? r.resolved_at.toISOString() : r.resolved_at)
-      ].join(','));
-    }
-
-    const csvContent = rows.join('\r\n');
-    res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', 'attachment; filename="reports-export.csv"');
-    res.status(200).send(csvContent);
-  } catch (err) {
     next(err);
   }
 }

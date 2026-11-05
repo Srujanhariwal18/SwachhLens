@@ -306,7 +306,10 @@ export async function removeWardFromSupervisor(
 }
 
 export async function getSupervisorAudit(): Promise<SupervisorWardAssignment[]> {
-  return apiClient<SupervisorWardAssignment[]>('/admin/audit/supervisors');
+  const res = await apiClient<any>('/admin/audit/supervisors');
+  if (Array.isArray(res)) return res;
+  if (res && Array.isArray(res.history)) return res.history;
+  return [];
 }
 
 export async function exportReportsCsv(): Promise<Blob> {

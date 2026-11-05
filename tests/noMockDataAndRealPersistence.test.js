@@ -31,17 +31,16 @@ describe('ECO-WATCH Mock Data Removal & Real Persistence Audit', { skip: !FRONTE
       path.join(FRONTEND_SRC, 'App.tsx'),
     ];
 
-      for (const file of filesToCheck) {
-        if (fs.existsSync(file)) {
-          const content = fs.readFileSync(file, 'utf8');
-          assert.ok(!content.includes("from '../data/mockData'"), `${file} must not import from mockData`);
-          assert.ok(!content.includes("from '../../data/mockData'"), `${file} must not import from mockData`);
-          assert.ok(!content.includes('INITIAL_USERS'), `${file} must not use INITIAL_USERS`);
-          assert.ok(!content.includes('INITIAL_WORKERS'), `${file} must not use INITIAL_WORKERS`);
-          assert.ok(!content.includes('INITIAL_REPORTS'), `${file} must not use INITIAL_REPORTS`);
-          assert.ok(!content.includes('INITIAL_NOTIFICATIONS'), `${file} must not use INITIAL_NOTIFICATIONS`);
-          assert.ok(!content.includes('DemoWalkthroughBar'), `${file} must not use DemoWalkthroughBar`);
-        }
+    for (const file of filesToCheck) {
+      if (fs.existsSync(file)) {
+        const content = fs.readFileSync(file, 'utf8');
+        assert.ok(!content.includes("from '../data/mockData'"), `${file} must not import from mockData`);
+        assert.ok(!content.includes("from '../../data/mockData'"), `${file} must not import from mockData`);
+        assert.ok(!content.includes('INITIAL_USERS'), `${file} must not use INITIAL_USERS`);
+        assert.ok(!content.includes('INITIAL_WORKERS'), `${file} must not use INITIAL_WORKERS`);
+        assert.ok(!content.includes('INITIAL_REPORTS'), `${file} must not use INITIAL_REPORTS`);
+        assert.ok(!content.includes('INITIAL_NOTIFICATIONS'), `${file} must not use INITIAL_NOTIFICATIONS`);
+        assert.ok(!content.includes('DemoWalkthroughBar'), `${file} must not use DemoWalkthroughBar`);
       }
     }
 
