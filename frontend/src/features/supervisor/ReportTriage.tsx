@@ -61,6 +61,13 @@ export const ReportTriage: React.FC = () => {
 
   const drivers = workers.filter((w) => w.role === 'driver' && w.is_active);
 
+  React.useEffect(() => {
+    if (drivers.length > 0 && (!selectedDriverId || !drivers.some((d) => d.id === selectedDriverId))) {
+      const match = drivers.find((d) => d.ward_id === currentWardId) || drivers[0];
+      setSelectedDriverId(match.id);
+    }
+  }, [drivers, currentWardId, selectedDriverId]);
+
   const { data: reportsData, isLoading } = useQuery({
     queryKey: ['triage-reports', currentWardId],
     queryFn: () => getReports({ ward_id: currentWardId, limit: 100 }),

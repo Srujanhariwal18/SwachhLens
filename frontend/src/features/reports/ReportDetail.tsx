@@ -8,6 +8,7 @@ import { MapView } from '@/shared/components/MapView';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/shared/ui/Card';
 import { formatDate } from '@/lib/utils';
+import { generateWastePhotoSvg } from '@/lib/placeholders';
 import { 
   ArrowLeft, 
   MapPin, 
@@ -186,7 +187,7 @@ export const ReportDetail: React.FC = () => {
                 <span className="text-[10px] text-muted-foreground font-mono">Original</span>
               </div>
               <img
-                src={report.photo_url}
+                src={report.photo_url || generateWastePhotoSvg(report.category_name || 'GENERAL', report.report_number || 'CIVIC', report.status || 'submitted')}
                 alt="Original waste report evidence"
                 className="w-full h-56 object-cover"
               />

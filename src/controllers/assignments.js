@@ -104,13 +104,32 @@ export async function createAssignment(req, res, next) {
     let resolvedVehicleId = vehicle_id;
     if (!resolvedVehicleId && driver_id && isValidUUID(driver_id)) {
       try {
+        let targetWard = null;
+        if (report_id && isValidUUID(report_id)) {
+          const rW = await query('SELECT ward_id FROM waste_reports WHERE id = $1', [report_id]);
+          targetWard = rW.rows[0]?.ward_id || null;
+        } else if (bin_id && isValidUUID(bin_id)) {
+          const bW = await query('SELECT ward_id FROM bins WHERE id = $1', [bin_id]);
+          targetWard = bW.rows[0]?.ward_id || null;
+        }
+
         const vRes = await query(
           'SELECT id FROM collection_vehicles WHERE assigned_driver_id = $1 LIMIT 1',
           [driver_id]
         );
         if (vRes.rows.length > 0) {
           resolvedVehicleId = vRes.rows[0].id;
-        } else {
+        } else if (targetWard) {
+          const wardV = await query(
+            "SELECT id FROM collection_vehicles WHERE status = 'available' AND (ward_id = $1 OR ward_id IS NULL) LIMIT 1",
+            [targetWard]
+          );
+          if (wardV.rows.length > 0) {
+            resolvedVehicleId = wardV.rows[0].id;
+          }
+        }
+
+        if (!resolvedVehicleId) {
           const anyV = await query(
             "SELECT id FROM collection_vehicles WHERE status = 'available' LIMIT 1"
           );

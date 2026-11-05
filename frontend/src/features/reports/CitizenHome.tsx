@@ -8,6 +8,7 @@ import { StatusBadge } from '@/shared/components/StatusBadge';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/shared/ui/Card';
 import { EmptyState } from '@/shared/components/EmptyState';
+import { generateWastePhotoSvg } from '@/lib/placeholders';
 import { formatDate } from '@/lib/utils';
 import { PlusCircle, FileText, CheckCircle2, Clock, MapPin, ArrowRight } from 'lucide-react';
 
@@ -112,7 +113,7 @@ export const CitizenHome: React.FC = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start gap-3">
                     <img
-                      src={r.photo_url}
+                      src={r.photo_url || generateWastePhotoSvg(r.category_name || 'GENERAL', r.report_number || 'CIVIC', r.status || 'submitted')}
                       alt="Thumbnail"
                       className="w-14 h-14 rounded-lg object-cover border border-border shrink-0"
                     />

@@ -9,6 +9,7 @@ import { Button } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Input';
 import { Select } from '@/shared/ui/Select';
 import { formatDate } from '@/lib/utils';
+import { generateWastePhotoSvg } from '@/lib/placeholders';
 import { PlusCircle, Search, Filter, FileText, ArrowRight } from 'lucide-react';
 
 export const MyReports: React.FC = () => {
@@ -159,7 +160,7 @@ export const MyReports: React.FC = () => {
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-start gap-4">
                   <img
-                    src={r.photo_url}
+                    src={r.photo_url || generateWastePhotoSvg(r.category_name || 'GENERAL', r.report_number || 'CIVIC', r.status || 'submitted')}
                     alt={r.report_number}
                     className="w-16 h-16 rounded-lg object-cover border border-border shrink-0"
                   />
