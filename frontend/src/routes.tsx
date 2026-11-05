@@ -188,6 +188,14 @@ export const AppRoutes: React.FC = () => {
             }
           />
           <Route
+            path="/supervisor/reports/:id"
+            element={
+              <RouteGuard allowedRoles={['supervisor', 'admin']}>
+                <ReportDetail />
+              </RouteGuard>
+            }
+          />
+          <Route
             path="/supervisor/verification"
             element={
               <RouteGuard allowedRoles={['supervisor', 'admin']}>
@@ -226,6 +234,14 @@ export const AppRoutes: React.FC = () => {
             element={
               <RouteGuard allowedRoles={['admin']}>
                 <ReportsExplorer />
+              </RouteGuard>
+            }
+          />
+          <Route
+            path="/admin/reports/:id"
+            element={
+              <RouteGuard allowedRoles={['admin', 'supervisor']}>
+                <ReportDetail />
               </RouteGuard>
             }
           />

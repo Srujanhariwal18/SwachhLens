@@ -5,7 +5,6 @@ import { Card } from '@/shared/ui/Card';
 import { Input } from '@/shared/ui/Input';
 import { Select } from '@/shared/ui/Select';
 import { EmptyState } from '@/shared/components/EmptyState';
-import { Worker } from '@/types';
 import { Users, Search, Truck, ShieldAlert, Phone, Mail, CheckCircle2, XCircle } from 'lucide-react';
 
 export const WorkersTable: React.FC = () => {
@@ -26,8 +25,10 @@ export const WorkersTable: React.FC = () => {
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       return (
-        w.full_name.toLowerCase().includes(q) ||
-        w.email.toLowerCase().includes(q) ||
+        (w.full_name && w.full_name.toLowerCase().includes(q)) ||
+        (w.email && w.email.toLowerCase().includes(q)) ||
+        (w.id && w.id.toLowerCase().includes(q)) ||
+        (w.role && w.role.toLowerCase().includes(q)) ||
         (w.vehicle_registration && w.vehicle_registration.toLowerCase().includes(q)) ||
         (w.ward_name && w.ward_name.toLowerCase().includes(q))
       );
@@ -153,7 +154,7 @@ export const WorkersTable: React.FC = () => {
                     </td>
 
                     <td className="py-3.5 px-4 text-center font-mono font-bold text-foreground">
-                      {w.total_completed || 0}
+                      {w.total_completed ?? 0}
                     </td>
 
                     <td className="py-3.5 px-4 text-right">
@@ -177,4 +178,3 @@ export const WorkersTable: React.FC = () => {
     </div>
   );
 };
-

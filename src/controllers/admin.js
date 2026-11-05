@@ -416,7 +416,14 @@ export async function getWorkers(req, res, next) {
              WHERE swa.supervisor_id = p.id
            ),
            CASE WHEN p.ward_id IS NOT NULL THEN ARRAY[p.ward_id::text] ELSE ARRAY[]::text[] END
-         ) AS assigned_ward_ids
+         ) AS assigned_ward_ids,
+         CASE 
+           WHEN p.role = 'driver' THEN 
+             COALESCE((SELECT COUNT(*)::int FROM collection_assignments ca WHERE ca.driver_id = p.id AND ca.status IN ('completed', 'verified')), 0)
+           WHEN p.role = 'supervisor' THEN 
+             COALESCE((SELECT COUNT(*)::int FROM collection_records cr WHERE cr.verified_by = p.id AND cr.verification_status = 'approved'), 0)
+           ELSE 0
+         END AS total_completed
        FROM profiles p
        LEFT JOIN wards w ON p.ward_id = w.id
        LEFT JOIN collection_vehicles v ON v.assigned_driver_id = p.id

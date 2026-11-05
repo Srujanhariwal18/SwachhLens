@@ -1,20 +1,19 @@
 import React from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getReport } from '@/lib/api';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { StatusTimeline } from '@/shared/components/StatusTimeline';
 import { MapView } from '@/shared/components/MapView';
 import { Button } from '@/shared/ui/Button';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/ui/Card';
+import { Card } from '@/shared/ui/Card';
 import { formatDate } from '@/lib/utils';
 import { generateWastePhotoSvg } from '@/lib/placeholders';
 import { 
   ArrowLeft, 
   MapPin, 
   Truck, 
-  User, 
-  Calendar, 
   AlertTriangle, 
   CheckCircle2, 
   ExternalLink 
@@ -23,6 +22,19 @@ import {
 export const ReportDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
+
+  const handleBack = () => {
+    if (window.history.length > 2) {
+      navigate(-1);
+    } else if (user?.role === 'admin') {
+      navigate('/admin/reports');
+    } else if (user?.role === 'supervisor') {
+      navigate('/supervisor/reports');
+    } else {
+      navigate('/citizen/reports');
+    }
+  };
 
   const { data: report, isLoading, error } = useQuery({
     queryKey: ['report-detail', id],
@@ -47,17 +59,24 @@ export const ReportDetail: React.FC = () => {
         <p className="text-sm text-muted-foreground mt-1 mb-6">
           The requested ticket does not exist or has been removed.
         </p>
-        <Button onClick={() => navigate('/citizen/reports')}>Back to Reports</Button>
+        <Button onClick={handleBack}>Back to Reports</Button>
       </div>
     );
   }
 
+  const lat = typeof report.latitude === 'number'
+    ? report.latitude
+    : (parseFloat(String(report.latitude)) || 12.9716);
+  const lng = typeof report.longitude === 'number'
+    ? report.longitude
+    : (parseFloat(String(report.longitude)) || 77.5946);
+
   const mapMarker = [
     {
       id: report.id,
-      latitude: report.latitude,
-      longitude: report.longitude,
-      title: report.address_description,
+      latitude: lat,
+      longitude: lng,
+      title: report.address_description || 'Waste Incident Location',
       category: report.category_name,
       color: report.category_color,
       status: report.status,
@@ -72,7 +91,7 @@ export const ReportDetail: React.FC = () => {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => navigate(-1)}
+            onClick={handleBack}
             className="gap-1.5"
           >
             <ArrowLeft className="w-4 h-4" /> Back
@@ -92,7 +111,7 @@ export const ReportDetail: React.FC = () => {
 
         <div className="flex items-center gap-2">
           <a
-            href={`https://www.google.com/maps/search/?api=1&query=${report.latitude},${report.longitude}`}
+            href={`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -231,11 +250,11 @@ export const ReportDetail: React.FC = () => {
                 <MapPin className="w-4 h-4 text-primary" /> Geotagged Location: {report.address_description}
               </span>
               <span className="font-mono text-muted-foreground">
-                {report.latitude.toFixed(5)}, {report.longitude.toFixed(5)}
+                {lat.toFixed(5)}, {lng.toFixed(5)}
               </span>
             </div>
             <MapView
-              center={[report.latitude, report.longitude]}
+              center={[lat, lng]}
               zoom={16}
               markers={mapMarker}
               className="h-64 w-full"
@@ -246,4 +265,3 @@ export const ReportDetail: React.FC = () => {
     </div>
   );
 };
-
