@@ -29,7 +29,12 @@ BEGIN
     IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = tbl) THEN
       EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY;', tbl);
       -- Revoke direct permissions from anon and authenticated client roles
-      EXECUTE format('REVOKE ALL ON %I FROM anon, authenticated;', tbl);
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+        EXECUTE format('REVOKE ALL ON %I FROM anon;', tbl);
+      END IF;
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+        EXECUTE format('REVOKE ALL ON %I FROM authenticated;', tbl);
+      END IF;
     END IF;
   END LOOP;
 END $$;
