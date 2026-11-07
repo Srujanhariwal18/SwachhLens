@@ -8,6 +8,7 @@ import { Button } from '@/shared/ui/Button';
 import { Textarea } from '@/shared/ui/Textarea';
 import { Card } from '@/shared/ui/Card';
 import { formatDate } from '@/lib/utils';
+import { generateWastePhotoSvg, generateProofPhotoSvg } from '@/lib/placeholders';
 import { CollectionRecord } from '@/types';
 import { 
   CheckCircle2, 
@@ -123,10 +124,10 @@ export const VerificationQueue: React.FC = () => {
 
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1 font-mono font-bold text-foreground">
-                    <Scale className="w-3.5 h-3.5 text-primary" /> {rec.collected_weight_kg || 0} kg
+                    <Scale className="w-3.5 h-3.5 text-primary" /> {rec.collected_weight_kg || (rec as any).weight_collected_kg || 0} kg
                   </span>
                   <span>•</span>
-                  <span>Driver: <strong className="text-foreground">{rec.driver_name}</strong></span>
+                  <span>Driver: <strong className="text-foreground">{rec.driver_name || 'Assigned Driver'}</strong></span>
                 </div>
               </div>
 
@@ -142,9 +143,12 @@ export const VerificationQueue: React.FC = () => {
                   </div>
                   <div className="rounded-xl overflow-hidden border border-border bg-black/5">
                     <img
-                      src={rec.initial_photo_url}
+                      src={rec.initial_photo_url || rec.before_photo_url || generateWastePhotoSvg('GENERAL', rec.report_number || 'REPORT', 'Submitted')}
                       alt="Initial report photo"
                       className="w-full h-64 object-cover"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src = generateWastePhotoSvg('GENERAL', rec.report_number || 'REPORT', 'Submitted');
+                      }}
                     />
                   </div>
                 </div>
@@ -159,9 +163,12 @@ export const VerificationQueue: React.FC = () => {
                   </div>
                   <div className="rounded-xl overflow-hidden border-2 border-emerald-500/50 bg-black/5">
                     <img
-                      src={rec.after_photo_url}
+                      src={rec.after_photo_url || generateProofPhotoSvg(rec.report_number || 'PROOF', `${rec.collected_weight_kg || (rec as any).weight_collected_kg || 0} kg cleared`)}
                       alt="Driver after proof"
                       className="w-full h-64 object-cover"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src = generateProofPhotoSvg(rec.report_number || 'PROOF', `${rec.collected_weight_kg || (rec as any).weight_collected_kg || 0} kg cleared`);
+                      }}
                     />
                   </div>
                 </div>

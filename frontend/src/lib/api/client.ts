@@ -70,6 +70,14 @@ export async function apiClient<T>(
     throw new ApiError(errorMsg, response.status);
   }
 
+  if (json.pagination && Array.isArray(json.data)) {
+    Object.defineProperty(json.data, '_pagination', {
+      value: json.pagination,
+      enumerable: false,
+      configurable: true,
+    });
+  }
+
   return json.data as T;
 }
 

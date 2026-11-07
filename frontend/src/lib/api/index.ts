@@ -157,9 +157,15 @@ export async function getPublicReportsFeed(params?: {
   const raw = await apiClient<any>(`/public/reports${qStr ? `?${qStr}` : ''}`);
   if (raw && Array.isArray(raw.items)) return raw;
   if (Array.isArray(raw)) {
+    const p = (raw as any)._pagination;
     return {
       items: raw,
-      pagination: { page: params?.page || 1, limit: params?.limit || raw.length, total: raw.length, total_pages: 1 },
+      pagination: {
+        page: p?.page ?? (params?.page || 1),
+        limit: p?.limit ?? (params?.limit || raw.length),
+        total: p?.total ?? raw.length,
+        total_pages: p?.totalPages ?? p?.total_pages ?? 1,
+      },
     };
   }
   return { items: [], pagination: { page: 1, limit: 10, total: 0, total_pages: 1 } };
@@ -189,13 +195,14 @@ export async function getReports(
   const qStr = query.toString();
   const raw = await apiClient<any>(`/reports${qStr ? `?${qStr}` : ''}`);
   if (Array.isArray(raw)) {
+    const p = (raw as any)._pagination;
     return {
       items: raw,
       pagination: {
-        page: params?.page || 1,
-        limit: params?.limit || raw.length,
-        total: raw.length,
-        total_pages: 1,
+        page: p?.page ?? (params?.page || 1),
+        limit: p?.limit ?? (params?.limit || raw.length),
+        total: p?.total ?? raw.length,
+        total_pages: p?.totalPages ?? p?.total_pages ?? 1,
       },
     };
   }
@@ -341,6 +348,27 @@ export async function rejectVerification(
 // -------------------------------------------------------------
 export async function getAdminWorkers(): Promise<Worker[]> {
   return apiClient<Worker[]>('/admin/workers');
+}
+
+export async function createAdminWorker(data: {
+  full_name: string;
+  email: string;
+  role?: string;
+  phone_number?: string;
+  ward_id?: string;
+  vehicle_registration?: string;
+  vehicle_type?: string;
+}): Promise<Worker> {
+  return apiClient<Worker>('/admin/workers', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteAdminWorker(workerId: string): Promise<{ success: boolean; message: string }> {
+  return apiClient<{ success: boolean; message: string }>(`/admin/workers/${workerId}`, {
+    method: 'DELETE',
+  });
 }
 
 export async function getSupervisorWards(

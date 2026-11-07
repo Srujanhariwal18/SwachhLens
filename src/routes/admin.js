@@ -5,6 +5,8 @@ import {
   assignSupervisorWard,
   removeSupervisorWard,
   getWorkers,
+  createWorker,
+  deleteWorker,
   listUsers,
   updateUserRole,
   updateUserStatus,
@@ -26,6 +28,9 @@ router.get('/workers', requireRole('supervisor', 'admin'), getWorkers);
 
 // All subsequent administration endpoints are strictly admin-only
 router.use(requireRole('admin'));
+
+router.post('/workers', createWorker);
+router.delete('/workers/:id', deleteWorker);
 
 router.post('/staff/invite', inviteStaff);
 router.get('/audit/actions', getAdminAuditActions);

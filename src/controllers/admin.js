@@ -441,6 +441,182 @@ export async function getWorkers(req, res, next) {
 }
 
 /**
+ * POST /api/v1/admin/workers
+ * Admin creates a new field worker/driver and assigns a vehicle and ward.
+ */
+export async function createWorker(req, res, next) {
+  try {
+    const admin = await verifyAdminActor({ query }, req);
+    const {
+      full_name,
+      email,
+      role = 'driver',
+      phone_number,
+      ward_id,
+      vehicle_registration,
+      vehicle_type = 'compactor',
+    } = req.body || {};
+
+    if (!full_name || typeof full_name !== 'string' || full_name.trim().length === 0) {
+      const err = new Error('full_name is required.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    if (!email || typeof email !== 'string' || !email.includes('@')) {
+      const err = new Error('A valid email address is required.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanRole = typeof role === 'string' ? role.trim().toLowerCase() : 'driver';
+
+    if (!['driver', 'admin', 'supervisor'].includes(cleanRole)) {
+      const err = new Error('role must be one of: driver, admin, supervisor.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    if (ward_id && !isValidUUID(ward_id)) {
+      const err = new Error('ward_id must be a valid UUID.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    // Check email uniqueness
+    const emailCheck = await query('SELECT id FROM profiles WHERE LOWER(TRIM(email)) = $1', [cleanEmail]);
+    if (emailCheck.rows.length > 0) {
+      const err = new Error('A worker with this email address already exists.');
+      err.statusCode = 409;
+      return next(err);
+    }
+
+    const newWorker = await withTransaction(async (client) => {
+      // 1. Insert Profile
+      const clerkId = `staff_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+      const insertSql = `
+        INSERT INTO profiles (
+          clerk_user_id,
+          email,
+          full_name,
+          phone_number,
+          role,
+          ward_id,
+          is_active
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, TRUE)
+        RETURNING id, clerk_user_id, email, full_name, phone_number, role, ward_id, is_active, created_at
+      `;
+      const insertRes = await client.query(insertSql, [
+        clerkId,
+        cleanEmail,
+        full_name.trim().slice(0, 100),
+        phone_number ? phone_number.trim().slice(0, 20) : null,
+        cleanRole,
+        ward_id || null,
+      ]);
+      const worker = insertRes.rows[0];
+
+      // 2. If vehicle registration provided, link or create vehicle
+      if (vehicle_registration && typeof vehicle_registration === 'string' && vehicle_registration.trim()) {
+        const vReg = vehicle_registration.trim().toUpperCase();
+        const existingVehicle = await client.query(
+          'SELECT id FROM collection_vehicles WHERE UPPER(vehicle_number) = $1',
+          [vReg]
+        );
+        if (existingVehicle.rows.length > 0) {
+          await client.query(
+            'UPDATE collection_vehicles SET assigned_driver_id = $1, ward_id = COALESCE($2, ward_id), status = $3, updated_at = NOW() WHERE id = $4',
+            [worker.id, ward_id || null, 'available', existingVehicle.rows[0].id]
+          );
+        } else {
+          await client.query(
+            `INSERT INTO collection_vehicles (vehicle_number, vehicle_type, capacity_kg, ward_id, assigned_driver_id, status)
+             VALUES ($1, $2, $3, $4, $5, 'available')`,
+            [vReg, vehicle_type, 3000, ward_id || null, worker.id]
+          );
+        }
+      }
+
+      await logAdminAction(client, {
+        admin_id: admin.id,
+        action: 'worker_create',
+        target_type: 'profile',
+        target_id: worker.id,
+        details: { email: cleanEmail, role: cleanRole, ward_id, vehicle_registration },
+      });
+
+      return worker;
+    });
+
+    res.status(201).json({
+      status: 'success',
+      data: newWorker,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * DELETE /api/v1/admin/workers/:id
+ * Admin deactivates/removes a worker and unassigns any linked vehicle.
+ */
+export async function deleteWorker(req, res, next) {
+  try {
+    const admin = await verifyAdminActor({ query }, req);
+    const { id } = req.params;
+
+    if (!isValidUUID(id)) {
+      const err = new Error('Invalid worker ID format. Expected a valid UUID.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    if (admin.id === id) {
+      const err = new Error('Administrators cannot delete or deactivate their own account.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    await withTransaction(async (client) => {
+      // Deactivate profile
+      const result = await client.query(
+        'UPDATE profiles SET is_active = FALSE, updated_at = NOW() WHERE id = $1 RETURNING id, full_name, email',
+        [id]
+      );
+      if (result.rows.length === 0) {
+        const err = new Error('Worker not found.');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      // Unassign any vehicle
+      await client.query(
+        'UPDATE collection_vehicles SET assigned_driver_id = NULL, status = $1, updated_at = NOW() WHERE assigned_driver_id = $2',
+        ['available', id]
+      );
+
+      await logAdminAction(client, {
+        admin_id: admin.id,
+        action: 'worker_remove',
+        target_type: 'profile',
+        target_id: id,
+        details: { full_name: result.rows[0].full_name, email: result.rows[0].email },
+      });
+    });
+
+    res.status(200).json({
+      status: 'success',
+      message: 'Worker removed from active workforce.',
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
  * GET /api/v1/admin/users
  * Paginated list of users with role, active status, and search filters.
  */

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { getReports, getWards, getCategories, exportReportsCsv } from '@/lib/api';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { getReports, getWards, getCategories, exportReportsCsv, updateReportStatus } from '@/lib/api';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { StatusTimeline } from '@/shared/components/StatusTimeline';
 import { EmptyState } from '@/shared/components/EmptyState';
@@ -10,7 +10,7 @@ import { Input } from '@/shared/ui/Input';
 import { Select } from '@/shared/ui/Select';
 import { Card } from '@/shared/ui/Card';
 import { formatDate } from '@/lib/utils';
-import { generateWastePhotoSvg } from '@/lib/placeholders';
+import { generateWastePhotoSvg, generateProofPhotoSvg } from '@/lib/placeholders';
 import { WasteReport } from '@/types';
 import { 
   Download, 
@@ -23,10 +23,12 @@ import {
   MapPin, 
   Truck, 
   CheckCircle2, 
-  AlertTriangle 
+  AlertTriangle,
+  ShieldCheck
 } from 'lucide-react';
 
 export const ReportsExplorer: React.FC = () => {
+  const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [wardFilter, setWardFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
@@ -47,6 +49,18 @@ export const ReportsExplorer: React.FC = () => {
         page,
         limit: 20,
       }),
+  });
+
+  const verifyMutation = useMutation({
+    mutationFn: (reportId: string) =>
+      updateReportStatus(reportId, 'verified', 'Verified on-site by Admin Operations.'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-reports-explorer'] });
+      queryClient.invalidateQueries({ queryKey: ['triage-reports'] });
+      if (selectedReport) {
+        setSelectedReport({ ...selectedReport, status: 'verified' });
+      }
+    },
   });
 
   const reports = data?.items || [];
@@ -350,6 +364,9 @@ export const ReportsExplorer: React.FC = () => {
                     src={selectedReport.photo_url || generateWastePhotoSvg(selectedReport.category_name || 'GENERAL', selectedReport.report_number, selectedReport.status)}
                     alt="Citizen waste report"
                     className="w-full h-44 object-cover"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).src = generateWastePhotoSvg(selectedReport.category_name || 'GENERAL', selectedReport.report_number, selectedReport.status);
+                    }}
                   />
                   <div className="p-2.5 text-xs text-muted-foreground">
                     {selectedReport.description || selectedReport.address_description}
@@ -369,6 +386,9 @@ export const ReportsExplorer: React.FC = () => {
                       src={selectedReport.proof_photo_url}
                       alt="Driver cleanup evidence"
                       className="w-full h-44 object-cover"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src = generateProofPhotoSvg(selectedReport.report_number, `${selectedReport.proof_weight_kg || 0} kg collected`);
+                      }}
                     />
                     <div className="p-2.5 text-xs text-muted-foreground">
                       {selectedReport.proof_notes || 'Perimeter swept and sanitized by municipal crew.'}
@@ -445,6 +465,17 @@ export const ReportsExplorer: React.FC = () => {
                 </Button>
               </a>
               <div className="flex items-center gap-2">
+                {selectedReport.status === 'submitted' && (
+                  <Button
+                    size="sm"
+                    variant="default"
+                    onClick={() => verifyMutation.mutate(selectedReport.id)}
+                    isLoading={verifyMutation.isPending}
+                    className="gap-1.5 text-xs bg-sky-600 hover:bg-sky-700 font-bold"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" /> Verify Incident
+                  </Button>
+                )}
                 <Button variant="outline" size="sm" onClick={() => setSelectedReport(null)}>
                   Close
                 </Button>
