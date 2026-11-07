@@ -37,7 +37,7 @@ describe('Public Reporting & Tracking Flow (No Citizen Login)', () => {
     categoryId = catRes.rows[0].id;
   });
 
-  test('POST /api/v1/public/reports submits public report without auth', async () => {
+  test('POST /api/v1/public/reports submits public report without personal info', async () => {
     const payload = {
       ward_id: wardId,
       category_id: categoryId,
@@ -46,9 +46,6 @@ describe('Public Reporting & Tracking Flow (No Citizen Login)', () => {
       address_description: 'Indiranagar 100ft Road opposite Metro Station',
       description: 'Overflowing wet waste bin with refuse spilling onto pedestrian path',
       priority: 'high',
-      reporter_name: 'Anita Sharma',
-      reporter_email: 'anita.public@example.com',
-      reporter_phone: '+91 98765 43210',
     };
 
     const res = await fetch(`${baseUrl}/api/v1/public/reports`, {
@@ -64,9 +61,9 @@ describe('Public Reporting & Tracking Flow (No Citizen Login)', () => {
     assert.ok(body.data.id, 'Report should have UUID id');
     assert.ok(body.ticket_number, 'Should return ticket_number');
     assert.match(body.ticket_number, /^REP-\d{8}-[0-9A-F]{8}$/);
-    assert.equal(body.data.reporter_name, 'Anita Sharma');
-    assert.equal(body.data.reporter_email, 'anita.public@example.com');
-    assert.equal(body.data.reporter_phone, '+91 98765 43210');
+    assert.equal(body.data.reporter_name, 'Anonymous Citizen');
+    assert.equal(body.data.reporter_email, null);
+    assert.equal(body.data.reporter_phone, null);
     assert.equal(body.data.status, 'submitted');
 
     createdReport = body.data;

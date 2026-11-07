@@ -150,7 +150,7 @@ router.post('/reports', publicReportLimiter, async (req, res, next) => {
     }
 
     const reportNumber = generateReportNumber();
-    const cleanReporterName = reporter_name && typeof reporter_name === 'string' ? reporter_name.trim().slice(0, 255) : 'Resident (Public)';
+    const cleanReporterName = reporter_name && typeof reporter_name === 'string' && reporter_name.trim() ? reporter_name.trim().slice(0, 255) : 'Anonymous Citizen';
     const cleanReporterEmail = reporter_email && typeof reporter_email === 'string' ? reporter_email.trim().slice(0, 255) : null;
     const cleanReporterPhone = reporter_phone && typeof reporter_phone === 'string' ? reporter_phone.trim().slice(0, 50) : null;
 

@@ -44,9 +44,6 @@ export const PublicReportWizard: React.FC = () => {
   const [addressDescription, setAddressDescription] = useState<string>('');
   const [description, setDescription] = useState<string>('');
   const [priority, setPriority] = useState<'low' | 'medium' | 'high' | 'urgent'>('medium');
-  const [reporterName, setReporterName] = useState<string>('');
-  const [reporterEmail, setReporterEmail] = useState<string>('');
-  const [reporterPhone, setReporterPhone] = useState<string>('');
 
   // Success Modal State
   const [submittedTicket, setSubmittedTicket] = useState<{
@@ -146,9 +143,6 @@ export const PublicReportWizard: React.FC = () => {
         description: description.trim(),
         photo_url: photoUrl || undefined,
         priority,
-        reporter_name: reporterName.trim() || undefined,
-        reporter_email: reporterEmail.trim() || undefined,
-        reporter_phone: reporterPhone.trim() || undefined,
       });
 
       const selectedWard = wards.find((w) => w.id === wardId);
@@ -417,64 +411,34 @@ export const PublicReportWizard: React.FC = () => {
               onClick={handleNextStep2}
               className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold gap-2"
             >
-              Next: Alerts & Submit <ArrowRight className="w-4 h-4" />
+              Next: Review & Submit <ArrowRight className="w-4 h-4" />
             </Button>
           </div>
         </Card>
       )}
 
-      {/* STEP 3: NOTIFICATIONS, DESCRIPTION & SUBMISSION */}
+      {/* STEP 3: ANONYMOUS INCIDENT DETAILS, IN-APP NOTIFICATIONS & SUBMISSION */}
       {step === 3 && (
         <Card className="p-6 space-y-6">
           <div>
             <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
-              <BellRing className="w-5 h-5 text-emerald-600" />
-              3. Stage Notifications & Final Review
+              <ShieldCheck className="w-5 h-5 text-emerald-600" />
+              3. Incident Details & Final Review
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Enter optional contact details to receive notification updates at each completed stage.
+              100% private & anonymous. No registration or personal data required.
             </p>
           </div>
 
-          {/* Notification Callout */}
+          {/* In-App Tracking & Notification Callout */}
           <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-900 dark:text-emerald-200 text-xs space-y-1">
             <div className="font-bold flex items-center gap-1.5">
               <BellRing className="w-4 h-4 text-emerald-600" />
-              Automated Stage Notifications
+              In-App Live Progress & Stage Notifications
             </div>
-            <p className="text-emerald-800/90 dark:text-emerald-300">
-              You do not need to register. You will receive notification updates as your ticket moves from <strong>Submitted → Verified by Admin → Driver Dispatched → Cleaned with Proof → Resolved</strong>.
+            <p className="text-emerald-800/90 dark:text-emerald-300 leading-relaxed">
+              No personal email or phone number is collected. You can check live progress, driver dispatch, and cleanup proof photos anytime inside this app using your unique <strong>Complaint Ticket ID</strong>.
             </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">Your Name (Optional)</label>
-              <Input
-                value={reporterName}
-                onChange={(e) => setReporterName(e.target.value)}
-                placeholder="e.g. Ramesh Kumar"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">Email for Notifications (Optional)</label>
-              <Input
-                type="email"
-                value={reporterEmail}
-                onChange={(e) => setReporterEmail(e.target.value)}
-                placeholder="e.g. citizen@example.com"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">Phone Number (Optional)</label>
-            <Input
-              type="tel"
-              value={reporterPhone}
-              onChange={(e) => setReporterPhone(e.target.value)}
-              placeholder="e.g. +91 98765 43210"
-            />
           </div>
 
           <div className="space-y-1.5">
@@ -591,3 +555,4 @@ export const PublicReportWizard: React.FC = () => {
     </div>
   );
 };
+

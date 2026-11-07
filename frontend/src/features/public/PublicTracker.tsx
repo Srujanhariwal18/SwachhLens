@@ -401,10 +401,10 @@ export const PublicTracker: React.FC = () => {
                   </div>
                   <div>
                     <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
-                      Stage Completion Notifications
+                      In-App Stage Notifications
                     </h4>
                     <p className="text-[11px] text-muted-foreground">
-                      Dispatched to reporter contacts
+                      Live alerts update automatically as stages complete
                     </p>
                   </div>
                 </div>
@@ -509,21 +509,13 @@ export const PublicTracker: React.FC = () => {
                   <span className="font-bold uppercase text-primary">{report.priority}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-border/60">
-                  <span className="text-muted-foreground">Public Reporter:</span>
-                  <span className="font-medium text-foreground">{report.reporter_name || 'Anonymous Resident'}</span>
+                  <span className="text-muted-foreground">Reporter Identity:</span>
+                  <span className="font-medium text-foreground">100% Anonymous Citizen</span>
                 </div>
-                {report.reporter_email && (
-                  <div className="flex justify-between py-1 border-b border-border/60">
-                    <span className="text-muted-foreground">Contact Email:</span>
-                    <span className="font-mono text-foreground">{report.reporter_email}</span>
-                  </div>
-                )}
-                {report.reporter_phone && (
-                  <div className="flex justify-between py-1">
-                    <span className="text-muted-foreground">Contact Phone:</span>
-                    <span className="font-mono text-foreground">{report.reporter_phone}</span>
-                  </div>
-                )}
+                <div className="flex justify-between py-1">
+                  <span className="text-muted-foreground">Notification Mode:</span>
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">In-App Live Alerts Only</span>
+                </div>
               </Card>
             </div>
 
@@ -640,3 +632,4 @@ export const PublicTracker: React.FC = () => {
     </div>
   );
 };
+
