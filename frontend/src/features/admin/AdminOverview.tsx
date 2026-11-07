@@ -1,7 +1,9 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getReports, getWards, getAdminWorkers } from '@/lib/api';
 import { StatCard } from '@/shared/components/StatCard';
+import { Button } from '@/shared/ui/Button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/shared/ui/Card';
 import {
   BarChart,
@@ -24,7 +26,11 @@ import {
   Truck, 
   Users, 
   MapPin, 
-  Scale 
+  Scale,
+  ShieldAlert,
+  Sparkles,
+  ArrowRight,
+  Layers
 } from 'lucide-react';
 
 export const AdminOverview: React.FC = () => {
@@ -110,14 +116,38 @@ export const AdminOverview: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Overview Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Municipal Governance & KPI Analytics
-        </h1>
-        <p className="text-xs text-muted-foreground">
-          Real-time civic operational telemetry derived client-side from live BBMP reports.
-        </p>
+      {/* Overview Header & Operations Quick Actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-linear-to-r from-primary/10 via-primary/5 to-transparent border border-primary/20">
+        <div>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/15 text-primary text-xs font-bold mb-2">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Head of Operations Command Center</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+            Municipal Operational Governance
+          </h1>
+          <p className="text-xs text-muted-foreground mt-1 max-w-xl">
+            Authoritative municipal command: Triage citizen complaints, dispatch drivers directly, and audit photographic collection proofs.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link to="/admin/triage">
+            <Button size="sm" className="gap-2 font-bold shadow-md shadow-primary/20">
+              <ShieldAlert className="w-4 h-4" /> Triage & Dispatch
+            </Button>
+          </Link>
+          <Link to="/admin/verification">
+            <Button size="sm" variant="outline" className="gap-2 font-semibold">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Audit Proofs
+            </Button>
+          </Link>
+          <Link to="/admin/reports">
+            <Button size="sm" variant="outline" className="gap-2 font-semibold">
+              <Layers className="w-4 h-4" /> Explorer
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -131,7 +161,7 @@ export const AdminOverview: React.FC = () => {
         <StatCard
           title="Cleaned & Resolved"
           value={resolvedReports}
-          subtitle="Audit verified"
+          subtitle="Operations verified"
           icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />}
           trend={{ value: '92% SLA', positive: true }}
         />
@@ -142,9 +172,9 @@ export const AdminOverview: React.FC = () => {
           icon={<Truck className="w-5 h-5 text-blue-600" />}
         />
         <StatCard
-          title="Active Workforce"
+          title="Active Field Fleet"
           value={activeWorkers}
-          subtitle="Drivers & supervisors"
+          subtitle="Active drivers & fleet"
           icon={<Users className="w-5 h-5 text-purple-600" />}
         />
       </div>

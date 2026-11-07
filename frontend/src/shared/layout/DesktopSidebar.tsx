@@ -33,14 +33,15 @@ export const DesktopSidebar: React.FC = () => {
       { to: '/driver', label: 'Route Dashboard', icon: <Truck className="w-4 h-4" />, end: true },
     ],
     supervisor: [
-      { to: '/supervisor', label: 'Ward Overview', icon: <Home className="w-4 h-4" />, end: true },
-      { to: '/supervisor/reports', label: 'Report Triage', icon: <ShieldAlert className="w-4 h-4" /> },
-      { to: '/supervisor/verification', label: 'Verification Queue', icon: <CheckCircle className="w-4 h-4" /> },
+      { to: '/admin', label: 'Operations Center', icon: <BarChart3 className="w-4 h-4" />, end: true },
+      { to: '/admin/triage', label: 'Triage & Dispatch', icon: <ShieldAlert className="w-4 h-4" /> },
+      { to: '/admin/verification', label: 'Driver Proof Audit', icon: <CheckCircle className="w-4 h-4" /> },
     ],
     admin: [
-      { to: '/admin', label: 'Overview & Analytics', icon: <BarChart3 className="w-4 h-4" />, end: true },
-      { to: '/admin/workers', label: 'Workers Roster', icon: <Users className="w-4 h-4" /> },
-      { to: '/admin/wards', label: 'Supervisor Ward Matrix', icon: <Map className="w-4 h-4" /> },
+      { to: '/admin', label: 'Operations Command', icon: <BarChart3 className="w-4 h-4" />, end: true },
+      { to: '/admin/triage', label: 'Triage & Dispatch', icon: <ShieldAlert className="w-4 h-4" /> },
+      { to: '/admin/verification', label: 'Driver Proof Audit', icon: <CheckCircle className="w-4 h-4" /> },
+      { to: '/admin/workers', label: 'Workforce & Fleet', icon: <Users className="w-4 h-4" /> },
       { to: '/admin/reports', label: 'Reports Explorer', icon: <Layers className="w-4 h-4" /> },
     ],
   };

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getWards, getCategories, getReports, getPublicStats } from '@/lib/api';
+import { getWards, getCategories, getPublicReportsFeed, getPublicStats } from '@/lib/api';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { MapView } from '@/shared/components/MapView';
 import { StatCard } from '@/shared/components/StatCard';
 import { Button } from '@/shared/ui/Button';
+import { Input } from '@/shared/ui/Input';
 import { Card } from '@/shared/ui/Card';
 import { 
   Trash2, 
@@ -15,63 +16,76 @@ import {
   MapPin, 
   ArrowRight, 
   Camera, 
-  Users, 
   Sparkles,
-  Scale 
+  Scale,
+  Search,
+  Check,
+  FileText,
+  Clock,
+  Eye
 } from 'lucide-react';
 
 export const LandingPage: React.FC = () => {
+  const navigate = useNavigate();
   const { isSignedIn, role } = useAuth();
   const [activeTab, setActiveTab] = useState<'workflow' | 'coverage' | 'categories'>('workflow');
+  const [ticketSearch, setTicketSearch] = useState<string>('');
 
   const { data: wards = [] } = useQuery({ queryKey: ['wards'], queryFn: getWards });
   const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: getCategories });
   const { data: publicStats } = useQuery({ queryKey: ['public-stats'], queryFn: getPublicStats });
   const { data: reportsData } = useQuery({
-    queryKey: ['reports-public'],
-    queryFn: () => getReports({ limit: 40 }),
+    queryKey: ['reports-public-feed-recent'],
+    queryFn: () => getPublicReportsFeed({ limit: 30 }),
   });
 
   const reports = reportsData?.items || [];
   const mapMarkers = reports.slice(0, 25).map((r) => ({
     id: r.id,
-    latitude: r.latitude,
-    longitude: r.longitude,
+    latitude: typeof r.latitude === 'number' ? r.latitude : parseFloat(String(r.latitude)) || 12.9716,
+    longitude: typeof r.longitude === 'number' ? r.longitude : parseFloat(String(r.longitude)) || 77.5946,
     title: r.address_description,
     category: r.category_name,
     color: r.category_color,
     status: r.status,
   }));
 
+  const handleTrackSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (ticketSearch.trim()) {
+      navigate(`/track/${encodeURIComponent(ticketSearch.trim())}`);
+    }
+  };
+
   const steps = [
     {
       num: '01',
-      title: 'Citizen Reports',
-      desc: 'Resident snaps a geotagged photo, selects the waste category, and logs the incident.',
+      title: 'Public Citizen Report',
+      desc: 'Anyone can submit a complaint anonymously with a geotagged photo, category, and location without logging in.',
       icon: <Camera className="w-5 h-5 text-emerald-600" />,
     },
     {
       num: '02',
-      title: 'Supervisor Triage',
-      desc: 'Ward supervisor verifies the incident or rejects non-conforming issues with written reason.',
+      title: 'Head of Operations Triage',
+      desc: 'Admin verifies authenticity, checks municipal jurisdiction, and authorizes field dispatch.',
       icon: <ShieldCheck className="w-5 h-5 text-sky-600" />,
     },
     {
       num: '03',
       title: 'Driver Dispatched',
-      desc: 'Verified tickets are assigned to a compaction truck or auto tipper driver with turn-by-turn route.',
+      desc: 'Admin dispatches the ticket directly to the designated compaction truck or auto tipper driver.',
       icon: <Truck className="w-5 h-5 text-indigo-600" />,
     },
     {
       num: '04',
-      title: 'Photographic Proof',
-      desc: 'Driver clears the location, records waste weight in kg, and uploads clean perimeter proof.',
+      title: 'Photographic Proof & Weight',
+      desc: 'Driver clears the site, records payload weight in kg, and uploads clean perimeter evidence directly to Admin.',
       icon: <Scale className="w-5 h-5 text-purple-600" />,
     },
     {
       num: '05',
-      title: 'Supervisor Sign-off',
-      desc: 'Supervisor inspects before vs. after proof photos side-by-side to mark ticket Resolved.',
+      title: 'Operations Head Sign-off',
+      desc: 'Admin verifies before vs. after proof photos side-by-side to mark ticket Resolved and notify the citizen.',
       icon: <CheckCircle2 className="w-5 h-5 text-emerald-600" />,
     },
   ];
@@ -79,8 +93,8 @@ export const LandingPage: React.FC = () => {
   return (
     <div className="space-y-14 py-2">
       {/* Hero Section */}
-      <section className="relative overflow-hidden rounded-3xl bg-linear-to-b from-primary/10 via-primary/5 to-transparent border border-primary/20 p-8 sm:p-12 lg:p-16 text-center">
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 text-primary text-xs font-semibold mb-6">
+      <section className="relative overflow-hidden rounded-3xl bg-linear-to-b from-primary/15 via-primary/5 to-transparent border border-primary/20 p-8 sm:p-12 lg:p-16 text-center">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 text-primary text-xs font-semibold mb-6">
           <Sparkles className="w-4 h-4" />
           <span>Bruhat Bengaluru Mahanagara Palike • Civic Monitoring Ops</span>
         </div>
@@ -91,31 +105,50 @@ export const LandingPage: React.FC = () => {
         </h1>
 
         <p className="mt-5 text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-          From citizen geotagged reporting to supervisor verification and photographic proof of collection. 
-          Zero ghost pickups, zero unserviced bins.
+          Public reporting with zero login friction. Every complaint is tracked live from citizen submission
+          to Head of Operations triage, driver proof verification, and stage completion alerts.
         </p>
 
+        {/* Hero Quick Action Buttons */}
         <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-          {isSignedIn && role ? (
+          <Link to="/report">
+            <Button size="lg" className="shadow-lg shadow-primary/25 gap-2 text-base font-bold bg-primary hover:bg-primary/90">
+              <Camera className="w-5 h-5" /> Report Waste (No Login Required)
+            </Button>
+          </Link>
+          <Link to="/feed">
+            <Button size="lg" variant="outline" className="gap-2 text-base font-semibold">
+              <FileText className="w-5 h-5" /> Live Complaints Feed
+            </Button>
+          </Link>
+          {isSignedIn && role && (
             <Link to={`/${role}`}>
-              <Button size="lg" className="shadow-lg shadow-primary/25 gap-2 text-base font-bold">
-                Go to My Dashboard <ArrowRight className="w-5 h-5" />
+              <Button size="lg" variant="secondary" className="gap-2 text-base font-bold">
+                Staff Portal ({role}) <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>
-          ) : (
-            <>
-              <Link to="/sign-in">
-                <Button size="lg" className="shadow-lg shadow-primary/25 gap-2 text-base font-bold">
-                  <Camera className="w-5 h-5" /> Report Waste Issue
-                </Button>
-              </Link>
-              <Link to="/sign-up">
-                <Button size="lg" variant="outline" className="gap-2 text-base font-semibold">
-                  Create Citizen Account
-                </Button>
-              </Link>
-            </>
           )}
+        </div>
+
+        {/* Instant Ticket Lookup Box */}
+        <div className="mt-10 max-w-xl mx-auto bg-card/90 backdrop-blur-md p-3 sm:p-4 rounded-2xl border border-primary/20 shadow-lg">
+          <form onSubmit={handleTrackSubmit} className="flex flex-col sm:flex-row items-center gap-2">
+            <div className="relative flex-1 w-full">
+              <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Input
+                value={ticketSearch}
+                onChange={(e) => setTicketSearch(e.target.value)}
+                placeholder="Track Ticket ID (e.g. REP-20261107-B749E0A9)..."
+                className="pl-10 font-mono text-xs sm:text-sm bg-background border-border/80"
+              />
+            </div>
+            <Button type="submit" className="w-full sm:w-auto font-bold gap-1.5 shrink-0">
+              Track Live <ArrowRight className="w-4 h-4" />
+            </Button>
+          </form>
+          <p className="text-[11px] text-muted-foreground text-left sm:text-center mt-2 px-1">
+            Check real-time clearance status, stage notifications, and driver proof photos
+          </p>
         </div>
 
         {/* Live Municipal Stats Counter (From GET /api/v1/public/stats) */}
@@ -246,12 +279,15 @@ export const LandingPage: React.FC = () => {
         <Trash2 className="w-10 h-10 text-primary mb-3" />
         <h2 className="text-xl font-bold text-foreground">Civic Governance with Zero Discretionary Gaps</h2>
         <p className="text-xs text-muted-foreground max-w-xl mt-1.5 mb-6">
-          Every report state transition is audited. Drivers submit proof photos and payload weights, 
-          and supervisors cannot reject without recording mandatory justification.
+          Every report state transition is audited. Drivers submit proof photos and payload weights directly to 
+          the Head of Operations. Zero ghost pickups, zero unverifiable cleanups.
         </p>
         <div className="flex flex-wrap justify-center gap-3">
-          <Link to="/how-it-works">
-            <Button variant="outline">Learn How It Works</Button>
+          <Link to="/report">
+            <Button className="font-bold">File Public Report</Button>
+          </Link>
+          <Link to="/feed">
+            <Button variant="outline">Browse Live Feed</Button>
           </Link>
           <Link to="/wards">
             <Button variant="outline">Browse Municipal Wards</Button>

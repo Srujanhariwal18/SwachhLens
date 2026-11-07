@@ -54,21 +54,26 @@ export const Navbar: React.FC = () => {
   // Derive simple page title from pathname
   const getPageTitle = (): string => {
     const path = location.pathname;
-    if (path === '/citizen') return 'Citizen Dashboard';
+    if (path === '/report') return 'Public Waste Reporting';
+    if (path.startsWith('/track')) return 'Public Live Complaint Tracker';
+    if (path === '/feed' || path === '/complaints') return 'Public Complaints & Cleanups Feed';
+    if (path === '/citizen') return 'Public Complaints Feed';
     if (path === '/citizen/report') return 'Report Waste Incident';
-    if (path === '/citizen/reports') return 'My Reports';
-    if (path.startsWith('/citizen/reports/')) return 'Report Details';
+    if (path === '/citizen/reports') return 'Public Complaints Feed';
+    if (path.startsWith('/citizen/reports/')) return 'Complaint Live Tracker';
     if (path === '/citizen/profile') return 'Resident Profile';
     if (path === '/driver') return 'Driver Route Dashboard';
     if (path.startsWith('/driver/assignments/')) return 'Stop Assignment';
-    if (path === '/supervisor') return 'Ward Supervision Overview';
+    if (path === '/supervisor') return 'Operations Command Center';
     if (path === '/supervisor/reports') return 'Report Triage & Dispatch';
     if (path === '/supervisor/verification') return 'Proof Verification Queue';
-    if (path === '/admin') return 'Municipal Governance KPIs';
-    if (path === '/admin/workers') return 'Workforce Directory';
+    if (path === '/admin') return 'Head of Operations Command Center';
+    if (path === '/admin/triage') return 'Operations Triage & Dispatch';
+    if (path === '/admin/verification') return 'Driver Proof Verification Queue';
+    if (path === '/admin/workers') return 'Workforce & Fleet Roster';
     if (path === '/admin/wards') return 'Supervisor Ward Allocations';
-    if (path === '/admin/reports') return 'System Reports Explorer';
-    return 'Civic Operations';
+    if (path === '/admin/reports') return 'System Reports & Audit Explorer';
+    return 'Municipal Civic Operations';
   };
 
   return (

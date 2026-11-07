@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getDriverAssignment, startAssignment, completeAssignment } from '@/lib/api';
+import { getAssignment, startAssignment, completeAssignment } from '@/lib/api';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { MapView } from '@/shared/components/MapView';
@@ -36,13 +36,13 @@ export const AssignmentDetail: React.FC = () => {
   const [proofNotes, setProofNotes] = useState<string>('Perimeter swept clean and bins disinfected.');
 
   const { data: asg, isLoading, error } = useQuery({
-    queryKey: ['driver-assignment', id, user?.id],
-    queryFn: () => getDriverAssignment(id!, user?.id),
+    queryKey: ['driver-assignment', id],
+    queryFn: () => getAssignment(id!),
     enabled: !!id,
   });
 
   const startMutation = useMutation({
-    mutationFn: () => startAssignment(asg!.id, user?.id),
+    mutationFn: () => startAssignment(asg!.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['driver-dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['driver-assignment', id] });
@@ -51,10 +51,10 @@ export const AssignmentDetail: React.FC = () => {
 
   const completeMutation = useMutation({
     mutationFn: () =>
-      completeAssignment(asg!.id, user?.id || '0ebceab7-63da-40d1-a3ee-d72e3b7c07d3', {
+      completeAssignment(asg!.id, {
         after_photo_url: proofPhoto || generateProofPhotoSvg(asg!.report_number, proofNotes),
-        collected_weight_kg: Number(weightKg) || 150,
-        notes: proofNotes,
+        weight_collected_kg: Number(weightKg) || 150,
+        driver_notes: proofNotes,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['driver-dashboard'] });
@@ -118,12 +118,12 @@ export const AssignmentDetail: React.FC = () => {
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-6 h-6 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
             <div>
-              <h3 className="text-base font-bold">REMEDIATION REQUIRED: Supervisor Rejected Previous Proof</h3>
+              <h3 className="text-base font-bold">REMEDIATION REQUIRED: Head of Operations Rejected Previous Proof</h3>
               <p className="text-xs font-semibold mt-1 text-rose-800 dark:text-rose-300">
                 Reason given: "{asg.rejection_reason}"
               </p>
               <p className="text-xs text-rose-700 dark:text-rose-400 mt-2">
-                Please re-clean the perimeter curb and submit a new, clear proof photograph.
+                Please re-clean the perimeter curb and submit a new, clear proof photograph directly to Operations.
               </p>
             </div>
           </div>
@@ -201,7 +201,7 @@ export const AssignmentDetail: React.FC = () => {
           <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto mb-2" />
           <h3 className="text-lg font-bold text-foreground">Collection Proof Uploaded</h3>
           <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-            Your cleanup proof and recorded weight have been submitted to the ward supervisor queue for audit and approval.
+            Your cleanup proof and recorded weight have been submitted directly to the Head of Operations for audit and approval.
           </p>
         </Card>
       )}

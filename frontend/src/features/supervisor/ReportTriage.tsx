@@ -49,9 +49,12 @@ export const ReportTriage: React.FC = () => {
   const [dispatchNotes, setDispatchNotes] = useState<string>('Standard morning compactor pickup.');
 
   const { data: wards = [] } = useQuery({ queryKey: ['wards'], queryFn: getWards });
-  const assignedWards = wards.filter(
-    (w) => user?.assigned_ward_ids?.includes(w.id) || w.id === user?.ward_id
-  );
+  const assignedWards =
+    user?.role === 'admin'
+      ? wards
+      : wards.filter(
+          (w) => user?.assigned_ward_ids?.includes(w.id) || w.id === user?.ward_id
+        );
   const currentWardId = activeWardId || assignedWards[0]?.id;
 
   const { data: workers = [] } = useQuery({
@@ -143,10 +146,10 @@ export const ReportTriage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Ward Report Triage & Dispatch
+            Municipal Report Triage & Driver Dispatch
           </h1>
           <p className="text-xs text-muted-foreground">
-            Verify citizen reports or assign verified reports to sanitation vehicle drivers.
+            Head of Operations triage: Verify citizen reports, authorize municipal cleanup, and dispatch directly to sanitation drivers.
           </p>
         </div>
 

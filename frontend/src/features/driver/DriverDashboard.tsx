@@ -9,6 +9,7 @@ import { EmptyState } from '@/shared/components/EmptyState';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { formatDate } from '@/lib/utils';
+import { CollectionAssignment } from '@/types';
 import { 
   Truck, 
   MapPin, 
@@ -25,16 +26,21 @@ export const DriverDashboard: React.FC = () => {
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['driver-dashboard', user?.id],
-    queryFn: () => getDriverDashboard(user?.id),
+    queryFn: () => getDriverDashboard(),
     enabled: !!user?.id,
   });
 
-  const summary = data?.summary || { total_assigned: 0, in_progress: 0, completed_today: 0 };
-  const allAssignments = data?.assignments || [];
+  const allAssignments: CollectionAssignment[] = data?.assigned_stops || [];
 
-  const todoAssignments = allAssignments.filter((a) => a.status === 'assigned');
-  const inProgressAssignments = allAssignments.filter((a) => a.status === 'in_progress');
-  const completedAssignments = allAssignments.filter((a) => a.status === 'completed' || a.status === 'verified');
+  const todoAssignments = allAssignments.filter((a: CollectionAssignment) => a.status === 'assigned');
+  const inProgressAssignments = allAssignments.filter((a: CollectionAssignment) => a.status === 'in_progress');
+  const completedAssignments = allAssignments.filter((a: CollectionAssignment) => a.status === 'completed' || a.status === 'verified');
+
+  const summary = {
+    total_assigned: allAssignments.length,
+    in_progress: inProgressAssignments.length,
+    completed_today: data?.completed_today_count ?? 0,
+  };
 
   const currentList =
     activeTab === 'todo'
@@ -50,7 +56,7 @@ export const DriverDashboard: React.FC = () => {
         <div className="flex items-center justify-between">
           <div>
             <span className="text-[11px] uppercase font-mono font-bold tracking-wider text-blue-200">
-              Sanitation Fleet Driver
+              Sanitation Fleet Driver • Direct Operations Command
             </span>
             <h1 className="text-2xl font-bold tracking-tight mt-0.5">{user?.name}</h1>
           </div>
@@ -64,7 +70,7 @@ export const DriverDashboard: React.FC = () => {
             🚛 {user?.vehicle_registration || 'KA-01-EA-1234 (Compactor #04)'}
           </span>
           <span className="text-blue-100">
-            📍 {user?.ward_name || 'Ward 151 - Koramangala'}
+            📍 Reporting directly to Head of Operations
           </span>
         </div>
       </div>
@@ -165,7 +171,7 @@ export const DriverDashboard: React.FC = () => {
                 {hasRejection && (
                   <div className="px-4 py-2 bg-rose-500 text-white text-xs font-semibold flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5" /> SUPERVISOR REJECTED - RETRY REQUIRED
+                      <AlertTriangle className="w-3.5 h-3.5" /> OPERATIONS HEAD REJECTED - RETRY REQUIRED
                     </span>
                     <span className="text-[10px] uppercase font-mono">Action Needed</span>
                   </div>
@@ -205,7 +211,7 @@ export const DriverDashboard: React.FC = () => {
                   {/* Rejection Feedback Quote */}
                   {asg.rejection_reason && (
                     <div className="p-2.5 rounded-lg bg-rose-100/70 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-xs text-rose-900 dark:text-rose-200">
-                      <strong>Supervisor Note:</strong> {asg.rejection_reason}
+                      <strong>Operations Head Note:</strong> {asg.rejection_reason}
                     </div>
                   )}
 

@@ -59,8 +59,10 @@ export interface WasteReport {
   priority: Priority;
   status: ReportStatus;
   rejection_reason?: string | null;
-  reporter_id: string;
+  reporter_id?: string | null;
   reporter_name?: string;
+  reporter_email?: string | null;
+  reporter_phone?: string | null;
   created_at: string;
   updated_at: string;
   assignment_id?: string | null;

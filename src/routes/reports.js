@@ -38,7 +38,7 @@ const authSyncLimiter = createRateLimiter({
   message: 'Too many profile sync attempts. Please slow down.',
 });
 
-// Centralized authentication on all report endpoints
+// Centralized authentication on all standard report endpoints
 router.use(requireAuth);
 
 router.get('/me', getCurrentProfile);

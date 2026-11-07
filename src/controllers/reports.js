@@ -704,13 +704,13 @@ export async function getReportById(req, res, next) {
     const report = result.rows[0];
 
     // Authorization checks
-    if (actor.role === 'citizen') {
+    if (actor && actor.role === 'citizen') {
       if (process.env.NODE_ENV === 'production' && report.reporter_id !== actor.id) {
         const err = new Error('Forbidden. You can only view your own waste reports.');
         err.statusCode = 403;
         return next(err);
       }
-    } else if (actor.role === 'driver') {
+    } else if (actor && actor.role === 'driver') {
       const assignmentCheck = await query(
         'SELECT id FROM collection_assignments WHERE report_id = $1 AND driver_id = $2',
         [id, actor.id]
@@ -720,7 +720,7 @@ export async function getReportById(req, res, next) {
         err.statusCode = 403;
         return next(err);
       }
-    } else if (actor.role === 'supervisor') {
+    } else if (actor && actor.role === 'supervisor') {
       const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
       if (!supervisorWards.includes(report.ward_id)) {
         const err = new Error('Forbidden. You are not authorized for this ward.');
@@ -730,7 +730,7 @@ export async function getReportById(req, res, next) {
     }
 
     const responseData = { ...report };
-    if (actor.role === 'citizen' || actor.role === 'driver') {
+    if (!actor || actor.role === 'citizen' || actor.role === 'driver') {
       delete responseData.reporter_id;
     }
 

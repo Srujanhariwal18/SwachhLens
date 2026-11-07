@@ -32,14 +32,15 @@ export const MobileBottomNav: React.FC = () => {
       { to: '/driver', label: 'Route', icon: <Truck className="w-5 h-5" />, end: true },
     ],
     supervisor: [
-      { to: '/supervisor', label: 'Overview', icon: <Home className="w-5 h-5" />, end: true },
-      { to: '/supervisor/reports', label: 'Triage', icon: <ShieldAlert className="w-5 h-5" /> },
-      { to: '/supervisor/verification', label: 'Verify', icon: <CheckCircle className="w-5 h-5" /> },
+      { to: '/admin', label: 'Command', icon: <BarChart3 className="w-5 h-5" />, end: true },
+      { to: '/admin/triage', label: 'Triage', icon: <ShieldAlert className="w-5 h-5" /> },
+      { to: '/admin/verification', label: 'Verify', icon: <CheckCircle className="w-5 h-5" /> },
     ],
     admin: [
-      { to: '/admin', label: 'Analytics', icon: <BarChart3 className="w-5 h-5" />, end: true },
-      { to: '/admin/workers', label: 'Workers', icon: <Users className="w-5 h-5" /> },
-      { to: '/admin/wards', label: 'Wards', icon: <Map className="w-5 h-5" /> },
+      { to: '/admin', label: 'Command', icon: <BarChart3 className="w-5 h-5" />, end: true },
+      { to: '/admin/triage', label: 'Triage', icon: <ShieldAlert className="w-5 h-5" /> },
+      { to: '/admin/verification', label: 'Audit', icon: <CheckCircle className="w-5 h-5" /> },
+      { to: '/admin/workers', label: 'Fleet', icon: <Users className="w-5 h-5" /> },
       { to: '/admin/reports', label: 'Reports', icon: <Layers className="w-5 h-5" /> },
     ],
   };

@@ -20,6 +20,15 @@ const HowItWorksPage = lazy(() =>
 const DesignSystemPage = lazy(() =>
   import('@/features/design-system/DesignSystemPage').then((m) => ({ default: m.DesignSystemPage }))
 );
+const PublicReportWizard = lazy(() =>
+  import('@/features/public/PublicReportWizard').then((m) => ({ default: m.PublicReportWizard }))
+);
+const PublicTracker = lazy(() =>
+  import('@/features/public/PublicTracker').then((m) => ({ default: m.PublicTracker }))
+);
+const PublicFeedPage = lazy(() =>
+  import('@/features/public/PublicFeedPage').then((m) => ({ default: m.PublicFeedPage }))
+);
 
 // Auth Views
 const SignInPage = lazy(() =>
@@ -101,6 +110,11 @@ export const AppRoutes: React.FC = () => {
         <Route element={<AppShell />}>
           {/* Public Routes (No Authentication Required) */}
           <Route path="/" element={<LandingPage />} />
+          <Route path="/report" element={<PublicReportWizard />} />
+          <Route path="/track" element={<PublicTracker />} />
+          <Route path="/track/:identifier" element={<PublicTracker />} />
+          <Route path="/feed" element={<PublicFeedPage />} />
+          <Route path="/complaints" element={<PublicFeedPage />} />
           <Route path="/design-system" element={<DesignSystemPage />} />
           <Route path="/wards" element={<WardsPublicPage />} />
           <Route path="/categories" element={<CategoriesPublicPage />} />
@@ -110,39 +124,11 @@ export const AppRoutes: React.FC = () => {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/inactive-account" element={<InactiveAccountPage />} />
 
-          {/* Citizen Routes */}
-          <Route
-            path="/citizen"
-            element={
-              <RouteGuard allowedRoles={['citizen', 'admin']}>
-                <CitizenHome />
-              </RouteGuard>
-            }
-          />
-          <Route
-            path="/citizen/report"
-            element={
-              <RouteGuard allowedRoles={['citizen', 'admin']}>
-                <ReportWizard />
-              </RouteGuard>
-            }
-          />
-          <Route
-            path="/citizen/reports"
-            element={
-              <RouteGuard allowedRoles={['citizen', 'admin']}>
-                <MyReports />
-              </RouteGuard>
-            }
-          />
-          <Route
-            path="/citizen/reports/:id"
-            element={
-              <RouteGuard allowedRoles={['citizen', 'supervisor', 'admin']}>
-                <ReportDetail />
-              </RouteGuard>
-            }
-          />
+          {/* Citizen Routes - Redirected to Public Frictionless Views */}
+          <Route path="/citizen" element={<Navigate to="/feed" replace />} />
+          <Route path="/citizen/report" element={<PublicReportWizard />} />
+          <Route path="/citizen/reports" element={<PublicFeedPage />} />
+          <Route path="/citizen/reports/:id" element={<PublicTracker />} />
           <Route
             path="/citizen/profile"
             element={
@@ -170,46 +156,34 @@ export const AppRoutes: React.FC = () => {
             }
           />
 
-          {/* Supervisor Routes */}
-          <Route
-            path="/supervisor"
-            element={
-              <RouteGuard allowedRoles={['supervisor', 'admin']}>
-                <SupervisorOverview />
-              </RouteGuard>
-            }
-          />
-          <Route
-            path="/supervisor/reports"
-            element={
-              <RouteGuard allowedRoles={['supervisor', 'admin']}>
-                <ReportTriage />
-              </RouteGuard>
-            }
-          />
-          <Route
-            path="/supervisor/reports/:id"
-            element={
-              <RouteGuard allowedRoles={['supervisor', 'admin']}>
-                <ReportDetail />
-              </RouteGuard>
-            }
-          />
-          <Route
-            path="/supervisor/verification"
-            element={
-              <RouteGuard allowedRoles={['supervisor', 'admin']}>
-                <VerificationQueue />
-              </RouteGuard>
-            }
-          />
+          {/* Supervisor Legacy Routes - Direct to Admin Operations Head */}
+          <Route path="/supervisor" element={<Navigate to="/admin" replace />} />
+          <Route path="/supervisor/reports" element={<Navigate to="/admin/triage" replace />} />
+          <Route path="/supervisor/verification" element={<Navigate to="/admin/verification" replace />} />
+          <Route path="/supervisor/reports/:id" element={<Navigate to="/admin/reports" replace />} />
 
-          {/* Admin Routes */}
+          {/* Admin Routes (Head of Operations) */}
           <Route
             path="/admin"
             element={
               <RouteGuard allowedRoles={['admin']}>
                 <AdminOverview />
+              </RouteGuard>
+            }
+          />
+          <Route
+            path="/admin/triage"
+            element={
+              <RouteGuard allowedRoles={['admin']}>
+                <ReportTriage />
+              </RouteGuard>
+            }
+          />
+          <Route
+            path="/admin/verification"
+            element={
+              <RouteGuard allowedRoles={['admin']}>
+                <VerificationQueue />
               </RouteGuard>
             }
           />

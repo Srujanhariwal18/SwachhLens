@@ -30,16 +30,27 @@ export const VerificationQueue: React.FC = () => {
   const [supervisorNotes, setSupervisorNotes] = useState<string>('');
 
   const { data: records = [], isLoading } = useQuery({
-    queryKey: ['pending-verifications', user?.assigned_ward_ids],
-    queryFn: () => getPendingVerifications(user?.assigned_ward_ids || []),
+    queryKey: ['pending-verifications', user?.role, user?.assigned_ward_ids],
+    queryFn: () => {
+      if (user?.role === 'admin') {
+        return getPendingVerifications();
+      }
+      return getPendingVerifications(
+        user?.assigned_ward_ids && user.assigned_ward_ids.length > 0
+          ? user.assigned_ward_ids
+          : undefined
+      );
+    },
   });
 
   const approveMutation = useMutation({
-    mutationFn: (recordId: string) => approveVerification(recordId, supervisorNotes || 'Verified clean and resolved.'),
+    mutationFn: (recordId: string) =>
+      approveVerification(recordId, supervisorNotes || 'Verified clean and resolved by Head of Operations.'),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pending-verifications'] });
       queryClient.invalidateQueries({ queryKey: ['supervisor-reports'] });
       queryClient.invalidateQueries({ queryKey: ['triage-reports'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-reports-overview'] });
       setSelectedRecord(null);
     },
   });
@@ -70,10 +81,10 @@ export const VerificationQueue: React.FC = () => {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Collection Proof Verification Queue
+          Driver Proof Verification Queue
         </h1>
         <p className="text-xs text-muted-foreground">
-          Compare driver after-cleanup photographs against citizen original reports. Approve clean clearance or reject with mandatory reasons.
+          Direct verification by Head of Operations: Compare field driver cleanup photographs and recorded waste tonnage against citizen reports. Grant final resolution sign-off or reject with mandatory remediation notes.
         </p>
       </div>
 
@@ -86,8 +97,8 @@ export const VerificationQueue: React.FC = () => {
       ) : records.length === 0 ? (
         <EmptyState
           icon={<ShieldCheck className="w-10 h-10 text-emerald-600" />}
-          title="All Proofs Verified"
-          description="There are no pending collection proof submissions awaiting supervisor audit in your assigned wards."
+          title="All Driver Proofs Verified"
+          description="There are no pending collection proof submissions awaiting Head of Operations audit."
         />
       ) : (
         <div className="space-y-6">

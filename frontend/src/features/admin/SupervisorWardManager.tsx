@@ -212,7 +212,7 @@ export const SupervisorWardManager: React.FC = () => {
               </h3>
             </div>
             <div className="mt-3 divide-y divide-border/60 max-h-60 overflow-y-auto">
-              {auditRecords.map((rec) => (
+              {(auditRecords as any[]).map((rec: any) => (
                 <div key={rec.id} className="py-2.5 text-xs flex items-center justify-between">
                   <div>
                     <span className="font-bold text-foreground">{rec.supervisor_name}</span>

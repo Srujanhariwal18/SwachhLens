@@ -1,7 +1,27 @@
 import { Router } from 'express';
-import { query } from '../config/database.js';
+import crypto from 'crypto';
+import { query, withTransaction } from '../config/database.js';
+import { createRateLimiter } from '../middlewares/rateLimiter.js';
 
 const router = Router();
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isValidUUID(id) {
+  return typeof id === 'string' && UUID_REGEX.test(id.trim());
+}
+
+function generateReportNumber() {
+  const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const randHex = crypto.randomBytes(4).toString('hex').toUpperCase();
+  return `REP-${dateStr}-${randHex}`;
+}
+
+const publicReportLimiter = createRateLimiter({
+  windowMs: 60000,
+  max: 30,
+  keyPrefix: 'pub_rep_post',
+  message: 'Too many complaints submitted. Please wait before submitting more.',
+});
 
 /**
  * GET /api/v1/public/stats
@@ -52,5 +72,416 @@ router.get('/stats', async (req, res, next) => {
   }
 });
 
-export default router;
+/**
+ * POST /api/v1/public/reports
+ * Public citizen waste report submission (Zero authentication required)
+ */
+router.post('/reports', publicReportLimiter, async (req, res, next) => {
+  try {
+    const {
+      ward_id,
+      category_id,
+      latitude,
+      longitude,
+      address_description,
+      description,
+      photo_url,
+      priority = 'medium',
+      reporter_name,
+      reporter_email,
+      reporter_phone,
+    } = req.body || {};
 
+    // 1. Validate ward_id
+    if (!ward_id || !isValidUUID(ward_id)) {
+      const err = new Error('ward_id is required and must be a valid UUID.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    // Verify ward exists
+    const wardCheck = await query('SELECT id, name FROM wards WHERE id = $1', [ward_id]);
+    if (wardCheck.rows.length === 0) {
+      const err = new Error('Ward not found.');
+      err.statusCode = 404;
+      return next(err);
+    }
+
+    // 2. Validate coordinates
+    const lat = typeof latitude === 'number' ? latitude : parseFloat(latitude);
+    if (Number.isNaN(lat) || lat < -90.0 || lat > 90.0) {
+      const err = new Error('latitude is required and must be between -90.0 and 90.0.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const lon = typeof longitude === 'number' ? longitude : parseFloat(longitude);
+    if (Number.isNaN(lon) || lon < -180.0 || lon > 180.0) {
+      const err = new Error('longitude is required and must be between -180.0 and 180.0.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    // 3. Validate strings
+    if (typeof address_description !== 'string' || address_description.trim().length === 0) {
+      const err = new Error('address_description is required.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    if (typeof description !== 'string' || description.trim().length === 0) {
+      const err = new Error('description is required.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    // 4. Validate category_id if provided
+    let verifiedCategoryId = null;
+    if (category_id) {
+      if (!isValidUUID(category_id)) {
+        const err = new Error('category_id must be a valid UUID.');
+        err.statusCode = 400;
+        return next(err);
+      }
+      const catCheck = await query('SELECT id FROM waste_categories WHERE id = $1', [category_id]);
+      if (catCheck.rows.length > 0) {
+        verifiedCategoryId = category_id;
+      }
+    }
+
+    const reportNumber = generateReportNumber();
+    const cleanReporterName = reporter_name && typeof reporter_name === 'string' ? reporter_name.trim().slice(0, 255) : 'Resident (Public)';
+    const cleanReporterEmail = reporter_email && typeof reporter_email === 'string' ? reporter_email.trim().slice(0, 255) : null;
+    const cleanReporterPhone = reporter_phone && typeof reporter_phone === 'string' ? reporter_phone.trim().slice(0, 50) : null;
+
+    // Transactionally create report and initial status history
+    const createdReport = await withTransaction(async (client) => {
+      const insertSql = `
+        INSERT INTO waste_reports (
+          report_number,
+          reporter_id,
+          ward_id,
+          category_id,
+          latitude,
+          longitude,
+          address_description,
+          description,
+          photo_url,
+          status,
+          priority,
+          reporter_name,
+          reporter_email,
+          reporter_phone
+        )
+        VALUES ($1, NULL, $2, $3, $4, $5, $6, $7, $8, 'submitted', $9, $10, $11, $12)
+        RETURNING *
+      `;
+
+      const insertResult = await client.query(insertSql, [
+        reportNumber,
+        ward_id,
+        verifiedCategoryId,
+        lat,
+        lon,
+        address_description.trim().slice(0, 500),
+        description.trim().slice(0, 2000),
+        photo_url || null,
+        ['low', 'medium', 'high', 'urgent'].includes(priority) ? priority : 'medium',
+        cleanReporterName,
+        cleanReporterEmail,
+        cleanReporterPhone,
+      ]);
+
+      const report = insertResult.rows[0];
+
+      // Insert initial history
+      await client.query(
+        `INSERT INTO report_status_history (report_id, previous_status, new_status, reason)
+         VALUES ($1, NULL, 'submitted', 'Complaint submitted publicly by resident')`,
+        [report.id]
+      );
+
+      return report;
+    });
+
+    res.status(201).json({
+      status: 'success',
+      data: createdReport,
+      ticket_number: reportNumber,
+      tracking_url: `/track/${reportNumber}`,
+      message: 'Waste complaint submitted successfully. Track live progress using your ticket number.',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /api/v1/public/reports/track/:identifier
+ * Public tracking of a waste report by either UUID or ticket report_number
+ */
+router.get('/reports/track/:identifier', async (req, res, next) => {
+  try {
+    const { identifier } = req.params;
+    if (!identifier || typeof identifier !== 'string') {
+      const err = new Error('Report identifier or ticket number is required.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const cleanId = identifier.trim();
+    const isIdUuid = isValidUUID(cleanId);
+
+    const sql = `
+      SELECT 
+        r.id,
+        r.report_number,
+        r.ward_id,
+        w.name AS ward_name,
+        w.ward_number,
+        r.bin_id,
+        b.bin_code,
+        r.category_id,
+        c.name AS category_name,
+        c.color_code AS category_color,
+        r.latitude,
+        r.longitude,
+        r.address_description,
+        r.description,
+        r.photo_url,
+        r.status,
+        r.priority,
+        r.reporter_name,
+        r.reporter_email,
+        r.resolved_at,
+        r.created_at,
+        r.updated_at,
+        ca.id AS assignment_id,
+        dp.full_name AS driver_name,
+        v.vehicle_number AS vehicle_registration,
+        rec.after_photo_url AS proof_photo_url,
+        rec.weight_collected_kg AS proof_weight_kg,
+        rec.driver_notes AS proof_notes,
+        (
+          SELECT reason 
+          FROM report_status_history 
+          WHERE report_id = r.id AND new_status = 'rejected' 
+          ORDER BY created_at DESC 
+          LIMIT 1
+        ) AS rejection_reason
+      FROM waste_reports r
+      LEFT JOIN wards w ON r.ward_id = w.id
+      LEFT JOIN bins b ON r.bin_id = b.id
+      LEFT JOIN waste_categories c ON r.category_id = c.id
+      LEFT JOIN LATERAL (
+        SELECT id, driver_id, vehicle_id 
+        FROM collection_assignments 
+        WHERE report_id = r.id 
+        ORDER BY created_at DESC 
+        LIMIT 1
+      ) ca ON true
+      LEFT JOIN profiles dp ON ca.driver_id = dp.id
+      LEFT JOIN collection_vehicles v ON ca.vehicle_id = v.id
+      LEFT JOIN collection_records rec ON rec.assignment_id = ca.id
+      WHERE (r.id::text = $1 OR UPPER(r.report_number) = UPPER($1))
+        AND r.deleted_at IS NULL
+    `;
+
+    const result = await query(sql, [cleanId]);
+    if (result.rows.length === 0) {
+      const err = new Error('Waste report not found. Please check your ticket number.');
+      err.statusCode = 404;
+      return next(err);
+    }
+
+    const report = result.rows[0];
+
+    // Fetch chronological status history
+    const historySql = `
+      SELECT 
+        h.id,
+        h.previous_status,
+        h.new_status,
+        h.reason,
+        h.created_at,
+        p.full_name AS changed_by_name,
+        p.role AS changed_by_role
+      FROM report_status_history h
+      LEFT JOIN profiles p ON h.changed_by = p.id
+      WHERE h.report_id = $1
+      ORDER BY h.created_at ASC
+    `;
+    const historyResult = await query(historySql, [report.id]);
+    const history = historyResult.rows;
+
+    // Generate human-readable stage notification events
+    const notifications = [
+      {
+        stage: 'submitted',
+        title: 'Stage 1: Complaint Acknowledged & Registered',
+        message: 'Geotagged waste report logged and registered in the municipal monitoring system.',
+        completed: true,
+        timestamp: report.created_at,
+      },
+      {
+        stage: 'verified',
+        title: 'Stage 2: Verified by Head of Operations',
+        message: ['verified', 'assigned', 'in_progress', 'resolved'].includes(report.status)
+          ? 'Head of Operations (Admin) verified incident location and severity.'
+          : (report.status === 'rejected' ? 'Incident reviewed and rejected by Head of Operations.' : 'Awaiting verification by Head of Operations.'),
+        completed: ['verified', 'assigned', 'in_progress', 'resolved', 'rejected'].includes(report.status),
+        timestamp: history.find((h) => h.new_status === 'verified')?.created_at || null,
+      },
+      {
+        stage: 'assigned',
+        title: 'Stage 3: Sanitation Driver Dispatched',
+        message: report.driver_name
+          ? `Dispatched to Driver ${report.driver_name} (${report.vehicle_registration || 'Fleet Vehicle'}).`
+          : 'Awaiting driver assignment from Head of Operations.',
+        completed: ['assigned', 'in_progress', 'resolved'].includes(report.status) || Boolean(report.driver_name),
+        timestamp: history.find((h) => h.new_status === 'assigned')?.created_at || null,
+      },
+      {
+        stage: 'in_progress',
+        title: 'Stage 4: Collection in Progress',
+        message: ['in_progress', 'resolved'].includes(report.status)
+          ? 'Sanitation driver is actively on site conducting waste clearance.'
+          : 'Driver en route to designated location.',
+        completed: ['in_progress', 'resolved'].includes(report.status),
+        timestamp: history.find((h) => h.new_status === 'in_progress')?.created_at || null,
+      },
+      {
+        stage: 'resolved',
+        title: 'Stage 5: Final Municipal Clearance Verified',
+        message: report.status === 'resolved'
+          ? `Driver completed collection (${report.proof_weight_kg || '0'} kg collected). Head of Operations verified photographic proof and marked ticket as Resolved!`
+          : (report.proof_photo_url ? 'Driver submitted cleanup proof. Awaiting final sign-off by Head of Operations.' : 'Awaiting driver cleanup completion and proof.'),
+        completed: report.status === 'resolved',
+        timestamp: report.resolved_at || history.find((h) => h.new_status === 'resolved')?.created_at || null,
+      },
+    ];
+
+    res.status(200).json({
+      status: 'success',
+      data: {
+        ...report,
+        latitude: parseFloat(report.latitude),
+        longitude: parseFloat(report.longitude),
+        proof_weight_kg: report.proof_weight_kg ? parseFloat(report.proof_weight_kg) : null,
+        history,
+        notifications,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /api/v1/public/reports
+ * Public civic feed of complaints across Bengaluru
+ */
+router.get('/reports', async (req, res, next) => {
+  try {
+    let { page = 1, limit = 20, status, ward_id, category_id, search } = req.query;
+    page = Math.max(1, parseInt(page, 10) || 1);
+    limit = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
+    const offset = (page - 1) * limit;
+
+    const conditions = ['r.deleted_at IS NULL'];
+    const params = [];
+    let idx = 1;
+
+    if (status && status !== 'all') {
+      conditions.push(`r.status = $${idx++}`);
+      params.push(status.trim().toLowerCase());
+    }
+
+    if (ward_id && isValidUUID(ward_id)) {
+      conditions.push(`r.ward_id = $${idx++}`);
+      params.push(ward_id.trim());
+    }
+
+    if (category_id && isValidUUID(category_id)) {
+      conditions.push(`r.category_id = $${idx++}`);
+      params.push(category_id.trim());
+    }
+
+    if (search && typeof search === 'string' && search.trim()) {
+      const q = `%${search.trim().toLowerCase()}%`;
+      conditions.push(`(
+        LOWER(r.report_number) LIKE $${idx} OR 
+        LOWER(r.address_description) LIKE $${idx} OR 
+        LOWER(r.description) LIKE $${idx}
+      )`);
+      params.push(q);
+      idx++;
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const countRes = await query(`SELECT COUNT(*)::int AS total FROM waste_reports r ${whereClause}`, params);
+    const total = countRes.rows[0]?.total || 0;
+
+    const dataSql = `
+      SELECT 
+        r.id,
+        r.report_number,
+        r.ward_id,
+        w.name AS ward_name,
+        r.category_id,
+        c.name AS category_name,
+        c.color_code AS category_color,
+        r.latitude,
+        r.longitude,
+        r.address_description,
+        r.description,
+        r.photo_url,
+        r.status,
+        r.priority,
+        r.created_at,
+        r.resolved_at,
+        dp.full_name AS driver_name,
+        rec.after_photo_url AS proof_photo_url,
+        rec.weight_collected_kg AS proof_weight_kg
+      FROM waste_reports r
+      LEFT JOIN wards w ON r.ward_id = w.id
+      LEFT JOIN waste_categories c ON r.category_id = c.id
+      LEFT JOIN LATERAL (
+        SELECT driver_id, vehicle_id, id 
+        FROM collection_assignments 
+        WHERE report_id = r.id 
+        ORDER BY created_at DESC 
+        LIMIT 1
+      ) ca ON true
+      LEFT JOIN profiles dp ON ca.driver_id = dp.id
+      LEFT JOIN collection_records rec ON rec.assignment_id = ca.id
+      ${whereClause}
+      ORDER BY r.created_at DESC
+      LIMIT $${idx++} OFFSET $${idx++}
+    `;
+
+    const dataRes = await query(dataSql, [...params, limit, offset]);
+    const items = dataRes.rows.map((r) => ({
+      ...r,
+      latitude: parseFloat(r.latitude),
+      longitude: parseFloat(r.longitude),
+      proof_weight_kg: r.proof_weight_kg ? parseFloat(r.proof_weight_kg) : null,
+    }));
+
+    res.status(200).json({
+      status: 'success',
+      data: items,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+export default router;
