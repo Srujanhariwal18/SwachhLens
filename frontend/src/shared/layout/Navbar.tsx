@@ -71,7 +71,6 @@ export const Navbar: React.FC = () => {
     if (path === '/admin/triage') return 'Operations Triage & Dispatch';
     if (path === '/admin/verification') return 'Driver Proof Verification Queue';
     if (path === '/admin/workers') return 'Workforce & Fleet Roster';
-    if (path === '/admin/wards') return 'Supervisor Ward Allocations';
     if (path === '/admin/reports') return 'System Reports & Audit Explorer';
     return 'Municipal Civic Operations';
   };
@@ -117,7 +116,7 @@ export const Navbar: React.FC = () => {
                   <span className="text-[10px] text-primary uppercase font-mono">Real-time</span>
                 </div>
                 <div className="p-2 rounded-lg bg-secondary/50 text-muted-foreground text-[11px]">
-                  🔔 System operational. All ward telemetry and collection proof pipelines are synced.
+                  🔔 System operational. All citywide dispatch and collection proof pipelines are synced.
                 </div>
               </div>
             )}
@@ -154,11 +153,6 @@ export const Navbar: React.FC = () => {
                   <div className="px-3 py-2 border-b border-border text-xs">
                     <p className="font-bold text-foreground truncate">{user.name}</p>
                     <p className="text-[11px] text-muted-foreground truncate">{user.email}</p>
-                    {user.ward_name && (
-                      <p className="text-[10px] font-mono text-primary mt-0.5 truncate">
-                        📍 {user.ward_name}
-                      </p>
-                    )}
                   </div>
 
                   {role === 'citizen' && (

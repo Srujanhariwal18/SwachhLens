@@ -4,8 +4,7 @@ import {
   getReports, 
   updateReportStatus, 
   assignDriver, 
-  getAdminWorkers, 
-  getWards 
+  getAdminWorkers 
 } from '@/lib/api';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { StatusBadge } from '@/shared/components/StatusBadge';
@@ -37,7 +36,7 @@ import {
 } from 'lucide-react';
 
 export const ReportTriage: React.FC = () => {
-  const { user, activeWardId, setActiveWardId } = useAuth();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<'submitted' | 'verified' | 'all'>('submitted');
@@ -58,16 +57,6 @@ export const ReportTriage: React.FC = () => {
   );
   const [dispatchNotes, setDispatchNotes] = useState<string>('Standard morning compactor pickup.');
 
-  const { data: wards = [] } = useQuery({ queryKey: ['wards'], queryFn: getWards });
-  const assignedWards =
-    user?.role === 'admin'
-      ? wards
-      : wards.filter(
-          (w) => user?.assigned_ward_ids?.includes(w.id) || w.id === user?.ward_id
-        );
-  
-  const currentWardId = activeWardId || (user?.role === 'admin' ? 'all' : assignedWards[0]?.id);
-
   const { data: workers = [] } = useQuery({
     queryKey: ['workers'],
     queryFn: getAdminWorkers,
@@ -77,18 +66,13 @@ export const ReportTriage: React.FC = () => {
 
   React.useEffect(() => {
     if (drivers.length > 0 && (!selectedDriverId || !drivers.some((d) => d.id === selectedDriverId))) {
-      const match = drivers.find((d) => d.ward_id === currentWardId) || drivers[0];
-      setSelectedDriverId(match.id);
+      setSelectedDriverId(drivers[0].id);
     }
-  }, [drivers, currentWardId, selectedDriverId]);
+  }, [drivers, selectedDriverId]);
 
   const { data: reportsData, isLoading } = useQuery({
-    queryKey: ['triage-reports', currentWardId],
-    queryFn: () => getReports({ 
-      ward_id: currentWardId && currentWardId !== 'all' ? currentWardId : undefined, 
-      limit: 100 
-    }),
-    enabled: !!currentWardId,
+    queryKey: ['triage-reports'],
+    queryFn: () => getReports({ limit: 100 }),
   });
 
   const reports = reportsData?.items || [];
@@ -134,8 +118,11 @@ export const ReportTriage: React.FC = () => {
   });
 
   const dispatchMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (!selectedReport || !selectedDriverId) throw new Error('Driver and report required');
+      if (selectedReport.status === 'submitted') {
+        await updateReportStatus(selectedReport.id, 'verified', 'Verified for immediate driver assignment by Operations.');
+      }
       return assignDriver(selectedReport.id, selectedDriverId, scheduledDate, dispatchNotes);
     },
     onSuccess: () => {
@@ -171,7 +158,7 @@ export const ReportTriage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header & Ward Filter */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
@@ -180,23 +167,6 @@ export const ReportTriage: React.FC = () => {
           <p className="text-xs text-muted-foreground">
             Head of Operations triage: Inspect incident photos and locations before verification, authorize municipal cleanup, and dispatch directly to sanitation drivers.
           </p>
-        </div>
-
-        {/* Ward Scope Selector */}
-        <div className="w-full sm:w-64">
-          <Select
-            value={currentWardId}
-            onChange={(e) => setActiveWardId(e.target.value)}
-          >
-            {user?.role === 'admin' && (
-              <option value="all">All Wards (City-Wide Operations)</option>
-            )}
-            {assignedWards.map((w) => (
-              <option key={w.id} value={w.id}>
-                Ward {w.ward_number} - {w.name}
-              </option>
-            ))}
-          </Select>
         </div>
       </div>
 
@@ -234,7 +204,7 @@ export const ReportTriage: React.FC = () => {
               : 'text-muted-foreground hover:bg-secondary'
           }`}
         >
-          All Ward Reports ({reports.length})
+          All Incidents ({reports.length})
         </button>
       </div>
 
@@ -249,7 +219,7 @@ export const ReportTriage: React.FC = () => {
         <EmptyState
           icon={<ShieldCheck className="w-8 h-8 text-primary" />}
           title="Triage Queue Clear"
-          description={`No reports found under the "${activeTab}" filter for this ward.`}
+          description={`No reports found under the "${activeTab}" filter.`}
         />
       ) : (
         <div className="grid grid-cols-1 gap-4">
@@ -301,8 +271,6 @@ export const ReportTriage: React.FC = () => {
                         />
                         {r.category_name || 'General Waste'}
                       </span>
-                      <span>•</span>
-                      <span>Ward: {r.ward_name || 'Bangalore'}</span>
                       <span>•</span>
                       <span>{formatDate(r.created_at)}</span>
                     </div>
@@ -423,14 +391,11 @@ export const ReportTriage: React.FC = () => {
               <div className="space-y-3 flex flex-col justify-between text-xs">
                 <Card className="p-3.5 space-y-2">
                   <div className="font-semibold uppercase tracking-wider text-muted-foreground text-[10px]">
-                    Location & Ward Scoping
+                    Geotagged Incident Location
                   </div>
                   <div className="flex items-start gap-1.5 text-foreground font-medium">
                     <MapPin className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                     <span>{inspectingReport.address_description}</span>
-                  </div>
-                  <div className="text-muted-foreground">
-                    <strong>Ward:</strong> {inspectingReport.ward_name || 'Municipal Ward'}
                   </div>
                   <div className="font-mono text-muted-foreground text-[11px]">
                     GPS: {parseCoord(inspectingReport.latitude, 12.9716).toFixed(5)}, {parseCoord(inspectingReport.longitude, 77.5946).toFixed(5)}

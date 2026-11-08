@@ -92,19 +92,24 @@ router.post('/reports', publicReportLimiter, async (req, res, next) => {
       reporter_phone,
     } = req.body || {};
 
-    // 1. Validate ward_id
-    if (!ward_id || !isValidUUID(ward_id)) {
-      const err = new Error('ward_id is required and must be a valid UUID.');
-      err.statusCode = 400;
-      return next(err);
-    }
-
-    // Verify ward exists
-    const wardCheck = await query('SELECT id, name FROM wards WHERE id = $1', [ward_id]);
-    if (wardCheck.rows.length === 0) {
-      const err = new Error('Ward not found.');
-      err.statusCode = 404;
-      return next(err);
+    // 1. Validate / resolve ward_id (defaults to city-wide primary zone)
+    let effectiveWardId = ward_id;
+    if (!effectiveWardId || !isValidUUID(effectiveWardId)) {
+      const defaultWard = await query('SELECT id FROM wards ORDER BY ward_number ASC LIMIT 1');
+      if (defaultWard.rows.length > 0) {
+        effectiveWardId = defaultWard.rows[0].id;
+      } else {
+        const err = new Error('ward_id is required and must be a valid UUID.');
+        err.statusCode = 400;
+        return next(err);
+      }
+    } else {
+      const wardCheck = await query('SELECT id, name FROM wards WHERE id = $1', [effectiveWardId]);
+      if (wardCheck.rows.length === 0) {
+        const err = new Error('Ward not found.');
+        err.statusCode = 404;
+        return next(err);
+      }
     }
 
     // 2. Validate coordinates
@@ -179,7 +184,7 @@ router.post('/reports', publicReportLimiter, async (req, res, next) => {
 
       const insertResult = await client.query(insertSql, [
         reportNumber,
-        ward_id,
+        effectiveWardId,
         verifiedCategoryId,
         lat,
         lon,

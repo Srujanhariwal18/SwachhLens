@@ -116,7 +116,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/feed" element={<PublicFeedPage />} />
           <Route path="/complaints" element={<PublicFeedPage />} />
           <Route path="/design-system" element={<DesignSystemPage />} />
-          <Route path="/wards" element={<WardsPublicPage />} />
+          <Route path="/wards" element={<Navigate to="/feed" replace />} />
           <Route path="/categories" element={<CategoriesPublicPage />} />
           <Route path="/how-it-works" element={<HowItWorksPage />} />
           <Route path="/sign-in" element={<SignInPage />} />
@@ -195,14 +195,7 @@ export const AppRoutes: React.FC = () => {
               </RouteGuard>
             }
           />
-          <Route
-            path="/admin/wards"
-            element={
-              <RouteGuard allowedRoles={['admin']}>
-                <SupervisorWardManager />
-              </RouteGuard>
-            }
-          />
+          <Route path="/admin/wards" element={<Navigate to="/admin" replace />} />
           <Route
             path="/admin/reports"
             element={

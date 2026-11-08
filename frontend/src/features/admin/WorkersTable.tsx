@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getAdminWorkers, createAdminWorker, deleteAdminWorker, getWards } from '@/lib/api';
+import { getAdminWorkers, createAdminWorker, deleteAdminWorker } from '@/lib/api';
 import { Card } from '@/shared/ui/Card';
 import { Input } from '@/shared/ui/Input';
 import { Select } from '@/shared/ui/Select';
@@ -35,15 +35,12 @@ export const WorkersTable: React.FC = () => {
   const [newEmail, setNewEmail] = useState<string>('');
   const [newPhone, setNewPhone] = useState<string>('');
   const [newRole, setNewRole] = useState<'driver' | 'supervisor'>('driver');
-  const [newWardId, setNewWardId] = useState<string>('');
   const [newVehicleReg, setNewVehicleReg] = useState<string>('');
   const [newVehicleType, setNewVehicleType] = useState<string>('compactor');
   const [addError, setAddError] = useState<string>('');
 
   // Delete Worker Confirmation State
   const [workerToDelete, setWorkerToDelete] = useState<Worker | null>(null);
-
-  const { data: wards = [] } = useQuery({ queryKey: ['wards'], queryFn: getWards });
 
   const { data: workers = [], isLoading } = useQuery({
     queryKey: ['admin-workers-table'],
@@ -57,7 +54,6 @@ export const WorkersTable: React.FC = () => {
         email: newEmail,
         phone_number: newPhone || undefined,
         role: newRole,
-        ward_id: newWardId || undefined,
         vehicle_registration: newVehicleReg || undefined,
         vehicle_type: newVehicleType,
       }),
@@ -86,7 +82,6 @@ export const WorkersTable: React.FC = () => {
     setNewEmail('');
     setNewPhone('');
     setNewRole('driver');
-    setNewWardId('');
     setNewVehicleReg('');
     setNewVehicleType('compactor');
     setAddError('');
@@ -94,9 +89,6 @@ export const WorkersTable: React.FC = () => {
 
   const handleOpenAdd = () => {
     resetAddForm();
-    if (wards.length > 0) {
-      setNewWardId(wards[0].id);
-    }
     setShowAddModal(true);
   };
 
@@ -197,7 +189,7 @@ export const WorkersTable: React.FC = () => {
                 <tr>
                   <th className="py-3 px-4">Staff Member</th>
                   <th className="py-3 px-4">Role</th>
-                  <th className="py-3 px-4">Vehicle / Ward Assignment</th>
+                  <th className="py-3 px-4">Assigned Vehicle</th>
                   <th className="py-3 px-4">Contact Info</th>
                   <th className="py-3 px-4 text-center">Completed Stops</th>
                   <th className="py-3 px-4 text-center">Account State</th>
@@ -229,10 +221,9 @@ export const WorkersTable: React.FC = () => {
                         <div className="font-mono text-xs font-semibold text-foreground flex items-center gap-1">
                           <Truck className="w-3.5 h-3.5 text-primary" /> {w.vehicle_registration}
                         </div>
-                      ) : null}
-                      <div className="text-xs text-muted-foreground">
-                        {w.ward_name || (w.assigned_ward_ids && w.assigned_ward_ids.length > 0 ? `${w.assigned_ward_ids.length} Wards Assigned` : 'City-wide')}
-                      </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground italic">Fleet Pool</span>
+                      )}
                     </td>
 
                     <td className="py-3.5 px-4 text-xs">
@@ -289,7 +280,7 @@ export const WorkersTable: React.FC = () => {
         open={showAddModal}
         onOpenChange={setShowAddModal}
         title="Add Field Worker / Driver"
-        description="Register a new municipal staff member, assign their ward, and bind a collection vehicle."
+        description="Register a new municipal staff member and bind a collection vehicle to their profile."
       >
         <form
           onSubmit={(e) => {
@@ -353,39 +344,20 @@ export const WorkersTable: React.FC = () => {
                 onChange={(e) => setNewRole(e.target.value as 'driver' | 'supervisor')}
               >
                 <option value="driver">Driver (Field Collection)</option>
-                <option value="supervisor">Supervisor (Ward Auditing)</option>
+                <option value="supervisor">Operations Supervisor</option>
               </Select>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-foreground mb-1 block">
-                Assigned Ward
-              </label>
-              <Select
-                value={newWardId}
-                onChange={(e) => setNewWardId(e.target.value)}
-              >
-                <option value="">No Ward (City-Wide Roster)</option>
-                {wards.map((ward) => (
-                  <option key={ward.id} value={ward.id}>
-                    Ward {ward.ward_number} - {ward.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-foreground mb-1 block">
-                Vehicle Registration # (Optional)
-              </label>
-              <Input
-                value={newVehicleReg}
-                onChange={(e) => setNewVehicleReg(e.target.value)}
-                placeholder="e.g. KA-01-E-2045"
-              />
-            </div>
+          <div>
+            <label className="text-xs font-semibold text-foreground mb-1 block">
+              Vehicle Registration # (Optional)
+            </label>
+            <Input
+              value={newVehicleReg}
+              onChange={(e) => setNewVehicleReg(e.target.value)}
+              placeholder="e.g. KA-01-E-2045 (Leave empty to auto-assign from fleet)"
+            />
           </div>
 
           {newVehicleReg.trim() && (

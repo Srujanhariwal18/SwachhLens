@@ -128,7 +128,7 @@ export const ReportDetail: React.FC = () => {
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
             <div>
-              <h3 className="text-sm font-bold">Ticket Rejected by Ward Supervisor</h3>
+              <h3 className="text-sm font-bold">Ticket Rejected by Operations Command</h3>
               <p className="text-xs mt-1 text-rose-800 dark:text-rose-300">
                 Reason: {report.rejection_reason || 'Site inspection determined this waste is on private property or sub-threshold.'}
               </p>
@@ -172,8 +172,8 @@ export const ReportDetail: React.FC = () => {
               Incident Metadata
             </div>
             <div className="flex justify-between py-1 border-b border-border/60">
-              <span className="text-muted-foreground">Ward:</span>
-              <span className="font-semibold text-foreground">{report.ward_name}</span>
+              <span className="text-muted-foreground">Oversight:</span>
+              <span className="font-semibold text-foreground">Operations Command (Admin)</span>
             </div>
             <div className="flex justify-between py-1 border-b border-border/60">
               <span className="text-muted-foreground">Category:</span>

@@ -49,7 +49,7 @@ export const CitizenProfile: React.FC = () => {
           Citizen Resident Profile
         </h1>
         <p className="text-xs text-muted-foreground">
-          Manage your personal details and set your primary municipal residential ward boundary.
+          Manage your personal details and contact preferences.
         </p>
       </div>
 
@@ -96,31 +96,6 @@ export const CitizenProfile: React.FC = () => {
           </div>
 
           {/* Primary Ward Picker */}
-          <div>
-            <label className="text-xs font-semibold text-foreground mb-1 flex items-center justify-between">
-              <span>Primary Residential Ward Boundary</span>
-              {selectedWard && (
-                <span className="text-[11px] font-mono text-primary font-bold">
-                  {selectedWard.zone_name}
-                </span>
-              )}
-            </label>
-            <Select
-              value={wardId}
-              onChange={(e) => setWardId(e.target.value)}
-            >
-              <option value="">No specific ward selected</option>
-              {wards.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({w.zone_name})
-                </option>
-              ))}
-            </Select>
-            <p className="text-[11px] text-muted-foreground mt-1.5">
-              Setting your home ward autofills your ward choice when filing new waste reports.
-            </p>
-          </div>
-
           <div className="pt-2">
             <Button
               type="button"

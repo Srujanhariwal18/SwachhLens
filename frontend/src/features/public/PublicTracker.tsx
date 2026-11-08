@@ -232,7 +232,7 @@ export const PublicTracker: React.FC = () => {
                   </span>
                   <span>•</span>
                   <span>
-                    Ward: <strong className="text-foreground">{report.ward_name}</strong>
+                    Oversight: <strong className="text-foreground">Operations Command (Admin)</strong>
                   </span>
                   <span>•</span>
                   <span className="flex items-center gap-1">
@@ -491,8 +491,8 @@ export const PublicTracker: React.FC = () => {
                   Incident Information
                 </div>
                 <div className="flex justify-between py-1 border-b border-border/60">
-                  <span className="text-muted-foreground">Ward:</span>
-                  <span className="font-semibold text-foreground">{report.ward_name}</span>
+                  <span className="text-muted-foreground">Oversight:</span>
+                  <span className="font-semibold text-foreground">Operations Command (Admin)</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-border/60">
                   <span className="text-muted-foreground">Category:</span>

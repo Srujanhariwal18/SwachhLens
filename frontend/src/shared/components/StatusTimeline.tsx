@@ -36,7 +36,7 @@ export const StatusTimeline: React.FC<StatusTimelineProps> = ({
     {
       id: 'verified',
       label: 'Verified',
-      description: 'Supervisor approved triage',
+      description: 'Operations approved triage',
       icon: <ShieldCheck className="w-4 h-4" />,
     },
     {
@@ -91,7 +91,7 @@ export const StatusTimeline: React.FC<StatusTimelineProps> = ({
         <div className="flex items-start gap-3 p-3.5 rounded-xl bg-rose-50 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-900 text-rose-900 dark:text-rose-200">
           <XCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
           <div>
-            <div className="text-sm font-bold">Report Rejected by Ward Supervisor</div>
+            <div className="text-sm font-bold">Report Rejected by Operations Command</div>
             <p className="text-xs mt-1 text-rose-800 dark:text-rose-300">
               {rejectionReason || 'No specific rejection reason provided.'}
             </p>

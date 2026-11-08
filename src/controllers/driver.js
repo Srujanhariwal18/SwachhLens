@@ -54,6 +54,9 @@ export function formatAssignmentRow(row) {
     address_description: row.report_address_description || row.bin_address_description || 'Municipal Site',
     category_name: row.waste_category_name || 'General',
     category_color: '#3b82f6',
+    initial_photo_url: row.report_photo_url || row.before_photo_url || null,
+    photo_url: row.report_photo_url || null,
+    rejection_reason: row.supervisor_notes || null,
 
     // Rich structured associations
     vehicle: row.vehicle_id ? {
@@ -362,6 +365,8 @@ export async function getDriverDashboard(req, res, next) {
         },
         summary,
         assignments: formattedAssignments,
+        assigned_stops: formattedAssignments,
+        completed_today_count: summary.completed,
         pagination: {
           page,
           limit,

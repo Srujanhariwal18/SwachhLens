@@ -136,7 +136,7 @@ export const AssignmentDetail: React.FC = () => {
           <span className="font-mono text-xs font-bold text-muted-foreground">
             Ticket: {asg.report_number}
           </span>
-          <span className="text-xs font-medium text-muted-foreground">{asg.ward_name}</span>
+          <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Admin Dispatch</span>
         </div>
         <h1 className="text-xl font-extrabold text-foreground tracking-tight">
           {asg.address_description}

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getReports, getWards, getCategories, exportReportsCsv, updateReportStatus } from '@/lib/api';
+import { getReports, getCategories, exportReportsCsv, updateReportStatus } from '@/lib/api';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { StatusTimeline } from '@/shared/components/StatusTimeline';
 import { EmptyState } from '@/shared/components/EmptyState';
@@ -30,22 +30,19 @@ import {
 export const ReportsExplorer: React.FC = () => {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [wardFilter, setWardFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [page, setPage] = useState<number>(1);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [selectedReport, setSelectedReport] = useState<WasteReport | null>(null);
 
-  const { data: wards = [] } = useQuery({ queryKey: ['wards'], queryFn: getWards });
   const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: getCategories });
 
   const { data, isLoading } = useQuery({
-    queryKey: ['admin-reports-explorer', statusFilter, wardFilter, page],
+    queryKey: ['admin-reports-explorer', statusFilter, page],
     queryFn: () =>
       getReports({
         status: statusFilter !== 'all' ? statusFilter : undefined,
-        ward_id: wardFilter !== 'all' ? wardFilter : undefined,
         page,
         limit: 20,
       }),
@@ -140,7 +137,7 @@ export const ReportsExplorer: React.FC = () => {
               className="pl-9"
             />
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <Select
               value={statusFilter}
               onChange={(e) => {
@@ -155,21 +152,6 @@ export const ReportsExplorer: React.FC = () => {
               <option value="in_progress">In Progress</option>
               <option value="resolved">Resolved</option>
               <option value="rejected">Rejected</option>
-            </Select>
-
-            <Select
-              value={wardFilter}
-              onChange={(e) => {
-                setWardFilter(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="all">All Wards</option>
-              {wards.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
             </Select>
 
             <Select
@@ -207,7 +189,6 @@ export const ReportsExplorer: React.FC = () => {
               <thead className="bg-secondary/60 border-b border-border text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 <tr>
                   <th className="py-3 px-4">Ticket</th>
-                  <th className="py-3 px-4">Ward</th>
                   <th className="py-3 px-4">Category</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4">Driver / Fleet</th>
@@ -225,10 +206,6 @@ export const ReportsExplorer: React.FC = () => {
                       <div className="text-xs text-muted-foreground line-clamp-1 max-w-[200px]">
                         {r.address_description}
                       </div>
-                    </td>
-
-                    <td className="py-3 px-4 text-xs font-medium text-foreground">
-                      {r.ward_name}
                     </td>
 
                     <td className="py-3 px-4 text-xs">
@@ -410,10 +387,6 @@ export const ReportsExplorer: React.FC = () => {
                 <Card className="p-3.5 space-y-2 text-xs">
                   <div className="font-semibold uppercase tracking-wider text-muted-foreground text-[10px]">
                     Incident Overview
-                  </div>
-                  <div className="flex justify-between py-1 border-b border-border/50">
-                    <span className="text-muted-foreground">Ward:</span>
-                    <span className="font-semibold text-foreground">{selectedReport.ward_name}</span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-border/50">
                     <span className="text-muted-foreground">Category:</span>

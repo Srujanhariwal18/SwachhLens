@@ -31,17 +31,8 @@ export const VerificationQueue: React.FC = () => {
   const [supervisorNotes, setSupervisorNotes] = useState<string>('');
 
   const { data: records = [], isLoading } = useQuery({
-    queryKey: ['pending-verifications', user?.role, user?.assigned_ward_ids],
-    queryFn: () => {
-      if (user?.role === 'admin') {
-        return getPendingVerifications();
-      }
-      return getPendingVerifications(
-        user?.assigned_ward_ids && user.assigned_ward_ids.length > 0
-          ? user.assigned_ward_ids
-          : undefined
-      );
-    },
+    queryKey: ['pending-verifications'],
+    queryFn: () => getPendingVerifications(),
   });
 
   const approveMutation = useMutation({
@@ -116,9 +107,7 @@ export const VerificationQueue: React.FC = () => {
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
-                    <span className="font-semibold text-foreground">{rec.ward_name}</span>
-                    <span>•</span>
-                    <span>{rec.address_description}</span>
+                    <span className="font-semibold text-foreground">{rec.address_description || 'City Municipal Location'}</span>
                   </div>
                 </div>
 

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getReports, getWards, getAdminWorkers } from '@/lib/api';
+import { getReports, getAdminWorkers } from '@/lib/api';
 import { StatCard } from '@/shared/components/StatCard';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/shared/ui/Card';
@@ -37,11 +37,6 @@ export const AdminOverview: React.FC = () => {
   const { data: reportsData } = useQuery({
     queryKey: ['admin-reports-overview'],
     queryFn: () => getReports({ limit: 100 }),
-  });
-
-  const { data: wards = [] } = useQuery({
-    queryKey: ['wards'],
-    queryFn: getWards,
   });
 
   const { data: workers = [] } = useQuery({
@@ -83,22 +78,14 @@ export const AdminOverview: React.FC = () => {
     { name: 'Rejected', count: statusCounts.rejected, color: '#EF4444' },
   ];
 
-  // 2. Derive Reports by Ward (Client-side)
-  const wardReportMap: Record<string, number> = {};
-  wards.forEach((w) => {
-    wardReportMap[w.name.replace(/Ward \d+ - /, '')] = 0;
-  });
-
+  // 2. Derive Reports by Waste Category (Client-side)
+  const categoryReportMap: Record<string, number> = {};
   reports.forEach((r) => {
-    const key = (r.ward_name || '').replace(/Ward \d+ - /, '');
-    if (wardReportMap[key] !== undefined) {
-      wardReportMap[key]++;
-    } else if (r.ward_name) {
-      wardReportMap[key] = 1;
-    }
+    const key = r.category_name || 'General Waste';
+    categoryReportMap[key] = (categoryReportMap[key] || 0) + 1;
   });
 
-  const wardChartData = Object.entries(wardReportMap).map(([name, count]) => ({
+  const categoryChartData = Object.entries(categoryReportMap).map(([name, count]) => ({
     name,
     count,
   }));
@@ -220,17 +207,17 @@ export const AdminOverview: React.FC = () => {
           </div>
         </Card>
 
-        {/* Reports by Ward Bar Chart */}
+        {/* Reports by Waste Category Bar Chart */}
         <Card className="p-5">
           <CardHeader className="p-0 pb-4">
-            <CardTitle className="text-base">Incident Volume by Ward Boundary</CardTitle>
+            <CardTitle className="text-base">Incident Volume by Waste Category</CardTitle>
             <p className="text-xs text-muted-foreground">
-              Report concentrations across Bengaluru administrative wards
+              Report concentrations across municipal waste classifications
             </p>
           </CardHeader>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={wardChartData}>
+              <BarChart data={categoryChartData}>
                 <XAxis dataKey="name" fontSize={11} tickLine={false} />
                 <YAxis fontSize={11} tickLine={false} />
                 <Tooltip

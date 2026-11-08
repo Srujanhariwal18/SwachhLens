@@ -518,9 +518,12 @@ export async function createWorker(req, res, next) {
       ]);
       const worker = insertRes.rows[0];
 
-      // 2. If vehicle registration provided, link or create vehicle
-      if (vehicle_registration && typeof vehicle_registration === 'string' && vehicle_registration.trim()) {
-        const vReg = vehicle_registration.trim().toUpperCase();
+      // 2. Link or create vehicle (auto-assigns compactor vehicle if driver)
+      const vReg = (vehicle_registration && typeof vehicle_registration === 'string' && vehicle_registration.trim())
+        ? vehicle_registration.trim().toUpperCase()
+        : (cleanRole === 'driver' ? `KA-01-E-${Math.floor(1000 + Math.random() * 8999)}` : null);
+
+      if (vReg) {
         const existingVehicle = await client.query(
           'SELECT id FROM collection_vehicles WHERE UPPER(vehicle_number) = $1',
           [vReg]
@@ -533,8 +536,8 @@ export async function createWorker(req, res, next) {
         } else {
           await client.query(
             `INSERT INTO collection_vehicles (vehicle_number, vehicle_type, capacity_kg, ward_id, assigned_driver_id, status)
-             VALUES ($1, $2, $3, $4, $5, 'available')`,
-            [vReg, vehicle_type, 3000, ward_id || null, worker.id]
+             VALUES ($1, $2, 3000, $3, $4, 'available')`,
+            [vReg, vehicle_type || 'compactor', ward_id || null, worker.id]
           );
         }
       }

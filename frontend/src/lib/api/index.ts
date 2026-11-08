@@ -272,9 +272,20 @@ export async function assignDriver(
 export async function getDriverDashboard(): Promise<{
   active_assignment: CollectionAssignment | null;
   assigned_stops: CollectionAssignment[];
+  assignments?: CollectionAssignment[];
   completed_today_count: number;
   driver_name: string;
   vehicle_registration: string | null;
+  summary?: {
+    assigned?: number;
+    in_progress?: number;
+    completed?: number;
+  };
+  driver?: {
+    id?: string;
+    full_name?: string;
+    vehicle_registration?: string | null;
+  };
 }> {
   return apiClient<any>('/driver/dashboard');
 }

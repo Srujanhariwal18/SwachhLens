@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getPublicReportsFeed, getWards, getCategories } from '@/lib/api';
+import { getPublicReportsFeed, getCategories } from '@/lib/api';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { Button } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Input';
@@ -26,11 +26,9 @@ import {
 export const PublicFeedPage: React.FC = () => {
   const [page, setPage] = useState<number>(1);
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [wardFilter, setWardFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
 
-  const { data: wards = [] } = useQuery({ queryKey: ['wards'], queryFn: getWards });
   const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: getCategories });
 
   const {
@@ -39,13 +37,12 @@ export const PublicFeedPage: React.FC = () => {
     refetch,
     isFetching,
   } = useQuery({
-    queryKey: ['public-reports-feed', page, statusFilter, wardFilter, categoryFilter, search],
+    queryKey: ['public-reports-feed', page, statusFilter, categoryFilter, search],
     queryFn: () =>
       getPublicReportsFeed({
         page,
         limit: 12,
         status: statusFilter !== 'all' ? statusFilter : undefined,
-        ward_id: wardFilter !== 'all' ? wardFilter : undefined,
         category_id: categoryFilter !== 'all' ? categoryFilter : undefined,
         search: search.trim() || undefined,
       }),
@@ -91,7 +88,7 @@ export const PublicFeedPage: React.FC = () => {
         </div>
 
         {/* Filter Controls Bar */}
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="relative">
             <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
             <Input
@@ -120,22 +117,6 @@ export const PublicFeedPage: React.FC = () => {
             <option value="in_progress">Collection In Progress</option>
             <option value="resolved">Cleaned & Resolved</option>
             <option value="rejected">Rejected</option>
-          </Select>
-
-          <Select
-            value={wardFilter}
-            onChange={(e) => {
-              setWardFilter(e.target.value);
-              setPage(1);
-            }}
-            className="text-xs bg-card/80"
-          >
-            <option value="all">All Municipal Wards</option>
-            {wards.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name}
-              </option>
-            ))}
           </Select>
 
           <Select
@@ -177,7 +158,6 @@ export const PublicFeedPage: React.FC = () => {
             size="sm"
             onClick={() => {
               setStatusFilter('all');
-              setWardFilter('all');
               setCategoryFilter('all');
               setSearch('');
             }}
@@ -235,7 +215,7 @@ export const PublicFeedPage: React.FC = () => {
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1 truncate">
                       <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
-                      {report.ward_name}
+                      {report.address_description || 'Bengaluru Municipal Operational Sector'}
                     </span>
                   </div>
 

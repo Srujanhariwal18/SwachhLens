@@ -60,11 +60,6 @@ export const DesktopSidebar: React.FC = () => {
             v2.0
           </span>
         </div>
-        {user?.ward_name && (
-          <div className="mt-1 text-xs text-muted-foreground truncate" title={user.ward_name}>
-            📍 {user.ward_name}
-          </div>
-        )}
       </div>
 
       <nav className="space-y-1.5 flex-1">

@@ -9,6 +9,7 @@ import { EmptyState } from '@/shared/components/EmptyState';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { formatDate } from '@/lib/utils';
+import { generateWastePhotoSvg } from '@/lib/placeholders';
 import { CollectionAssignment } from '@/types';
 import { 
   Truck, 
@@ -17,29 +18,32 @@ import {
   Clock, 
   ArrowRight, 
   Navigation, 
-  AlertTriangle 
+  AlertTriangle,
+  RefreshCw
 } from 'lucide-react';
 
 export const DriverDashboard: React.FC = () => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'todo' | 'inprogress' | 'completed'>('todo');
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['driver-dashboard', user?.id],
     queryFn: () => getDriverDashboard(),
     enabled: !!user?.id,
   });
 
-  const allAssignments: CollectionAssignment[] = data?.assigned_stops || [];
+  const allAssignments: CollectionAssignment[] = Array.isArray(data)
+    ? data
+    : data?.assignments || data?.assigned_stops || [];
 
   const todoAssignments = allAssignments.filter((a: CollectionAssignment) => a.status === 'assigned');
   const inProgressAssignments = allAssignments.filter((a: CollectionAssignment) => a.status === 'in_progress');
   const completedAssignments = allAssignments.filter((a: CollectionAssignment) => a.status === 'completed' || a.status === 'verified');
 
   const summary = {
-    total_assigned: allAssignments.length,
-    in_progress: inProgressAssignments.length,
-    completed_today: data?.completed_today_count ?? 0,
+    total_assigned: data?.summary?.assigned ?? allAssignments.length,
+    in_progress: data?.summary?.in_progress ?? inProgressAssignments.length,
+    completed_today: data?.summary?.completed ?? data?.completed_today_count ?? completedAssignments.length,
   };
 
   const currentList =
@@ -67,11 +71,23 @@ export const DriverDashboard: React.FC = () => {
 
         <div className="mt-4 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="font-mono bg-white/15 px-2.5 py-1 rounded-md font-semibold">
-            🚛 {user?.vehicle_registration || 'KA-01-EA-1234 (Compactor #04)'}
+            🚛 {user?.vehicle_registration || (data?.driver as any)?.vehicle_registration || 'Fleet Compactor'}
           </span>
-          <span className="text-blue-100">
-            📍 Reporting directly to Head of Operations
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-blue-100 hidden sm:inline">
+              📍 Direct Operations Command
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => refetch()}
+              disabled={isFetching}
+              className="h-7 text-[11px] bg-white/10 hover:bg-white/20 text-white border-white/20 gap-1 px-2.5"
+            >
+              <RefreshCw className={`w-3 h-3 ${isFetching ? 'animate-spin' : ''}`} />
+              Refresh Route
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -181,9 +197,12 @@ export const DriverDashboard: React.FC = () => {
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3">
                       <img
-                        src={asg.initial_photo_url}
+                        src={asg.initial_photo_url || (asg as any).photo_url || asg.report?.photo_url || generateWastePhotoSvg(asg.category_name || 'General', asg.report_number || 'Stop', asg.status)}
                         alt="Stop thumbnail"
                         className="w-16 h-16 rounded-xl object-cover border border-border shrink-0"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).src = generateWastePhotoSvg(asg.category_name || 'General', asg.report_number || 'Stop', asg.status);
+                        }}
                       />
                       <div>
                         <div className="flex items-center gap-2">

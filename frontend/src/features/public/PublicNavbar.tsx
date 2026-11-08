@@ -28,7 +28,6 @@ export const PublicNavbar: React.FC = () => {
     { to: '/', label: 'Home' },
     { to: '/track', label: 'Track Complaint', icon: <Search className="w-3.5 h-3.5 mr-1" /> },
     { to: '/feed', label: 'Public Feed', icon: <Layers className="w-3.5 h-3.5 mr-1" /> },
-    { to: '/wards', label: 'Wards & Coverage' },
     { to: '/how-it-works', label: 'How It Works' },
   ];
 

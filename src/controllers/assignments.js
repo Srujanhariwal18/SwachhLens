@@ -104,37 +104,30 @@ export async function createAssignment(req, res, next) {
     let resolvedVehicleId = vehicle_id;
     if (!resolvedVehicleId && driver_id && isValidUUID(driver_id)) {
       try {
-        let targetWard = null;
-        if (report_id && isValidUUID(report_id)) {
-          const rW = await query('SELECT ward_id FROM waste_reports WHERE id = $1', [report_id]);
-          targetWard = rW.rows[0]?.ward_id || null;
-        } else if (bin_id && isValidUUID(bin_id)) {
-          const bW = await query('SELECT ward_id FROM bins WHERE id = $1', [bin_id]);
-          targetWard = bW.rows[0]?.ward_id || null;
-        }
-
         const vRes = await query(
-          'SELECT id FROM collection_vehicles WHERE assigned_driver_id = $1 LIMIT 1',
+          'SELECT id, status FROM collection_vehicles WHERE assigned_driver_id = $1 LIMIT 1',
           [driver_id]
         );
         if (vRes.rows.length > 0) {
           resolvedVehicleId = vRes.rows[0].id;
-        } else if (targetWard) {
-          const wardV = await query(
-            "SELECT id FROM collection_vehicles WHERE status = 'available' AND (ward_id = $1 OR ward_id IS NULL) LIMIT 1",
-            [targetWard]
-          );
-          if (wardV.rows.length > 0) {
-            resolvedVehicleId = wardV.rows[0].id;
+          if (vRes.rows[0].status !== 'available') {
+            await query("UPDATE collection_vehicles SET status = 'available', updated_at = NOW() WHERE id = $1", [resolvedVehicleId]);
           }
-        }
-
-        if (!resolvedVehicleId) {
+        } else {
           const anyV = await query(
             "SELECT id FROM collection_vehicles WHERE status = 'available' LIMIT 1"
           );
           if (anyV.rows.length > 0) {
             resolvedVehicleId = anyV.rows[0].id;
+            await query("UPDATE collection_vehicles SET assigned_driver_id = $1, updated_at = NOW() WHERE id = $2", [driver_id, resolvedVehicleId]);
+          } else {
+            const vReg = `KA-01-E-${Math.floor(1000 + Math.random() * 8999)}`;
+            const newV = await query(
+              `INSERT INTO collection_vehicles (vehicle_number, vehicle_type, capacity_kg, status, assigned_driver_id)
+               VALUES ($1, 'compactor', 3000, 'available', $2) RETURNING id`,
+              [vReg, driver_id]
+            );
+            resolvedVehicleId = newV.rows[0].id;
           }
         }
       } catch {}
@@ -211,7 +204,7 @@ export async function createAssignment(req, res, next) {
       }
 
       const vehicle = vehicleResult.rows[0];
-      if (vehicle.status !== 'available') {
+      if (vehicle.status !== 'available' && vehicle.assigned_driver_id !== driver_id) {
         const err = new Error(`Vehicle is not available for assignment (current status: ${vehicle.status}).`);
         err.statusCode = 400;
         throw err;
@@ -277,36 +270,11 @@ export async function createAssignment(req, res, next) {
           throw err;
         }
 
-        if (report.ward_id !== bin.ward_id) {
+        if (report.ward_id && bin.ward_id && report.ward_id !== bin.ward_id) {
           const err = new Error('Report ward does not match bin ward.');
           err.statusCode = 400;
           throw err;
         }
-      }
-
-      const targetWardId = report ? report.ward_id : bin.ward_id;
-
-      // Ward Scoping: Supervisor must be authorized for target ward
-      if (dbActor.role === 'supervisor') {
-        const supervisorWards = await getSupervisorWardIds(client, assignedBy);
-        if (supervisorWards && supervisorWards.length > 0 && !supervisorWards.includes(targetWardId)) {
-          const err = new Error('Forbidden. You are not authorized for this ward.');
-          err.statusCode = 403;
-          throw err;
-        }
-      }
-
-      // Ward compatibility: driver and vehicle must match target ward if ward-assigned
-      if (driverProfile.ward_id && driverProfile.ward_id !== targetWardId) {
-        const err = new Error('Driver does not belong to the target ward.');
-        err.statusCode = 400;
-        throw err;
-      }
-
-      if (vehicle.ward_id && vehicle.ward_id !== targetWardId) {
-        const err = new Error('Vehicle does not belong to the target ward.');
-        err.statusCode = 400;
-        throw err;
       }
 
       // Step F: Active assignment uniqueness
@@ -418,7 +386,7 @@ export async function createAssignment(req, res, next) {
         `;
         await client.query(historySql, [
           report_id,
-          'verified',
+          report.status || 'verified',
           'assigned',
           assignedBy,
           trimmedNotes || `Assigned for collection dispatch (${assignment.assignment_code})`,

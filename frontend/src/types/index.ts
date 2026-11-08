@@ -93,6 +93,10 @@ export interface CollectionAssignment {
   category_name: string;
   category_color: string;
   initial_photo_url?: string;
+  photo_url?: string;
+  report?: {
+    photo_url?: string;
+  };
   notes?: string;
   rejection_reason?: string | null;
   created_at: string;

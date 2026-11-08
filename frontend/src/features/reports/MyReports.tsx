@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getReports, getWards, getCategories } from '@/lib/api';
+import { getReports, getCategories } from '@/lib/api';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { EmptyState } from '@/shared/components/EmptyState';
@@ -15,21 +15,18 @@ import { PlusCircle, Search, Filter, FileText, ArrowRight } from 'lucide-react';
 export const MyReports: React.FC = () => {
   const { user } = useAuth();
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [wardFilter, setWardFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [page, setPage] = useState<number>(1);
 
-  const { data: wards = [] } = useQuery({ queryKey: ['wards'], queryFn: getWards });
   const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: getCategories });
 
   const { data, isLoading } = useQuery({
-    queryKey: ['my-reports-list', user?.id, statusFilter, wardFilter, page],
+    queryKey: ['my-reports-list', user?.id, statusFilter, page],
     queryFn: () =>
       getReports({
         reporter_id: user?.id,
         status: statusFilter !== 'all' ? statusFilter : undefined,
-        ward_id: wardFilter !== 'all' ? wardFilter : undefined,
         page,
         limit: 10,
       }),
@@ -100,21 +97,6 @@ export const MyReports: React.FC = () => {
             </Select>
 
             <Select
-              value={wardFilter}
-              onChange={(e) => {
-                setWardFilter(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="all">All Wards</option>
-              {wards.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </Select>
-
-            <Select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
             >
@@ -144,7 +126,6 @@ export const MyReports: React.FC = () => {
           actionLabel="Clear Filters"
           onAction={() => {
             setStatusFilter('all');
-            setWardFilter('all');
             setCategoryFilter('all');
             setSearchQuery('');
           }}
@@ -189,7 +170,7 @@ export const MyReports: React.FC = () => {
                         {r.category_name}
                       </span>
                       <span>•</span>
-                      <span>{r.ward_name}</span>
+                      <span>{r.address_description || 'City Municipal Location'}</span>
                       <span>•</span>
                       <span>{formatDate(r.created_at)}</span>
                     </div>

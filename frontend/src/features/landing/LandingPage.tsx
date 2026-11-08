@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getWards, getCategories, getPublicReportsFeed, getPublicStats } from '@/lib/api';
+import { getCategories, getPublicReportsFeed, getPublicStats } from '@/lib/api';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { MapView } from '@/shared/components/MapView';
 import { StatCard } from '@/shared/components/StatCard';
@@ -31,7 +31,6 @@ export const LandingPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'workflow' | 'coverage' | 'categories'>('workflow');
   const [ticketSearch, setTicketSearch] = useState<string>('');
 
-  const { data: wards = [] } = useQuery({ queryKey: ['wards'], queryFn: getWards });
   const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: getCategories });
   const { data: publicStats } = useQuery({ queryKey: ['public-stats'], queryFn: getPublicStats });
   const { data: reportsData } = useQuery({
@@ -165,9 +164,9 @@ export const LandingPage: React.FC = () => {
             subtitle="Dispatched or proofing"
           />
           <StatCard
-            title="Wards Covered"
-            value={publicStats?.active_wards_count ?? 6}
-            subtitle="Bengaluru administrative zones"
+            title="City Operations"
+            value="100%"
+            subtitle="Metropolitan civic reach"
           />
           <StatCard
             title="Clean Rate"
@@ -200,7 +199,7 @@ export const LandingPage: React.FC = () => {
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              Ward Coverage Map
+              Live Operations Map
             </button>
             <button
               onClick={() => setActiveTab('categories')}
@@ -244,14 +243,15 @@ export const LandingPage: React.FC = () => {
               markers={mapMarkers}
               className="h-96 w-full rounded-2xl shadow-md"
             />
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              {wards.map((w) => (
-                <div key={w.id} className="p-3 rounded-xl border border-border bg-card">
-                  <span className="text-xs font-mono font-bold text-primary">Ward {w.ward_number}</span>
-                  <div className="text-sm font-semibold text-foreground truncate">{w.name.replace(/Ward \d+ - /, '')}</div>
-                  <div className="text-[11px] text-muted-foreground">{w.zone_name}</div>
-                </div>
-              ))}
+            <div className="p-4 rounded-xl border border-border bg-card/60 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="font-semibold text-foreground">City-Wide Active Telemetry</span>
+                <span className="text-muted-foreground">• Real-time GPS geotagged coordinates across Bengaluru</span>
+              </div>
+              <div className="font-mono text-muted-foreground">
+                Displaying {mapMarkers.length} verified incident clusters
+              </div>
             </div>
           </div>
         )}
@@ -289,8 +289,8 @@ export const LandingPage: React.FC = () => {
           <Link to="/feed">
             <Button variant="outline">Browse Live Feed</Button>
           </Link>
-          <Link to="/wards">
-            <Button variant="outline">Browse Municipal Wards</Button>
+          <Link to="/track">
+            <Button variant="outline">Track by Ticket ID</Button>
           </Link>
         </div>
       </section>

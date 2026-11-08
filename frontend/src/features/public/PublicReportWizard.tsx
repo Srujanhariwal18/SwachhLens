@@ -113,9 +113,8 @@ export const PublicReportWizard: React.FC = () => {
   // Step 2 Validation
   const handleNextStep2 = () => {
     setErrorMessage(null);
-    if (!wardId) {
-      setErrorMessage('Please select the municipal ward where the waste is located.');
-      return;
+    if (!wardId && wards.length > 0) {
+      setWardId(wards[0].id);
     }
     if (!addressDescription.trim()) {
       setErrorMessage('Please provide a landmark or street address description.');
@@ -135,7 +134,7 @@ export const PublicReportWizard: React.FC = () => {
     setIsSubmitting(true);
     try {
       const response = await submitPublicReport({
-        ward_id: wardId,
+        ward_id: wardId || (wards.length > 0 ? wards[0].id : undefined) as any,
         category_id: categoryId || undefined,
         latitude: coordinates.lat,
         longitude: coordinates.lng,
@@ -145,11 +144,9 @@ export const PublicReportWizard: React.FC = () => {
         priority,
       });
 
-      const selectedWard = wards.find((w) => w.id === wardId);
       setSubmittedTicket({
         ticketNumber: response.ticket_number,
         trackingUrl: response.tracking_url,
-        wardName: selectedWard?.name,
       });
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to submit complaint. Please check the fields and try again.');
@@ -333,23 +330,23 @@ export const PublicReportWizard: React.FC = () => {
               onClick={handleNextStep1}
               className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold gap-2"
             >
-              Next: Location & Ward <ArrowRight className="w-4 h-4" />
+              Next: Location & Landmark <ArrowRight className="w-4 h-4" />
             </Button>
           </div>
         </Card>
       )}
 
-      {/* STEP 2: LOCATION & WARD */}
+      {/* STEP 2: LOCATION */}
       {step === 2 && (
         <Card className="p-6 space-y-6">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
                 <MapPin className="w-5 h-5 text-emerald-600" />
-                2. Geotagged Location & Municipal Ward
+                2. Geotagged Incident Location
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Pinpoint the incident on the Bengaluru map and select the administrative ward.
+                Pinpoint the incident on the Bengaluru map and provide the landmark street address.
               </p>
             </div>
             <Button variant="outline" size="sm" type="button" onClick={detectLocation} className="text-xs gap-1.5">
@@ -379,26 +376,14 @@ export const PublicReportWizard: React.FC = () => {
             </div>
           </div>
 
-          {/* Ward Select */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">Municipal Ward</label>
-            <Select value={wardId} onChange={(e) => setWardId(e.target.value)}>
-              <option value="">-- Select Ward --</option>
-              {wards.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} (Ward #{w.ward_number})
-                </option>
-              ))}
-            </Select>
-          </div>
-
           {/* Landmark Address */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">Street Address / Landmark</label>
+            <label className="text-xs font-semibold text-foreground">Street Address / Landmark *</label>
             <Input
               value={addressDescription}
               onChange={(e) => setAddressDescription(e.target.value)}
               placeholder="e.g. Near 80ft Road Junction, opposite Metro Pillar 142"
+              required
             />
           </div>
 
@@ -522,7 +507,7 @@ export const PublicReportWizard: React.FC = () => {
                 </Button>
               </div>
               <div className="text-xs text-muted-foreground pt-1 border-t border-border/60">
-                Direct oversight: <strong>Head of Operations (Admin)</strong> • Ward: <strong>{submittedTicket.wardName || 'Assigned'}</strong>
+                Direct oversight: <strong>Head of Operations (Admin)</strong> • Scope: <strong>City-Wide Priority Clearance</strong>
               </div>
             </div>
 
