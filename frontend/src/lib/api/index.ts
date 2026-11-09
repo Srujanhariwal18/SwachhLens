@@ -318,6 +318,21 @@ export async function completeAssignment(
   });
 }
 
+export async function reportAssignmentIssue(
+  id: string,
+  data: {
+    issue_type: string;
+    reason: string;
+    notes?: string;
+    photo_url?: string;
+  }
+): Promise<{ status: string; message: string; data: any }> {
+  return apiClient<{ status: string; message: string; data: any }>(`/assignments/${id}/issue`, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
 // -------------------------------------------------------------
 // Admin Head of Operations Verification APIs
 // -------------------------------------------------------------

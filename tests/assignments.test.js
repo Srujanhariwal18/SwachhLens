@@ -1640,3 +1640,147 @@ describe('PATCH /api/v1/assignments/:id/complete', () => {
     assert.match(body.message, /Forbidden/i);
   });
 });
+
+describe('POST /api/v1/assignments/:id/issue', () => {
+  const driverAuthHeaders = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${sampleDriverId}`,
+    'x-test-role': 'driver',
+  };
+
+  test('successfully reports vehicle breakdown and marks vehicle under maintenance', async () => {
+    const executedQueries = [];
+    const mockAssignment = {
+      id: sampleAssignmentId,
+      assignment_code: 'ASN-20261021-0001',
+      report_id: sampleReportId,
+      vehicle_id: sampleVehicleId,
+      driver_id: sampleDriverId,
+      status: 'in_progress',
+    };
+
+    const mockClient = {
+      query: async (sql, params) => {
+        executedQueries.push({ sql, params });
+        if (sql.includes('SELECT id, assignment_code, report_id, bin_id, vehicle_id, driver_id, status FROM collection_assignments')) {
+          return { rows: [mockAssignment] };
+        }
+        if (sql.includes('UPDATE collection_vehicles SET status =')) {
+          return { rows: [] };
+        }
+        if (sql.includes('UPDATE collection_assignments')) {
+          return { rows: [{ ...mockAssignment, status: 'cancelled' }] };
+        }
+        if (sql.includes('UPDATE waste_reports SET status =')) {
+          return { rows: [{ report_number: 'REP-1234' }] };
+        }
+        if (sql.includes('INSERT INTO report_status_history')) {
+          return { rows: [] };
+        }
+        if (sql.includes("FROM profiles WHERE role = 'admin'")) {
+          return { rows: [{ id: sampleSupervisorId }] };
+        }
+        if (sql.includes('INSERT INTO notifications')) {
+          return { rows: [] };
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+    setPool({ connect: async () => mockClient, end: async () => {} });
+
+    const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/issue`, {
+      method: 'POST',
+      headers: driverAuthHeaders,
+      body: JSON.stringify({
+        issue_type: 'vehicle_breakdown',
+        reason: 'Hydraulic compactor pump failed on site',
+      }),
+    });
+
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.status, 'success');
+    assert.match(body.message, /Work not completed report submitted/i);
+
+    // Verify vehicle was marked under maintenance
+    const vehicleUpdate = executedQueries.find((q) => q.sql.includes('UPDATE collection_vehicles SET status ='));
+    assert.ok(vehicleUpdate);
+    assert.ok(vehicleUpdate.sql.includes("'maintenance'"));
+  });
+
+  test('successfully reports road blocked and returns vehicle to available status', async () => {
+    const executedQueries = [];
+    const mockAssignment = {
+      id: sampleAssignmentId,
+      assignment_code: 'ASN-20261021-0002',
+      report_id: sampleReportId,
+      vehicle_id: sampleVehicleId,
+      driver_id: sampleDriverId,
+      status: 'assigned',
+    };
+
+    const mockClient = {
+      query: async (sql, params) => {
+        executedQueries.push({ sql, params });
+        if (sql.includes('SELECT id, assignment_code, report_id, bin_id, vehicle_id, driver_id, status FROM collection_assignments')) {
+          return { rows: [mockAssignment] };
+        }
+        if (sql.includes('UPDATE collection_vehicles SET status =')) {
+          return { rows: [] };
+        }
+        if (sql.includes('UPDATE collection_assignments')) {
+          return { rows: [{ ...mockAssignment, status: 'cancelled' }] };
+        }
+        if (sql.includes('UPDATE waste_reports SET status =')) {
+          return { rows: [{ report_number: 'REP-1234' }] };
+        }
+        if (sql.includes('INSERT INTO report_status_history')) {
+          return { rows: [] };
+        }
+        if (sql.includes("FROM profiles WHERE role = 'admin'")) {
+          return { rows: [{ id: sampleSupervisorId }] };
+        }
+        if (sql.includes('INSERT INTO notifications')) {
+          return { rows: [] };
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+    setPool({ connect: async () => mockClient, end: async () => {} });
+
+    const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/issue`, {
+      method: 'POST',
+      headers: driverAuthHeaders,
+      body: JSON.stringify({
+        issue_type: 'road_blocked',
+        reason: 'Road blocked due to festival procession until evening',
+      }),
+    });
+
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.status, 'success');
+
+    // Verify vehicle was marked available
+    const vehicleUpdate = executedQueries.find((q) => q.sql.includes('UPDATE collection_vehicles SET status ='));
+    assert.ok(vehicleUpdate);
+    assert.ok(vehicleUpdate.sql.includes("'available'"));
+  });
+
+  test('returns 400 when reason is missing', async () => {
+    const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/issue`, {
+      method: 'POST',
+      headers: driverAuthHeaders,
+      body: JSON.stringify({
+        issue_type: 'vehicle_breakdown',
+        reason: '   ',
+      }),
+    });
+
+    assert.equal(res.status, 400);
+    const body = await res.json();
+    assert.match(body.message, /detailed explanation/i);
+  });
+});

@@ -18,7 +18,8 @@ export type AssignmentStatus =
   | 'in_progress'
   | 'completed'
   | 'verified'
-  | 'rejected';
+  | 'rejected'
+  | 'cancelled';
 
 export type Priority = 'low' | 'medium' | 'high' | 'urgent';
 
@@ -80,6 +81,7 @@ export interface CollectionAssignment {
   id: string;
   report_id: string;
   report_number: string;
+  assignment_code?: string;
   ward_id: string;
   ward_name: string;
   driver_id: string;
@@ -94,9 +96,13 @@ export interface CollectionAssignment {
   category_color: string;
   initial_photo_url?: string;
   photo_url?: string;
+  after_photo_url?: string | null;
+  collected_weight_kg?: number | null;
+  verification_status?: string | null;
   report?: {
     photo_url?: string;
   };
+  collection_record?: CollectionRecord | null;
   notes?: string;
   rejection_reason?: string | null;
   created_at: string;

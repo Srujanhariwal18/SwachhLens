@@ -24,7 +24,7 @@ import {
 
 export const DriverDashboard: React.FC = () => {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'todo' | 'inprogress' | 'completed'>('todo');
+  const [activeTab, setActiveTab] = useState<'todo' | 'inprogress' | 'completed' | 'blocked'>('todo');
 
   const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['driver-dashboard', user?.id],
@@ -39,11 +39,13 @@ export const DriverDashboard: React.FC = () => {
   const todoAssignments = allAssignments.filter((a: CollectionAssignment) => a.status === 'assigned');
   const inProgressAssignments = allAssignments.filter((a: CollectionAssignment) => a.status === 'in_progress');
   const completedAssignments = allAssignments.filter((a: CollectionAssignment) => a.status === 'completed' || a.status === 'verified');
+  const blockedAssignments = allAssignments.filter((a: CollectionAssignment) => a.status === 'cancelled');
 
   const summary = {
     total_assigned: data?.summary?.assigned ?? allAssignments.length,
     in_progress: data?.summary?.in_progress ?? inProgressAssignments.length,
     completed_today: data?.summary?.completed ?? data?.completed_today_count ?? completedAssignments.length,
+    blocked: blockedAssignments.length,
   };
 
   const currentList =
@@ -51,7 +53,9 @@ export const DriverDashboard: React.FC = () => {
       ? todoAssignments
       : activeTab === 'inprogress'
       ? inProgressAssignments
-      : completedAssignments;
+      : activeTab === 'completed'
+      ? completedAssignments
+      : blockedAssignments;
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
@@ -111,10 +115,10 @@ export const DriverDashboard: React.FC = () => {
       </div>
 
       {/* Segmented Filter Tabs (Large touch targets for on-road use) */}
-      <div className="grid grid-cols-3 p-1 rounded-xl bg-secondary border border-border">
+      <div className="grid grid-cols-2 sm:grid-cols-4 p-1 rounded-xl bg-secondary border border-border gap-1">
         <button
           onClick={() => setActiveTab('todo')}
-          className={`h-11 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 ${
+          className={`h-11 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
             activeTab === 'todo'
               ? 'bg-card text-foreground shadow-xs'
               : 'text-muted-foreground hover:text-foreground'
@@ -128,7 +132,7 @@ export const DriverDashboard: React.FC = () => {
 
         <button
           onClick={() => setActiveTab('inprogress')}
-          className={`h-11 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 ${
+          className={`h-11 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
             activeTab === 'inprogress'
               ? 'bg-card text-foreground shadow-xs'
               : 'text-muted-foreground hover:text-foreground'
@@ -142,7 +146,7 @@ export const DriverDashboard: React.FC = () => {
 
         <button
           onClick={() => setActiveTab('completed')}
-          className={`h-11 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 ${
+          className={`h-11 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
             activeTab === 'completed'
               ? 'bg-card text-foreground shadow-xs'
               : 'text-muted-foreground hover:text-foreground'
@@ -151,6 +155,20 @@ export const DriverDashboard: React.FC = () => {
           <span>Completed</span>
           <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[11px] font-mono">
             {completedAssignments.length}
+          </span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('blocked')}
+          className={`h-11 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+            activeTab === 'blocked'
+              ? 'bg-card text-foreground shadow-xs'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <span>Blocked</span>
+          <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 text-[11px] font-mono">
+            {blockedAssignments.length}
           </span>
         </button>
       </div>
@@ -237,7 +255,7 @@ export const DriverDashboard: React.FC = () => {
                   {/* Action Bar (Large touch targets for on-field tapping) */}
                   <div className="pt-2 border-t border-border/60 flex items-center justify-between gap-2">
                     <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${asg.latitude},${asg.longitude}`}
+                      href={`https://www.google.com/maps/search/?api=1&query=${typeof asg.latitude === 'number' ? asg.latitude : 12.9716},${typeof asg.longitude === 'number' ? asg.longitude : 77.5946}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 py-2 px-2"
@@ -251,6 +269,8 @@ export const DriverDashboard: React.FC = () => {
                           ? 'Start Stop'
                           : asg.status === 'in_progress'
                           ? 'Submit Proof'
+                          : asg.status === 'cancelled'
+                          ? 'View Blocker'
                           : 'View Stop Proof'}
                         <ArrowRight className="w-4 h-4" />
                       </Button>

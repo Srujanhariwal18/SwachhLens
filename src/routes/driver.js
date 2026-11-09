@@ -3,6 +3,7 @@ import {
   getDriverDashboard,
   getDriverAssignmentById,
 } from '../controllers/driver.js';
+import { reportAssignmentIssue } from '../controllers/assignments.js';
 
 const router = Router();
 
@@ -11,5 +12,8 @@ router.get('/dashboard', getDriverDashboard);
 
 // GET /api/v1/driver/assignments/:assignmentId
 router.get('/assignments/:assignmentId', getDriverAssignmentById);
+
+// POST /api/v1/driver/assignments/:assignmentId/issue
+router.post('/assignments/:assignmentId/issue', reportAssignmentIssue);
 
 export default router;

@@ -593,6 +593,14 @@ export async function getAssignments(req, res, next) {
         a.report_id,
         r.report_number,
         r.status AS report_status,
+        COALESCE(r.address_description, b.address_description, 'Municipal Collection Stop') AS address_description,
+        COALESCE(r.latitude, b.latitude, 12.9716)::float AS latitude,
+        COALESCE(r.longitude, b.longitude, 77.5946)::float AS longitude,
+        COALESCE(cat.name, 'General Mixed Waste') AS category_name,
+        COALESCE(cat.color_code, '#10b981') AS category_color,
+        r.photo_url AS initial_photo_url,
+        r.photo_url AS photo_url,
+        cr.supervisor_notes AS rejection_reason,
         a.bin_id,
         b.bin_code,
         a.vehicle_id,
@@ -612,6 +620,8 @@ export async function getAssignments(req, res, next) {
         a.updated_at
       FROM collection_assignments a
       LEFT JOIN waste_reports r ON a.report_id = r.id AND r.deleted_at IS NULL
+      LEFT JOIN waste_categories cat ON r.category_id = cat.id
+      LEFT JOIN collection_records cr ON a.id = cr.assignment_id
       LEFT JOIN bins b ON a.bin_id = b.id
       LEFT JOIN collection_vehicles v ON a.vehicle_id = v.id
       LEFT JOIN profiles p_drv ON a.driver_id = p_drv.id
@@ -682,6 +692,18 @@ export async function getAssignmentById(req, res, next) {
         r.report_number,
         r.status AS report_status,
         r.address_description AS report_address,
+        COALESCE(r.address_description, b.address_description, 'Municipal Collection Stop') AS address_description,
+        COALESCE(r.latitude, b.latitude, 12.9716)::float AS latitude,
+        COALESCE(r.longitude, b.longitude, 77.5946)::float AS longitude,
+        COALESCE(cat.name, 'General Mixed Waste') AS category_name,
+        COALESCE(cat.color_code, '#10b981') AS category_color,
+        r.photo_url AS initial_photo_url,
+        r.photo_url AS photo_url,
+        cr.supervisor_notes AS rejection_reason,
+        cr.id AS record_id,
+        cr.verification_status,
+        cr.after_photo_url,
+        cr.weight_collected_kg,
         a.bin_id,
         b.bin_code,
         b.address_description AS bin_address,
@@ -703,6 +725,8 @@ export async function getAssignmentById(req, res, next) {
         a.updated_at
       FROM collection_assignments a
       LEFT JOIN waste_reports r ON a.report_id = r.id AND r.deleted_at IS NULL
+      LEFT JOIN waste_categories cat ON r.category_id = cat.id
+      LEFT JOIN collection_records cr ON a.id = cr.assignment_id
       LEFT JOIN bins b ON a.bin_id = b.id
       LEFT JOIN collection_vehicles v ON a.vehicle_id = v.id
       LEFT JOIN profiles p_drv ON a.driver_id = p_drv.id
@@ -1507,6 +1531,160 @@ export async function reassignAssignment(req, res, next) {
     res.status(200).json({
       status: 'success',
       data: reassigned,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Report an operational issue / blocker on an assignment (e.g. vehicle breakdown, road blocked, festival/maintenance, public conflict).
+ * Transition: assigned/in_progress -> cancelled
+ * - Records blocker category and reason.
+ * - If vehicle_breakdown: sets vehicle status to 'maintenance'.
+ * - If other issue: sets vehicle status back to 'available'.
+ * - Returns linked waste_report to 'verified' with audit history so Admin can re-dispatch.
+ * - Creates alert notifications for administrators.
+ */
+export async function reportAssignmentIssue(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!isValidUUID(id)) {
+      const err = new Error('Invalid assignment ID format. Expected a valid UUID.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const actor = req.user;
+    if (!actor || !actor.id || !isValidUUID(actor.id)) {
+      const err = new Error('Authentication required.');
+      err.statusCode = 401;
+      return next(err);
+    }
+
+    const {
+      issue_type = 'other',
+      reason,
+      notes,
+    } = req.body || {};
+
+    const rawReason = (reason || notes || '').trim();
+    if (!rawReason) {
+      const err = new Error('A detailed explanation of the issue encountered is required.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const validIssueTypes = ['vehicle_breakdown', 'road_blocked', 'public_conflict', 'site_inaccessible', 'other'];
+    const cleanIssueType = validIssueTypes.includes(issue_type) ? issue_type : 'other';
+
+    const result = await withTransaction(async (client) => {
+      // 1. Fetch assignment with lock
+      const asnResult = await client.query(
+        'SELECT id, assignment_code, report_id, bin_id, vehicle_id, driver_id, status FROM collection_assignments WHERE id = $1 FOR UPDATE',
+        [id]
+      );
+
+      if (asnResult.rows.length === 0) {
+        const err = new Error('Collection assignment not found');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      const assignment = asnResult.rows[0];
+
+      // 2. Authorization: driver assigned or supervisor/admin
+      if (actor.role === 'driver' && actor.id !== assignment.driver_id) {
+        const err = new Error('Forbidden. You can only report issues on assignments assigned to you.');
+        err.statusCode = 403;
+        throw err;
+      }
+
+      if (!['assigned', 'in_progress'].includes(assignment.status)) {
+        const err = new Error(`Cannot report issue on assignment with status '${assignment.status}'. Only assigned or in-progress assignments can report blockers.`);
+        err.statusCode = 409;
+        throw err;
+      }
+
+      // 3. Update Vehicle status
+      if (assignment.vehicle_id) {
+        if (cleanIssueType === 'vehicle_breakdown') {
+          await client.query(
+            "UPDATE collection_vehicles SET status = 'maintenance', updated_at = NOW() WHERE id = $1",
+            [assignment.vehicle_id]
+          );
+        } else {
+          await client.query(
+            "UPDATE collection_vehicles SET status = 'available', updated_at = NOW() WHERE id = $1",
+            [assignment.vehicle_id]
+          );
+        }
+      }
+
+      // 4. Update assignment to 'cancelled' with blocker notes
+      const issueAuditNote = `[WORK NOT COMPLETED - ${cleanIssueType.toUpperCase()}]: ${rawReason}`;
+      const updateAsnSql = `
+        UPDATE collection_assignments
+        SET status = 'cancelled',
+            notes = CASE
+              WHEN notes IS NULL OR notes = '' THEN $2
+              ELSE notes || E'\\n' || $2
+            END,
+            completed_at = NOW(),
+            updated_at = NOW()
+        WHERE id = $1
+        RETURNING *
+      `;
+      const updateResult = await client.query(updateAsnSql, [assignment.id, issueAuditNote]);
+      const updatedAssignment = updateResult.rows[0];
+
+      // 5. If linked to waste_report, return report to 'verified' so admin can re-dispatch
+      let reportNumber = null;
+      if (assignment.report_id) {
+        const rRes = await client.query(
+          "UPDATE waste_reports SET status = 'verified', updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL RETURNING report_number",
+          [assignment.report_id]
+        );
+        reportNumber = rRes.rows[0]?.report_number;
+
+        const historySql = `
+          INSERT INTO report_status_history (
+            report_id,
+            previous_status,
+            new_status,
+            changed_by,
+            reason
+          ) VALUES ($1, $2, 'verified', $3, $4)
+        `;
+        await client.query(historySql, [
+          assignment.report_id,
+          assignment.status,
+          actor.id,
+          `Driver reported blocker (${cleanIssueType}): ${rawReason}`,
+        ]);
+      }
+
+      // 6. Notify active administrators of the blocker
+      const admins = await client.query("SELECT id FROM profiles WHERE role = 'admin' AND is_active = TRUE");
+      const issueLabel = cleanIssueType.replace(/_/g, ' ').toUpperCase();
+      for (const adm of admins.rows) {
+        await createNotification(client, {
+          recipient_id: adm.id,
+          title: `🚨 Work Not Completed: ${issueLabel} (Ref: ${reportNumber || assignment.assignment_code})`,
+          message: `Driver reported ${issueLabel} on assignment ${assignment.assignment_code}: ${rawReason}`,
+          type: 'report_update',
+          entity_type: 'waste_report',
+          entity_id: assignment.report_id || assignment.id,
+        });
+      }
+
+      return updatedAssignment;
+    });
+
+    res.status(200).json({
+      status: 'success',
+      message: 'Work not completed report submitted to Head of Operations. Incident returned to triage queue.',
+      data: result,
     });
   } catch (err) {
     next(err);
