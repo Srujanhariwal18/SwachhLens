@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "dev:all": "node bin/dev-all.js",
     "test": "node --import ./tests/setup.js --test",
     "test:edge": "node --import ./tests/setup.js --test tests/supabase*.test.js",
     "test:all": "node --import ./tests/setup.js --test",

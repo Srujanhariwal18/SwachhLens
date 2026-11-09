@@ -27,11 +27,11 @@ export const InactiveAccountPage: React.FC = () => {
           <span className="font-bold text-foreground block mb-1">Administrative Helpdesk Contact:</span>
           <div className="flex items-center gap-2 text-muted-foreground">
             <Phone className="w-3.5 h-3.5 text-primary" />
-            <span>BBMP Zonal Control Room: +91 80 2266 0000</span>
+            <span>Operations Control Room: +91 80 2266 0000</span>
           </div>
           <div className="flex items-center gap-2 text-muted-foreground">
             <Mail className="w-3.5 h-3.5 text-primary" />
-            <span>grievance@bbmp.gov.in</span>
+            <span>support@cleancity.org</span>
           </div>
         </div>
 

@@ -228,7 +228,7 @@ export const DesignSystemPage: React.FC = () => {
             <div className="border-b border-border/60 pb-3">
               <p className="font-mono text-[10px] text-muted-foreground">CAPTION / HELPER (12px / 1.33 / Regular)</p>
               <p className="text-xs text-muted-foreground">
-                Logged on 04 Nov 2026 at 09:15 IST • Verified within 45 minutes by BBMP Central Operations.
+                Logged on 04 Nov 2026 at 09:15 IST • Verified within 45 minutes by Central Operations.
               </p>
             </div>
 
@@ -389,7 +389,7 @@ export const DesignSystemPage: React.FC = () => {
                 <label className="block text-xs font-medium text-foreground mb-1.5">
                   Input with Validation Error
                 </label>
-                <Input defaultValue="Invalid GPS" error="GPS coordinates must be within municipal BBMP boundary." />
+                <Input defaultValue="Invalid GPS" error="GPS coordinates must be within municipal operating boundary." />
               </div>
 
               <div>

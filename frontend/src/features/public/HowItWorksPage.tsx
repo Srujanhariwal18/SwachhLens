@@ -26,9 +26,9 @@ export const HowItWorksPage: React.FC = () => {
     },
     {
       step: '02',
-      title: 'Supervisor Triage & Audit',
-      role: 'Ward Supervisor',
-      desc: 'The designated ward supervisor reviews the report. Non-conforming or private property tickets are rejected with a mandatory written justification. Valid reports are marked Verified.',
+      title: 'Admin Verification & Triage',
+      role: 'Operations Head',
+      desc: 'The Operations Head reviews the citizen incident. Private property or sub-threshold tickets are rejected with clear written justification. Valid incidents are verified and queued for dispatch.',
       icon: <ShieldCheck className="w-6 h-6 text-sky-600" />,
       tag: 'Triage Gate',
       color: 'border-sky-500/40',
@@ -36,8 +36,8 @@ export const HowItWorksPage: React.FC = () => {
     {
       step: '03',
       title: 'Fleet Vehicle Dispatch',
-      role: 'Municipal Dispatch',
-      desc: 'Verified tickets are assigned to a compaction truck or auto tipper driver with scheduled pickup route order and Google Maps turn-by-turn navigation.',
+      role: 'Operations Head',
+      desc: 'Verified tickets are assigned directly to a sanitation fleet vehicle driver with scheduled pickup route order and turn-by-turn navigation.',
       icon: <Truck className="w-6 h-6 text-indigo-600" />,
       tag: 'Logistics',
       color: 'border-indigo-500/40',
@@ -53,9 +53,9 @@ export const HowItWorksPage: React.FC = () => {
     },
     {
       step: '05',
-      title: 'Before/After Comparison & Resolution',
-      role: 'Ward Supervisor',
-      desc: 'The supervisor compares citizen before photo vs driver after photo side-by-side. If clean, they sign off to mark the ticket Resolved. If incomplete, it is rejected back for remediation.',
+      title: 'Photographic Audit & Resolution',
+      role: 'Operations Head',
+      desc: 'The Operations Head compares initial citizen photo vs driver cleanup proof side-by-side. If clean, they sign off to mark the ticket Resolved. If incomplete, it is rejected back for remediation.',
       icon: <CheckCircle2 className="w-6 h-6 text-emerald-600" />,
       tag: 'Audit Sign-off',
       color: 'border-emerald-600/40',
@@ -111,17 +111,17 @@ export const HowItWorksPage: React.FC = () => {
       <div className="p-8 rounded-2xl bg-secondary/50 border border-border text-center space-y-4">
         <h3 className="text-xl font-bold text-foreground">Ready to keep your neighborhood clean?</h3>
         <p className="text-xs text-muted-foreground max-w-md mx-auto">
-          Create a free resident account to file reports and track collection trucks in real time.
+          File a public report in under 30 seconds with no login required, or check live progress across the city.
         </p>
         <div className="flex justify-center gap-3">
-          <Link to="/sign-up">
+          <Link to="/report">
             <Button size="default" className="font-bold gap-2">
-              Create Citizen Account <ArrowRight className="w-4 h-4" />
+              Report Waste Issue <ArrowRight className="w-4 h-4" />
             </Button>
           </Link>
-          <Link to="/wards">
+          <Link to="/feed">
             <Button variant="outline" size="default">
-              Explore Wards
+              Live Complaints Feed
             </Button>
           </Link>
         </div>

@@ -85,7 +85,7 @@ export const ReportsExplorer: React.FC = () => {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `bbmp-waste-reports-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `cleancity-waste-reports-${new Date().toISOString().slice(0, 10)}.csv`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);

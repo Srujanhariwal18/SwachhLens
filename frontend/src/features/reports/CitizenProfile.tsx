@@ -35,7 +35,7 @@ export const CitizenProfile: React.FC = () => {
     onSuccess: async () => {
       await refreshProfile();
       queryClient.invalidateQueries({ queryKey: ['my-reports'] });
-      setSuccessMsg('Profile and residential ward updated successfully.');
+      setSuccessMsg('Profile updated successfully.');
       setTimeout(() => setSuccessMsg(null), 4000);
     },
   });

@@ -137,7 +137,6 @@ export const LandingPage: React.FC = () => {
 
   const resolvedCount = publicStats?.resolved_reports_count ?? (publicStats as any)?.resolved_reports ?? 1248;
   const inProgressCount = publicStats?.in_progress_count ?? (publicStats as any)?.in_progress_reports ?? 16;
-  const activeWardsCount = publicStats?.active_wards_count ?? (publicStats as any)?.active_wards ?? 198;
   const cleanRate = publicStats?.clean_rate_percent ?? (publicStats as any)?.clean_rate_percentage ?? 94.2;
 
   return (
@@ -153,10 +152,10 @@ export const LandingPage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Left Column: Plain-language typography & primary actions */}
             <div className="lg:col-span-7 space-y-5 text-left">
-              {/* Municipal Trust Tag */}
+              {/* Civic Operational Tag */}
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-[#0F6B47]/10 text-[#0F6B47] dark:bg-[#2ECC71]/15 dark:text-[#2ECC71] text-xs font-semibold tracking-wide">
                 <span className="w-2 h-2 rounded-full bg-[#0F6B47] dark:bg-[#2ECC71]" />
-                <span>Bruhat Bengaluru Mahanagara Palike • Civic Operations</span>
+                <span>CleanCity • Public Waste Collection Monitoring System</span>
               </div>
 
               {/* Main Headline */}
@@ -167,15 +166,15 @@ export const LandingPage: React.FC = () => {
                 {lang === 'kn' ? (
                   <>ಬೆಂಗಳೂರಿನಲ್ಲಿ ತ್ಯಾಜ್ಯ ಸಮಸ್ಯೆಯನ್ನು ವರದಿ ಮಾಡಿ. <br className="hidden sm:inline" />ಸ್ವಚ್ಛಗೊಳಿಸಿದ ಫೋಟೋ ಪುರಾವೆಯನ್ನು ನೋಡಿ.</>
                 ) : (
-                  <>Report garbage in Bengaluru. <br className="hidden sm:inline" />See photographic proof when it's cleared.</>
+                  <>Report garbage in your area. <br className="hidden sm:inline" />See photographic proof when it's cleared.</>
                 )}
               </h1>
 
               {/* Supporting Sentence */}
               <p className="text-base sm:text-lg text-muted-foreground max-w-2xl font-normal leading-relaxed">
                 {lang === 'kn'
-                  ? 'ಯಾವುದೇ ಅಪ್ಲಿಕೇಶನ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡುವ ಅಗತ್ಯವಿಲ್ಲ, ಖಾತೆಯ ಅಗತ್ಯವಿಲ್ಲ. ರಸ್ತೆ ಕಸ ಅಥವಾ ತುಂಬಿ ಹರಿಯುವ ಕಸದ ತೊಟ್ಟಿಯ ಫೋಟೋ ತೆಗೆಯಿರಿ. ಬಿಬಿಎಂಪಿ ಸಿಬ್ಬಂದಿ ಸ್ವಚ್ಛಗೊಳಿಸಿದ ಫೋಟೋ ಪುರಾವೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ನಂತರವೇ ದೂರು ಮುಕ್ತಾಯಗೊಳ್ಳುತ್ತದೆ.'
-                  : 'No app to download, no account required. Geotag a street pile or overflowing bin, and BBMP field crews must upload verified clean photos before a ticket can close.'}
+                  ? 'ಯಾವುದೇ ಅಪ್ಲಿಕೇಶನ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡುವ ಅಗತ್ಯವಿಲ್ಲ, ಖಾತೆಯ ಅಗತ್ಯವಿಲ್ಲ. ರಸ್ತೆ ಕಸ ಅಥವಾ ತುಂಬಿ ಹರಿಯುವ ಕಸದ ತೊಟ್ಟಿಯ ಫೋಟೋ ತೆಗೆಯಿರಿ. ನೈರ್ಮಲ್ಯ ಸಿಬ್ಬಂದಿ ಸ್ವಚ್ಛಗೊಳಿಸಿದ ಫೋಟೋ ಪುರಾವೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ನಂತರವೇ ದೂರು ಮುಕ್ತಾಯಗೊಳ್ಳುತ್ತದೆ.'
+                  : 'No app to download, no account required. Geotag a street pile or overflowing bin, and field sanitation crews must upload verified clean photos before a ticket can close.'}
               </p>
 
               {/* Action Buttons - CRITICAL: Visible above fold on 375px mobile */}
@@ -263,7 +262,7 @@ export const LandingPage: React.FC = () => {
                     <span>Real-time GPS coordinates of active tickets</span>
                   </div>
                   <span className="font-mono text-[11px] text-muted-foreground">
-                    BBMP Metropolitan Limit
+                    Municipal Operating Limit
                   </span>
                 </div>
 
@@ -831,7 +830,7 @@ export const LandingPage: React.FC = () => {
               <div className="p-4 rounded-xl border border-border bg-secondary/40 flex items-center justify-between text-xs">
                 <div>
                   <span className="font-bold text-foreground">Need urgent assistance?</span>
-                  <p className="text-muted-foreground text-[11px]">BBMP Sahaya 24x7 Municipal Helpline</p>
+                  <p className="text-muted-foreground text-[11px]">CleanCity Operations 24x7 Helpline</p>
                 </div>
                 <a 
                   href="tel:1533" 
@@ -979,13 +978,13 @@ export const LandingPage: React.FC = () => {
             {/* Col 1: Brand & Municipal Scope */}
             <div className="space-y-3 md:col-span-1">
               <div className="flex items-center gap-2 text-foreground font-bold font-display text-base">
-                <div className="w-6 h-6 rounded bg-[#0F6B47] text-white flex items-center justify-center text-xs">
-                  BBMP
+                <div className="w-6 h-6 rounded bg-[#0F6B47] text-white flex items-center justify-center text-xs font-mono font-bold">
+                  CC
                 </div>
-                <span>CleanCity Bengaluru</span>
+                <span>CleanCity Operations</span>
               </div>
               <p className="text-xs leading-relaxed">
-                Bruhat Bengaluru Mahanagara Palike Solid Waste Management and Telemetry Operations Portal.
+                CleanCity Public Waste Collection Monitoring and Telemetry Operations Portal.
               </p>
               <p className="text-[11px] font-mono">
                 System Version 2.0 • Civic Ops
@@ -1000,18 +999,18 @@ export const LandingPage: React.FC = () => {
               <ul className="space-y-1.5">
                 <li>
                   <a href="tel:1533" className="hover:text-foreground hover:underline font-mono">
-                    BBMP Sahaya: <strong>1533</strong> (Toll Free 24x7)
+                    Operations Helpline: <strong>1533</strong> (Toll Free 24x7)
                   </a>
                 </li>
                 <li>
-                  <span className="font-mono">WhatsApp Bot: +91 94806 85700</span>
+                  <span className="font-mono">WhatsApp Helpline: +91 94806 85700</span>
                 </li>
                 <li>
                   <span className="font-mono">Control Room: 080-22660000</span>
                 </li>
                 <li>
-                  <a href="mailto:controlroombbmp@gmail.com" className="hover:text-foreground hover:underline">
-                    controlroombbmp@gmail.com
+                  <a href="mailto:support@cleancity.org" className="hover:text-foreground hover:underline">
+                    support@cleancity.org
                   </a>
                 </li>
               </ul>
@@ -1078,7 +1077,7 @@ export const LandingPage: React.FC = () => {
           {/* Bottom Legal & Language Strip */}
           <div className="pt-6 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px]">
             <div>
-              © {new Date().getFullYear()} Bruhat Bengaluru Mahanagara Palike (BBMP). All rights reserved.
+              © {new Date().getFullYear()} CleanCity - Public Waste Collection Monitoring System. All rights reserved.
             </div>
             <div className="flex items-center gap-4">
               <span>English / ಕನ್ನಡ</span>

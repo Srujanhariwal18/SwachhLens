@@ -133,23 +133,6 @@ export const SignUpPage: React.FC = () => {
               </div>
             </div>
 
-            <div>
-              <label className="text-xs font-semibold text-foreground mb-1 block">
-                Primary Residential Ward (Optional)
-              </label>
-              <Select
-                value={wardId}
-                onChange={(e) => setWardId(e.target.value)}
-              >
-                <option value="">Select your home ward (can be updated later)</option>
-                {wards.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name} ({w.zone_name})
-                  </option>
-                ))}
-              </Select>
-            </div>
-
             <Button
               type="submit"
               isLoading={isLoading}

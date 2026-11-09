@@ -467,7 +467,7 @@ export const PublicTracker: React.FC = () => {
                     <div>
                       <div className="text-sm font-bold text-foreground">{report.driver_name}</div>
                       <div className="text-xs font-mono text-muted-foreground">
-                        {report.vehicle_registration || 'BBMP Municipal Truck'}
+                        {report.vehicle_registration || 'Sanitation Fleet Truck'}
                       </div>
                       <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5">
                         Reporting directly to Head of Operations

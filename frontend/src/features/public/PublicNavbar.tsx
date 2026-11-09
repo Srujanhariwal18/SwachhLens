@@ -60,17 +60,17 @@ export const PublicNavbar: React.FC = () => {
           <Link 
             to="/" 
             className="flex items-center gap-2.5 focus:outline-hidden focus:ring-2 focus:ring-primary rounded-lg pr-2"
-            aria-label="CleanCity Bengaluru Home"
+            aria-label="CleanCity Home"
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0F6B47] text-white shadow-xs">
               <Trash2 className="h-5 w-5" />
             </div>
             <div>
               <span className="text-base font-bold tracking-tight text-foreground flex items-center gap-1.5 font-display">
-                CleanCity <span className="text-xs font-normal text-muted-foreground hidden sm:inline">• Bengaluru</span>
+                CleanCity <span className="text-xs font-normal text-muted-foreground hidden sm:inline">• Civic Ops</span>
               </span>
               <p className="text-[10px] uppercase font-mono tracking-wider text-muted-foreground hidden sm:block">
-                BBMP Municipal Operations
+                Public Waste Monitoring System
               </p>
             </div>
           </Link>

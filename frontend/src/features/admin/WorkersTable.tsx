@@ -317,7 +317,7 @@ export const WorkersTable: React.FC = () => {
                 type="email"
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
-                placeholder="e.g. suresh.driver@bbmp.gov.in"
+                placeholder="e.g. suresh.driver@cleancity.org"
                 required
               />
             </div>

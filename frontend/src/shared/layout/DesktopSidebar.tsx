@@ -86,7 +86,7 @@ export const DesktopSidebar: React.FC = () => {
       {/* Municipal SLA Badge at bottom */}
       <div className="mt-auto pt-4 border-t border-border/60 text-center">
         <p className="text-[11px] text-muted-foreground">
-          BBMP Civic Service Assurance
+          CleanCity Service Assurance
         </p>
         <p className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-medium">
           Target: 24h Clean Clearance

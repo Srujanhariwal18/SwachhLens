@@ -13,7 +13,6 @@ export const AppShell: React.FC = () => {
   // Public route check
   const publicPaths = [
     '/',
-    '/wards',
     '/categories',
     '/how-it-works',
     '/sign-in',
