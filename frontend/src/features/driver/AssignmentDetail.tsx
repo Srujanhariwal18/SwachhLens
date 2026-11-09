@@ -223,22 +223,34 @@ export const AssignmentDetail: React.FC = () => {
     (asg as any).driver_notes || 
     null;
 
-  const rejectionReason = 
-    asg.rejection_reason || 
-    asg.collection_record?.supervisor_notes || 
-    (asg as any).supervisor_notes || 
-    null;
+  const isApprovedByAdmin =
+    asg.verification_status === 'approved' ||
+    asg.collection_record?.verification_status === 'approved' ||
+    (asg as any).record?.verification_status === 'approved' ||
+    asg.status === 'verified' ||
+    asg.report?.status === 'resolved';
 
   const isRejectedByAdmin = 
-    asg.verification_status === 'rejected' || 
-    asg.collection_record?.verification_status === 'rejected' ||
-    Boolean(rejectionReason && (asg.status === 'cancelled' || (asg as any).status === 'rejected'));
+    !isApprovedByAdmin && (
+      asg.verification_status === 'rejected' || 
+      asg.collection_record?.verification_status === 'rejected' ||
+      (asg as any).record?.verification_status === 'rejected' ||
+      Boolean(asg.rejection_reason && (asg.status === 'cancelled' || (asg as any).status === 'rejected'))
+    );
 
-  const isCancelled = asg.status === 'cancelled';
-  const isCompleted = asg.status === 'completed';
-  const isVerified = asg.status === 'verified';
+  const rejectionReason = isRejectedByAdmin 
+    ? (asg.rejection_reason || asg.collection_record?.supervisor_notes || (asg as any).supervisor_notes || null) 
+    : null;
+
+  const approvalNotes = isApprovedByAdmin
+    ? ((asg as any).approval_notes || asg.collection_record?.supervisor_notes || (asg as any).supervisor_notes || null)
+    : null;
+
+  const isCancelled = asg.status === 'cancelled' && !isApprovedByAdmin && !isRejectedByAdmin;
+  const isCompleted = asg.status === 'completed' || isApprovedByAdmin;
+  const isVerified = isApprovedByAdmin;
   const isCompletedOrVerified = isCompleted || isVerified;
-  const isRetryRequired = isRejectedByAdmin || (isCancelled && !isVerified);
+  const isRetryRequired = isRejectedByAdmin || isCancelled;
 
   return (
     <div className="max-w-2xl mx-auto py-2 space-y-5 animate-in fade-in duration-200">
@@ -253,9 +265,17 @@ export const AssignmentDetail: React.FC = () => {
           <ArrowLeft className="w-4 h-4" /> Route Feed
         </Button>
         <div className="flex items-center gap-2">
-          {isRejectedByAdmin ? (
+          {isApprovedByAdmin ? (
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Verified & Resolved
+            </span>
+          ) : isRejectedByAdmin ? (
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 flex items-center gap-1.5">
               <RotateCcw className="w-3.5 h-3.5" /> Needs Rework (Admin Rejected)
+            </span>
+          ) : isCancelled ? (
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 flex items-center gap-1.5">
+              <Ban className="w-3.5 h-3.5 text-amber-600" /> Work Incomplete
             </span>
           ) : (
             <StatusBadge status={asg.status} size="lg" />
@@ -486,10 +506,16 @@ export const AssignmentDetail: React.FC = () => {
                   <span className="text-foreground">{previousNotes}</span>
                 </div>
               )}
-              {rejectionReason && (
+              {isRejectedByAdmin && rejectionReason && (
                 <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300">
                   <span className="font-bold block text-[11px]">Admin Feedback / Required Fix:</span>
                   <span>{rejectionReason}</span>
+                </div>
+              )}
+              {isVerified && approvalNotes && (
+                <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300">
+                  <span className="font-bold block text-[11px]">Operations Head Remarks:</span>
+                  <span>{approvalNotes}</span>
                 </div>
               )}
             </div>
@@ -505,6 +531,11 @@ export const AssignmentDetail: React.FC = () => {
           <p className="text-xs text-muted-foreground max-w-sm mx-auto">
             Head of Operations has audited your cleanup proof photos and marked this ticket successfully resolved.
           </p>
+          {approvalNotes && (
+            <div className="mt-3 p-3 rounded-lg bg-emerald-100/70 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-900 dark:text-emerald-200 text-left max-w-md mx-auto">
+              <strong>Operations Head Remarks:</strong> {approvalNotes}
+            </div>
+          )}
         </Card>
       )}
 
@@ -582,8 +613,13 @@ export const AssignmentDetail: React.FC = () => {
           </>
         )}
 
-        {/* If Completed & Pending Verification: Offer option to update / re-submit proof if needed */}
-        {asg.status === 'completed' && !isRejectedByAdmin && (
+        {/* If Stop is Verified & Resolved: Inform driver that work is approved and locked */}
+        {isApprovedByAdmin ? (
+          <div className="w-full p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-center text-xs font-bold flex items-center justify-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            Stop Completed & Verified by Head of Operations
+          </div>
+        ) : asg.status === 'completed' && !isRejectedByAdmin ? (
           <Button
             variant="outline"
             size="default"
@@ -595,7 +631,7 @@ export const AssignmentDetail: React.FC = () => {
           >
             <RotateCcw className="w-4 h-4" /> Update / Re-submit Proof (Optional)
           </Button>
-        )}
+        ) : null}
       </div>
 
       {/* Submit Proof Modal (First-time Completion) */}

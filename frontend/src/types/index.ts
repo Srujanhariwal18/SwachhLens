@@ -103,12 +103,19 @@ export interface CollectionAssignment {
   driver_notes?: string | null;
   supervisor_notes?: string | null;
   verification_status?: string | null;
+  report_status?: string | null;
   report?: {
+    id?: string;
+    report_number?: string;
+    status?: string;
     photo_url?: string;
+    description?: string;
+    address_description?: string;
   };
   collection_record?: CollectionRecord | null;
   notes?: string;
   rejection_reason?: string | null;
+  approval_notes?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -130,6 +137,7 @@ export interface CollectionRecord {
   driver_notes?: string;
   verification_status: 'pending' | 'approved' | 'rejected';
   rejection_reason?: string | null;
+  approval_notes?: string | null;
   supervisor_notes?: string | null;
   submitted_at: string;
   verified_at?: string | null;

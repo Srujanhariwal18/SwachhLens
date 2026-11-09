@@ -1,15 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { Button } from '@/shared/ui/Button';
-import { Trash2, Sun, Moon, ArrowRight, Camera, Search, Layers, Shield, Sparkles } from 'lucide-react';
+import { Trash2, Sun, Moon, ArrowRight, Shield, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export const PublicNavbar: React.FC = () => {
   const { isSignedIn, role } = useAuth();
+  const location = useLocation();
+  const isLanding = location.pathname === '/';
+
   const [isDark, setIsDark] = useState<boolean>(() => {
     return document.documentElement.classList.contains('dark') ||
       window.matchMedia('(prefers-color-scheme: dark)').matches;
+  });
+
+  const [lang, setLang] = useState<'en' | 'kn'>(() => {
+    return (localStorage.getItem('cleancity_lang') as 'en' | 'kn') || 'en';
   });
 
   useEffect(() => {
@@ -24,96 +31,112 @@ export const PublicNavbar: React.FC = () => {
     setIsDark(!isDark);
   };
 
+  const toggleLanguage = () => {
+    const nextLang = lang === 'en' ? 'kn' : 'en';
+    setLang(nextLang);
+    localStorage.setItem('cleancity_lang', nextLang);
+    window.dispatchEvent(new CustomEvent('language_changed', { detail: nextLang }));
+  };
+
   const navLinks = [
-    { to: '/', label: 'Home' },
-    { to: '/track', label: 'Track Complaint', icon: <Search className="w-3.5 h-3.5 mr-1" /> },
-    { to: '/feed', label: 'Public Feed', icon: <Layers className="w-3.5 h-3.5 mr-1" /> },
-    { to: '/how-it-works', label: 'How It Works' },
+    { to: isLanding ? '#how-it-works' : '/#how-it-works', label: lang === 'kn' ? 'ಇದು ಹೇಗೆ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತದೆ' : 'How it works' },
+    { to: isLanding ? '#categories' : '/#categories', label: lang === 'kn' ? 'ತ್ಯಾಜ್ಯ ವಿಭಾಗಗಳು' : 'Categories' },
+    { to: '/feed', label: lang === 'kn' ? 'ಲೈವ್ ದೂರುಗಳು' : 'Live Feed' },
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border bg-card/85 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Brand & Logo */}
-        <Link to="/" className="flex items-center gap-2.5 group">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-md shadow-emerald-700/20 group-hover:scale-105 transition-transform">
-            <Trash2 className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="text-base font-bold tracking-tight text-foreground flex items-center gap-1.5">
-              CleanCity <span className="text-emerald-600 dark:text-emerald-400 text-xs uppercase px-1.5 py-0.5 rounded-md bg-emerald-500/10 font-mono font-bold">CIVICOPS</span>
-            </span>
-            <p className="text-[11px] text-muted-foreground hidden sm:block">
-              Public Municipal Waste Monitoring
-            </p>
-          </div>
-        </Link>
+    <>
+      {/* Skip to Content for Accessibility */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-[#0F6B47] focus:text-white focus:font-bold focus:rounded-md focus:shadow-lg focus:outline-hidden"
+      >
+        Skip to main content
+      </a>
 
-        {/* Center Nav Links */}
-        <nav className="hidden lg:flex items-center gap-1">
-          {navLinks.map((link) => (
-            <NavLink
-              key={link.to}
-              to={link.to}
-              className={({ isActive }) =>
-                cn(
-                  'flex items-center px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
-                  isActive && link.to !== '/'
-                    ? 'text-emerald-700 dark:text-emerald-400 font-bold bg-emerald-500/10'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
-                )
-              }
-            >
-              {link.icon}
-              {link.label}
-            </NavLink>
-          ))}
-        </nav>
-
-        {/* Right Action Buttons */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          {/* Public Report Waste Button (Instant / No login needed) */}
-          <Link to="/report">
-            <Button
-              size="sm"
-              className="bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-bold text-xs sm:text-sm shadow-md shadow-emerald-900/15 gap-1.5 border-0"
-            >
-              <Camera className="w-4 h-4" />
-              <span>Report Waste</span>
-              <span className="hidden sm:inline-block text-[10px] font-normal uppercase opacity-90 px-1 py-0.2 bg-white/20 rounded font-mono">
-                Public
+      <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-background/95 backdrop-blur-md transition-colors">
+        <div className="max-w-7xl mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
+          {/* Brand & Logo */}
+          <Link 
+            to="/" 
+            className="flex items-center gap-2.5 focus:outline-hidden focus:ring-2 focus:ring-primary rounded-lg pr-2"
+            aria-label="CleanCity Bengaluru Home"
+          >
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0F6B47] text-white shadow-xs">
+              <Trash2 className="h-5 w-5" />
+            </div>
+            <div>
+              <span className="text-base font-bold tracking-tight text-foreground flex items-center gap-1.5 font-display">
+                CleanCity <span className="text-xs font-normal text-muted-foreground hidden sm:inline">• Bengaluru</span>
               </span>
-            </Button>
+              <p className="text-[10px] uppercase font-mono tracking-wider text-muted-foreground hidden sm:block">
+                BBMP Municipal Operations
+              </p>
+            </div>
           </Link>
 
-          {/* Dark / Light Toggle */}
-          <button
-            onClick={toggleTheme}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
-            aria-label="Toggle theme"
-          >
-            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+          {/* Center Nav Links */}
+          <nav className="hidden md:flex items-center gap-1 text-sm font-medium" aria-label="Main Navigation">
+            {navLinks.map((link) => (
+              <a
+                key={link.to}
+                href={link.to}
+                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
+              >
+                {link.label}
+              </a>
+            ))}
+          </nav>
 
-          {/* Staff Login / Dashboard */}
-          {isSignedIn && role ? (
-            <Link to={role === 'supervisor' ? '/admin' : `/${role}`}>
-              <Button variant="outline" size="sm" className="gap-1.5 text-xs font-semibold">
-                <span className="capitalize">{role === 'supervisor' ? 'Admin' : role} Portal</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Button>
-            </Link>
-          ) : (
-            <Link to="/sign-in">
-              <Button variant="ghost" size="sm" className="text-xs text-muted-foreground hover:text-foreground gap-1.5">
-                <Shield className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Staff Sign In</span>
-                <span className="sm:hidden">Staff</span>
-              </Button>
-            </Link>
-          )}
+          {/* Right Controls */}
+          <div className="flex items-center gap-2 sm:gap-3">
+            {/* Language Switcher */}
+            <button
+              onClick={toggleLanguage}
+              className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md border border-border text-foreground hover:bg-secondary transition-colors"
+              title="Toggle English / Kannada"
+              aria-label="Toggle language between English and Kannada"
+            >
+              <Globe className="w-3.5 h-3.5 text-muted-foreground" />
+              <span>{lang === 'en' ? 'ಕನ್ನಡ' : 'English'}</span>
+            </button>
+
+            {/* Dark / Light Toggle */}
+            <button
+              onClick={toggleTheme}
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
+              aria-label="Toggle dark mode"
+            >
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+
+            {/* Sign in quiet link (only when logged out) */}
+            {!isSignedIn && (
+              <Link
+                to="/sign-in"
+                className="text-xs font-semibold text-muted-foreground hover:text-foreground px-2 py-1 transition-colors hidden sm:inline"
+              >
+                Sign in
+              </Link>
+            )}
+
+            {/* ONE Primary Button: "Report a problem" (becomes "Go to dashboard" when logged in) */}
+            {isSignedIn && role ? (
+              <Link to={role === 'supervisor' ? '/admin' : `/${role}`}>
+                <Button size="sm" className="bg-[#0F6B47] hover:bg-[#0B5236] text-white font-bold text-xs sm:text-sm px-3.5 h-9 rounded-md shadow-xs">
+                  Go to dashboard
+                </Button>
+              </Link>
+            ) : (
+              <Link to="/report">
+                <Button size="sm" className="bg-[#0F6B47] hover:bg-[#0B5236] text-white font-bold text-xs sm:text-sm px-3.5 h-9 rounded-md shadow-xs">
+                  {lang === 'kn' ? 'ಸಮಸ್ಯೆ ವರದಿ ಮಾಡಿ' : 'Report a problem'}
+                </Button>
+              </Link>
+            )}
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+    </>
   );
 };

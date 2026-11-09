@@ -24,10 +24,13 @@ export const ALLOWED_DASHBOARD_STATUSES = new Set([
 export function formatAssignmentRow(row) {
   if (!row) return null;
 
+  const isApproved = row.verification_status === 'approved' || row.report_status === 'resolved';
+  const isRejected = row.verification_status === 'rejected';
+
   return {
     id: row.id,
     assignment_code: row.assignment_code,
-    status: row.status,
+    status: isApproved ? 'completed' : row.status,
     scheduled_date: row.scheduled_date instanceof Date
       ? row.scheduled_date.toISOString().slice(0, 10)
       : (row.scheduled_date || null),
@@ -49,7 +52,7 @@ export function formatAssignmentRow(row) {
     ward_number: row.ward_number,
     ward_name: row.ward_name,
     record_id: row.record_id,
-    verification_status: row.verification_status || null,
+    verification_status: isApproved ? 'approved' : (row.verification_status || null),
     latitude: row.report_latitude != null ? Number(row.report_latitude) : (row.bin_latitude != null ? Number(row.bin_latitude) : 12.9716),
     longitude: row.report_longitude != null ? Number(row.report_longitude) : (row.bin_longitude != null ? Number(row.bin_longitude) : 77.5946),
     address_description: row.report_address_description || row.bin_address_description || 'Municipal Site',
@@ -57,7 +60,8 @@ export function formatAssignmentRow(row) {
     category_color: '#3b82f6',
     initial_photo_url: row.report_photo_url || row.before_photo_url || null,
     photo_url: row.report_photo_url || null,
-    rejection_reason: row.supervisor_notes || null,
+    rejection_reason: isRejected ? (row.supervisor_notes || null) : null,
+    approval_notes: isApproved ? (row.supervisor_notes || null) : null,
 
     // Rich structured associations
     vehicle: row.vehicle_id ? {
@@ -101,7 +105,7 @@ export function formatAssignmentRow(row) {
 
     collection_record: row.record_id ? {
       id: row.record_id,
-      verification_status: row.verification_status,
+      verification_status: isApproved ? 'approved' : row.verification_status,
       weight_collected_kg: row.weight_collected_kg != null ? Number(row.weight_collected_kg) : null,
       before_photo_url: row.before_photo_url,
       after_photo_url: row.after_photo_url,
@@ -284,9 +288,9 @@ export async function getDriverDashboard(req, res, next) {
       SELECT
         COUNT(*) FILTER (WHERE a.status = 'assigned')::int AS assigned,
         COUNT(*) FILTER (WHERE a.status = 'in_progress')::int AS in_progress,
-        COUNT(*) FILTER (WHERE a.status = 'completed')::int AS completed,
+        COUNT(*) FILTER (WHERE (a.status = 'completed' OR cr.verification_status = 'approved') AND (cr.verification_status IS NULL OR cr.verification_status != 'rejected'))::int AS completed,
         COUNT(*) FILTER (WHERE a.status = 'completed' AND cr.verification_status = 'pending')::int AS awaiting_verification,
-        COUNT(*) FILTER (WHERE a.status = 'cancelled')::int AS cancelled,
+        COUNT(*) FILTER (WHERE a.status = 'cancelled' OR cr.verification_status = 'rejected')::int AS cancelled,
         COUNT(*)::int AS total
       FROM collection_assignments a
       LEFT JOIN collection_records cr ON a.id = cr.assignment_id

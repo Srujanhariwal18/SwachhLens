@@ -43,6 +43,10 @@ const server = app.listen(PORT, HOST, () => {
   console.log(`Server listening on ${HOST}:${PORT} [${NODE_ENV}]`);
 });
 
+// Configure robust TCP keep-alive and headers timeouts to prevent socket race drops with proxies
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+
 server.on('error', (error) => {
   console.error('Failed to start server:', error.message);
   process.exit(1);
