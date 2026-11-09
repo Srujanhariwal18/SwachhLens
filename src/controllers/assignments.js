@@ -601,6 +601,13 @@ export async function getAssignments(req, res, next) {
         r.photo_url AS initial_photo_url,
         r.photo_url AS photo_url,
         cr.supervisor_notes AS rejection_reason,
+        cr.supervisor_notes,
+        cr.id AS record_id,
+        cr.verification_status,
+        cr.after_photo_url,
+        cr.before_photo_url,
+        cr.weight_collected_kg,
+        cr.driver_notes,
         a.bin_id,
         b.bin_code,
         a.vehicle_id,
@@ -700,10 +707,13 @@ export async function getAssignmentById(req, res, next) {
         r.photo_url AS initial_photo_url,
         r.photo_url AS photo_url,
         cr.supervisor_notes AS rejection_reason,
+        cr.supervisor_notes,
         cr.id AS record_id,
         cr.verification_status,
         cr.after_photo_url,
+        cr.before_photo_url,
         cr.weight_collected_kg,
+        cr.driver_notes,
         a.bin_id,
         b.bin_code,
         b.address_description AS bin_address,
@@ -1685,6 +1695,363 @@ export async function reportAssignmentIssue(req, res, next) {
       status: 'success',
       message: 'Work not completed report submitted to Head of Operations. Incident returned to triage queue.',
       data: result,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Resume a blocked or cancelled assignment so the driver can re-attempt the stop.
+ * Transitions assignment status -> 'in_progress', vehicle -> 'on_route', and report -> 'in_progress'.
+ */
+export async function resumeAssignment(req, res, next) {
+  try {
+    const id = req.params.id || req.params.assignmentId;
+    if (!isValidUUID(id)) {
+      const err = new Error('Invalid assignment ID format. Expected a valid UUID.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const actor = req.user;
+    if (!actor || !actor.id || !isValidUUID(actor.id)) {
+      const authErr = new Error('Authentication required. Valid authenticated credentials are required.');
+      authErr.statusCode = 401;
+      return next(authErr);
+    }
+
+    const resumedResult = await withTransaction(async (client) => {
+      const selectAsnSql = `
+        SELECT id, assignment_code, report_id, bin_id, vehicle_id, driver_id, status FROM collection_assignments WHERE id = $1 FOR UPDATE
+      `;
+      const asnResult = await client.query(selectAsnSql, [id]);
+      if (asnResult.rows.length === 0) {
+        const err = new Error('Collection assignment not found');
+        err.statusCode = 404;
+        throw err;
+      }
+      const assignment = asnResult.rows[0];
+
+      if (actor.role === 'citizen' || actor.is_active === false) {
+        const err = new Error('Forbidden. You are not authorized to resume this assignment.');
+        err.statusCode = 403;
+        throw err;
+      }
+      if (actor.role === 'driver' && actor.id !== assignment.driver_id) {
+        const err = new Error('Forbidden. You are not authorized to resume an assignment assigned to another driver.');
+        err.statusCode = 403;
+        throw err;
+      }
+
+      if (assignment.status === 'in_progress') {
+        return assignment;
+      }
+
+      // Update vehicle to 'on_route'
+      if (assignment.vehicle_id) {
+        await client.query(
+          "UPDATE collection_vehicles SET status = 'on_route', updated_at = NOW() WHERE id = $1",
+          [assignment.vehicle_id]
+        );
+      }
+
+      // Update assignment to 'in_progress'
+      const updateAsnSql = `
+        UPDATE collection_assignments
+        SET status = 'in_progress',
+            started_at = COALESCE(started_at, NOW()),
+            notes = CASE
+              WHEN notes IS NULL OR notes = '' THEN '[WORK RESUMED]: Stop resumed for cleanup'
+              ELSE notes || E'\\n[WORK RESUMED]: Stop resumed for cleanup'
+            END,
+            updated_at = NOW()
+        WHERE id = $1
+        RETURNING *
+      `;
+      const updateResult = await client.query(updateAsnSql, [assignment.id]);
+      const resumedAssignment = updateResult.rows[0];
+
+      // If report is linked, update to in_progress
+      if (assignment.report_id) {
+        const reportRes = await client.query(
+          "SELECT id, status FROM waste_reports WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+          [assignment.report_id]
+        );
+        if (reportRes.rows.length > 0) {
+          const report = reportRes.rows[0];
+          if (report.status !== 'in_progress') {
+            await client.query(
+              "UPDATE waste_reports SET status = 'in_progress', updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL",
+              [assignment.report_id]
+            );
+            await client.query(
+              `INSERT INTO report_status_history (
+                report_id,
+                previous_status,
+                new_status,
+                changed_by,
+                reason
+              ) VALUES ($1, $2, 'in_progress', $3, $4)`,
+              [
+                assignment.report_id,
+                report.status,
+                actor.id,
+                'Driver resumed collection assignment / retrying cleanup'
+              ]
+            );
+          }
+        }
+      }
+
+      return resumedAssignment;
+    });
+
+    res.status(200).json({
+      status: 'success',
+      message: 'Assignment resumed successfully. Stop is now in progress.',
+      data: resumedResult,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Submit retry/rework proof for an assignment that was previously rejected or blocked.
+ * Upserts collection_records, resets verification to 'pending', sets assignment to 'completed',
+ * sets report to 'in_progress', and notifies administrators for audit.
+ */
+export async function retryAssignment(req, res, next) {
+  try {
+    const id = req.params.id || req.params.assignmentId;
+    if (!isValidUUID(id)) {
+      const err = new Error('Invalid assignment ID format. Expected a valid UUID.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const actor = req.user;
+    if (!actor || !actor.id || !isValidUUID(actor.id)) {
+      const authErr = new Error('Authentication required. Valid authenticated credentials are required.');
+      authErr.statusCode = 401;
+      return next(authErr);
+    }
+
+    const {
+      after_photo_url,
+      before_photo_url,
+      weight_collected_kg,
+      collected_weight_kg,
+      driver_notes,
+      notes,
+    } = req.body || {};
+
+    const rawWeight = weight_collected_kg !== undefined && weight_collected_kg !== null
+      ? weight_collected_kg
+      : collected_weight_kg;
+
+    const rawNotes = driver_notes || notes;
+
+    if (typeof after_photo_url !== 'string' || after_photo_url.trim().length === 0) {
+      const err = new Error('after_photo_url is required as proof of collection.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const trimmedAfterPhoto = after_photo_url.trim();
+    if (!isValidPhotoUrl(trimmedAfterPhoto)) {
+      const err = new Error('after_photo_url must be an HTTPS URL matching the configured storage bucket prefix.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    let trimmedBeforePhoto = null;
+    if (typeof before_photo_url === 'string' && before_photo_url.trim().length > 0) {
+      trimmedBeforePhoto = before_photo_url.trim();
+      if (!isValidPhotoUrl(trimmedBeforePhoto)) {
+        const err = new Error('before_photo_url must be an HTTPS URL matching the configured storage bucket prefix.');
+        err.statusCode = 400;
+        return next(err);
+      }
+    }
+
+    let parsedWeight = null;
+    if (rawWeight !== undefined && rawWeight !== null) {
+      const num = Number(rawWeight);
+      if (typeof rawWeight === 'boolean' || Number.isNaN(num) || num < 0 || num > 999999.99) {
+        const err = new Error('weight_collected_kg must be a non-negative number up to 999999.99.');
+        err.statusCode = 400;
+        return next(err);
+      }
+      parsedWeight = num;
+    }
+
+    const trimmedDriverNotes = typeof rawNotes === 'string' && rawNotes.trim().length > 0
+      ? rawNotes.trim()
+      : null;
+
+    if (trimmedDriverNotes && trimmedDriverNotes.length > 1000) {
+      const err = new Error('driver_notes cannot exceed 1000 characters.');
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const retryResult = await withTransaction(async (client) => {
+      const selectAsnSql = `
+        SELECT id, assignment_code, report_id, bin_id, vehicle_id, driver_id, status FROM collection_assignments WHERE id = $1 FOR UPDATE
+      `;
+      const asnResult = await client.query(selectAsnSql, [id]);
+      if (asnResult.rows.length === 0) {
+        const err = new Error('Collection assignment not found');
+        err.statusCode = 404;
+        throw err;
+      }
+      const assignment = asnResult.rows[0];
+
+      if (actor.role === 'citizen' || actor.is_active === false) {
+        const err = new Error('Forbidden. You are not authorized to retry this assignment.');
+        err.statusCode = 403;
+        throw err;
+      }
+      if (actor.role === 'driver' && actor.id !== assignment.driver_id) {
+        const err = new Error('Forbidden. You are not authorized to retry an assignment assigned to another driver.');
+        err.statusCode = 403;
+        throw err;
+      }
+
+      // Check existing collection_records
+      const recResult = await client.query(
+        "SELECT id, after_photo_url, before_photo_url, weight_collected_kg, driver_notes FROM collection_records WHERE assignment_id = $1",
+        [assignment.id]
+      );
+
+      let recordRow;
+      if (recResult.rows.length > 0) {
+        const prevRec = recResult.rows[0];
+        const effectiveBeforePhoto = trimmedBeforePhoto || prevRec.after_photo_url;
+        const effectiveNotes = trimmedDriverNotes
+          ? (prevRec.driver_notes ? `[RETRY]: ${trimmedDriverNotes}` : trimmedDriverNotes)
+          : prevRec.driver_notes;
+
+        const updateRecSql = `
+          UPDATE collection_records
+          SET
+            before_photo_url = COALESCE($1, before_photo_url),
+            after_photo_url = $2,
+            weight_collected_kg = COALESCE($3, weight_collected_kg),
+            driver_notes = $4,
+            verification_status = 'pending',
+            collected_at = NOW(),
+            verified_by = NULL,
+            verified_at = NULL,
+            supervisor_notes = NULL
+          WHERE assignment_id = $5
+          RETURNING *
+        `;
+        const updateRecResult = await client.query(updateRecSql, [
+          effectiveBeforePhoto,
+          trimmedAfterPhoto,
+          parsedWeight,
+          effectiveNotes,
+          assignment.id
+        ]);
+        recordRow = updateRecResult.rows[0];
+      } else {
+        const insertRecSql = `
+          INSERT INTO collection_records (
+            assignment_id,
+            after_photo_url,
+            before_photo_url,
+            weight_collected_kg,
+            driver_notes,
+            verification_status,
+            collected_at
+          ) VALUES ($1, $2, $3, $4, $5, 'pending', NOW())
+          RETURNING *
+        `;
+        const insertRecResult = await client.query(insertRecSql, [
+          assignment.id,
+          trimmedAfterPhoto,
+          trimmedBeforePhoto,
+          parsedWeight,
+          trimmedDriverNotes
+        ]);
+        recordRow = insertRecResult.rows[0];
+      }
+
+      // Reset vehicle to 'available'
+      if (assignment.vehicle_id) {
+        await client.query(
+          "UPDATE collection_vehicles SET status = 'available', updated_at = NOW() WHERE id = $1",
+          [assignment.vehicle_id]
+        );
+      }
+
+      // Update assignment status to 'completed'
+      const updateAsnSql = `
+        UPDATE collection_assignments
+        SET status = 'completed', completed_at = NOW(), updated_at = NOW()
+        WHERE id = $1
+        RETURNING *
+      `;
+      const completedAsnResult = await client.query(updateAsnSql, [assignment.id]);
+      const completedAssignment = completedAsnResult.rows[0];
+
+      // Update report status to 'in_progress' (awaiting verification)
+      if (assignment.report_id) {
+        const repRes = await client.query(
+          "SELECT id, status FROM waste_reports WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+          [assignment.report_id]
+        );
+        if (repRes.rows.length > 0) {
+          const rep = repRes.rows[0];
+          await client.query(
+            "UPDATE waste_reports SET status = 'in_progress', updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL",
+            [assignment.report_id]
+          );
+          if (rep.status !== 'in_progress') {
+            await client.query(
+              `INSERT INTO report_status_history (
+                report_id,
+                previous_status,
+                new_status,
+                changed_by,
+                reason
+              ) VALUES ($1, $2, 'in_progress', $3, $4)`,
+              [
+                assignment.report_id,
+                rep.status,
+                actor.id,
+                'Driver submitted retry collection proof for verification audit'
+              ]
+            );
+          }
+        }
+      }
+
+      // Notify active admins
+      const adminUsers = await client.query(
+        "SELECT id FROM profiles WHERE role = 'admin' AND is_active = true"
+      );
+      for (const admin of adminUsers.rows) {
+        await createNotification(client, {
+          recipient_id: admin.id,
+          title: 'Collection Retry Proof Submitted',
+          message: `Driver submitted retry collection proof for assignment ${assignment.assignment_code || ''}. Ready for verification audit.`,
+          type: 'verification_required',
+          entity_type: 'collection_record',
+          entity_id: recordRow.id,
+        });
+      }
+
+      return { assignment: completedAssignment, record: recordRow };
+    });
+
+    res.status(200).json({
+      status: 'success',
+      message: 'Retry collection proof submitted successfully. Awaiting Head of Operations audit.',
+      data: retryResult,
     });
   } catch (err) {
     next(err);

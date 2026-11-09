@@ -1,7 +1,14 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getAssignment, startAssignment, completeAssignment, reportAssignmentIssue } from '@/lib/api';
+import { 
+  getAssignment, 
+  startAssignment, 
+  completeAssignment, 
+  reportAssignmentIssue,
+  resumeAssignment,
+  retryAssignment 
+} from '@/lib/api';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { MapView } from '@/shared/components/MapView';
@@ -27,7 +34,10 @@ import {
   ShieldAlert,
   Sparkles,
   Check,
-  AlertCircle
+  AlertCircle,
+  RotateCcw,
+  Play,
+  Clock
 } from 'lucide-react';
 import { generateProofPhotoSvg, generateWastePhotoSvg } from '@/lib/placeholders';
 
@@ -51,6 +61,12 @@ export const AssignmentDetail: React.FC = () => {
   const [actionError, setActionError] = useState<string>('');
   const [issueSuccessMsg, setIssueSuccessMsg] = useState<string>('');
 
+  // Retry / Rework Modal State
+  const [showRetryModal, setShowRetryModal] = useState<boolean>(false);
+  const [retryPhoto, setRetryPhoto] = useState<string>('');
+  const [retryWeightKg, setRetryWeightKg] = useState<string>('240');
+  const [retryNotes, setRetryNotes] = useState<string>('');
+
   const { data: asg, isLoading, error } = useQuery({
     queryKey: ['driver-assignment', id],
     queryFn: () => getAssignment(id!),
@@ -66,6 +82,19 @@ export const AssignmentDetail: React.FC = () => {
     },
     onError: (err: any) => {
       setActionError(err.message || 'Failed to start stop. Check if another stop is already in progress.');
+    },
+  });
+
+  const resumeMutation = useMutation({
+    mutationFn: () => resumeAssignment(asg!.id),
+    onSuccess: () => {
+      setActionError('');
+      setIssueSuccessMsg('Stop resumed successfully. You can now complete the cleanup and upload proof.');
+      queryClient.invalidateQueries({ queryKey: ['driver-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['driver-assignment', id] });
+    },
+    onError: (err: any) => {
+      setActionError(err.message || 'Failed to resume stop.');
     },
   });
 
@@ -89,6 +118,26 @@ export const AssignmentDetail: React.FC = () => {
     },
     onError: (err: any) => {
       setActionError(err.message || 'Failed to submit proof. Please verify inputs.');
+    },
+  });
+
+  const retryMutation = useMutation({
+    mutationFn: async () => {
+      return retryAssignment(asg!.id, {
+        after_photo_url: retryPhoto || generateProofPhotoSvg(asg!.report_number || 'CIVIC', retryNotes || 'Remediated cleanup'),
+        weight_collected_kg: Number(retryWeightKg) || 150,
+        driver_notes: retryNotes || 'Remediation completed. Site cleaned and ready for audit.',
+      });
+    },
+    onSuccess: () => {
+      setActionError('');
+      setIssueSuccessMsg('Retry proof submitted directly to Head of Operations. Awaiting verification.');
+      setShowRetryModal(false);
+      queryClient.invalidateQueries({ queryKey: ['driver-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['driver-assignment', id] });
+    },
+    onError: (err: any) => {
+      setActionError(err.message || 'Failed to submit retry proof. Please verify inputs.');
     },
   });
 
@@ -157,8 +206,39 @@ export const AssignmentDetail: React.FC = () => {
     },
   ];
 
-  const isCompletedOrVerified = asg.status === 'completed' || asg.status === 'verified';
+  const previousProofPhoto = 
+    asg.collection_record?.after_photo_url || 
+    (asg as any).after_photo_url || 
+    (asg as any).proof_photo_url || 
+    null;
+
+  const previousWeight = 
+    asg.collection_record?.weight_collected_kg ?? 
+    (asg as any).weight_collected_kg ?? 
+    (asg as any).collected_weight_kg ?? 
+    null;
+
+  const previousNotes = 
+    asg.collection_record?.driver_notes || 
+    (asg as any).driver_notes || 
+    null;
+
+  const rejectionReason = 
+    asg.rejection_reason || 
+    asg.collection_record?.supervisor_notes || 
+    (asg as any).supervisor_notes || 
+    null;
+
+  const isRejectedByAdmin = 
+    asg.verification_status === 'rejected' || 
+    asg.collection_record?.verification_status === 'rejected' ||
+    Boolean(rejectionReason && (asg.status === 'cancelled' || (asg as any).status === 'rejected'));
+
   const isCancelled = asg.status === 'cancelled';
+  const isCompleted = asg.status === 'completed';
+  const isVerified = asg.status === 'verified';
+  const isCompletedOrVerified = isCompleted || isVerified;
+  const isRetryRequired = isRejectedByAdmin || (isCancelled && !isVerified);
 
   return (
     <div className="max-w-2xl mx-auto py-2 space-y-5 animate-in fade-in duration-200">
@@ -173,7 +253,13 @@ export const AssignmentDetail: React.FC = () => {
           <ArrowLeft className="w-4 h-4" /> Route Feed
         </Button>
         <div className="flex items-center gap-2">
-          <StatusBadge status={asg.status} size="lg" />
+          {isRejectedByAdmin ? (
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 flex items-center gap-1.5">
+              <RotateCcw className="w-3.5 h-3.5" /> Needs Rework (Admin Rejected)
+            </span>
+          ) : (
+            <StatusBadge status={asg.status} size="lg" />
+          )}
         </div>
       </div>
 
@@ -192,20 +278,59 @@ export const AssignmentDetail: React.FC = () => {
 
       {/* Blocker Success Banner */}
       {issueSuccessMsg && (
-        <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
-          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+        <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-900 dark:text-emerald-200 text-xs flex items-start gap-2.5">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
           <div>
             <div className="font-bold">{issueSuccessMsg}</div>
             <p className="mt-0.5 text-muted-foreground">
-              Admin has been alerted and the incident has been returned to the operations queue.
+              Direct operations update delivered. You can continue with other stops or retry work.
             </p>
           </div>
         </div>
       )}
 
-      {/* Cancelled / Blocker Encountered State */}
-      {isCancelled && (
-        <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-400 dark:bg-amber-950/40 dark:border-amber-800 text-amber-900 dark:text-amber-200 shadow-sm">
+      {/* Case 1: Rejection by Head of Operations (Rework Required) */}
+      {isRejectedByAdmin && (
+        <div className="p-4 rounded-2xl bg-rose-50 border-2 border-rose-400 dark:bg-rose-950/40 dark:border-rose-800 text-rose-900 dark:text-rose-200 shadow-sm space-y-3">
+          <div className="flex items-start gap-3">
+            <RotateCcw className="w-6 h-6 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+            <div>
+              <h3 className="text-base font-bold">REWORK REQUIRED: Collection Proof Rejected by Admin</h3>
+              <p className="text-xs font-semibold mt-1 text-rose-800 dark:text-rose-300">
+                Admin Feedback: "{rejectionReason || 'Incomplete cleanup reported. Please re-clear and submit proof.'}"
+              </p>
+              <p className="text-xs text-rose-700 dark:text-rose-400 mt-1">
+                Please re-visit the location, complete the requested cleanup, and submit your retry work proof below. You can re-submit until Head of Operations approves.
+              </p>
+            </div>
+          </div>
+          <div className="pt-1 flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              onClick={() => {
+                setRetryNotes(rejectionReason ? `Remediated: ${rejectionReason}` : '');
+                setShowRetryModal(true);
+              }}
+              className="bg-rose-600 hover:bg-rose-700 text-white font-bold gap-1.5"
+            >
+              <Camera className="w-4 h-4" /> Submit Retry Work Proof
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => resumeMutation.mutate()}
+              isLoading={resumeMutation.isPending}
+              className="border-rose-300 text-rose-700 hover:bg-rose-100 dark:hover:bg-rose-900/30 gap-1.5"
+            >
+              <Play className="w-4 h-4" /> Resume Stop (In Route)
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Case 2: Cancelled / Blocker Encountered State */}
+      {isCancelled && !isRejectedByAdmin && (
+        <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-400 dark:bg-amber-950/40 dark:border-amber-800 text-amber-900 dark:text-amber-200 shadow-sm space-y-3">
           <div className="flex items-start gap-3">
             <Ban className="w-6 h-6 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <div>
@@ -213,28 +338,31 @@ export const AssignmentDetail: React.FC = () => {
               <p className="text-xs font-semibold mt-1 text-amber-800 dark:text-amber-300">
                 {asg.notes || 'Driver reported an obstruction or vehicle breakdown preventing pickup.'}
               </p>
-              <p className="text-xs text-muted-foreground mt-2">
-                This stop was cancelled and returned to Head of Operations for fleet re-dispatch.
+              <p className="text-xs text-muted-foreground mt-1">
+                If the obstacle has cleared (e.g. road reopened, festival procession passed, or vehicle serviced), you can resume this stop and submit your work done proof directly.
               </p>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* Rejection Alert Header if remediating */}
-      {asg.rejection_reason && !isCancelled && (
-        <div className="p-4 rounded-2xl bg-rose-50 border-2 border-rose-400 dark:bg-rose-950/40 dark:border-rose-800 text-rose-900 dark:text-rose-200 shadow-sm">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="w-6 h-6 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-            <div>
-              <h3 className="text-base font-bold">REMEDIATION REQUIRED: Head of Operations Rejected Previous Proof</h3>
-              <p className="text-xs font-semibold mt-1 text-rose-800 dark:text-rose-300">
-                Reason given: "{asg.rejection_reason}"
-              </p>
-              <p className="text-xs text-rose-700 dark:text-rose-400 mt-2">
-                Please re-clean the perimeter curb and submit a new, clear proof photograph directly to Operations.
-              </p>
-            </div>
+          <div className="pt-1 flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              onClick={() => {
+                setRetryNotes('Obstacle cleared. Site cleaned and ready for verification.');
+                setShowRetryModal(true);
+              }}
+              className="bg-amber-600 hover:bg-amber-700 text-white font-bold gap-1.5"
+            >
+              <Camera className="w-4 h-4" /> Submit Work Done Proof
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => resumeMutation.mutate()}
+              isLoading={resumeMutation.isPending}
+              className="border-amber-400 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/30 gap-1.5"
+            >
+              <Play className="w-4 h-4" /> Resume Stop (In Route)
+            </Button>
           </div>
         </div>
       )}
@@ -311,40 +439,105 @@ export const AssignmentDetail: React.FC = () => {
         )}
       </Card>
 
-      {/* Completed Stop State Display */}
-      {isCompletedOrVerified && (
-        <Card className="p-5 border-emerald-500/40 bg-emerald-50/20 dark:bg-emerald-950/20 text-center space-y-3">
-          <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
-          <div>
-            <h3 className="text-lg font-bold text-foreground">
-              {asg.status === 'verified' ? 'Proof Verified & Resolved' : 'Collection Proof Uploaded'}
-            </h3>
-            <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-              {asg.status === 'verified'
-                ? 'Head of Operations has audited your proof photos and marked this ticket successfully resolved.'
-                : 'Your cleanup proof and recorded weight have been submitted directly to the Head of Operations for audit and approval.'}
-            </p>
+      {/* Previous Work Done / Attempt Audit Card */}
+      {previousProofPhoto && (
+        <Card className="p-4 space-y-3 border-2 border-border/80">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4 text-muted-foreground" />
+              <span className="text-xs font-bold text-foreground">
+                {isRejectedByAdmin ? 'Previous Work Done (Needs Rework)' : 'Submitted Work Done Proof'}
+              </span>
+            </div>
+            <span
+              className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                isRejectedByAdmin
+                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                  : isVerified
+                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+              }`}
+            >
+              {isRejectedByAdmin ? 'Rejected by Admin' : isVerified ? 'Verified & Resolved' : 'Awaiting Admin Audit'}
+            </span>
           </div>
 
-          {(asg.collection_record?.after_photo_url || (asg as any).after_photo_url) && (
-            <div className="pt-2 max-w-xs mx-auto text-left">
-              <span className="text-[11px] font-semibold text-muted-foreground uppercase block mb-1">
-                Your Submitted Proof:
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <span className="text-[11px] font-semibold text-muted-foreground block mb-1">
+                Submitted Proof Photo:
               </span>
               <img
-                src={asg.collection_record?.after_photo_url || (asg as any).after_photo_url}
-                alt="Submitted cleanup proof"
-                className="w-full h-36 object-cover rounded-xl border border-emerald-500/40"
+                src={previousProofPhoto}
+                alt="Previous work done proof"
+                className="w-full h-36 object-cover rounded-xl border border-border"
               />
             </div>
-          )}
+            <div className="space-y-2 text-xs">
+              <div className="p-2.5 rounded-lg bg-secondary/50">
+                <span className="text-muted-foreground block text-[11px]">Recorded Weight:</span>
+                <span className="font-bold font-mono text-sm text-foreground">
+                  {previousWeight ? `${previousWeight} kg` : 'Weight recorded'}
+                </span>
+              </div>
+              {previousNotes && (
+                <div className="p-2.5 rounded-lg bg-secondary/50">
+                  <span className="text-muted-foreground block text-[11px]">Driver Notes:</span>
+                  <span className="text-foreground">{previousNotes}</span>
+                </div>
+              )}
+              {rejectionReason && (
+                <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300">
+                  <span className="font-bold block text-[11px]">Admin Feedback / Required Fix:</span>
+                  <span>{rejectionReason}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* Completed Stop State Display */}
+      {isVerified && (
+        <Card className="p-5 border-emerald-500/40 bg-emerald-50/20 dark:bg-emerald-950/20 text-center space-y-2">
+          <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
+          <h3 className="text-lg font-bold text-foreground">Proof Verified & Resolved</h3>
+          <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+            Head of Operations has audited your cleanup proof photos and marked this ticket successfully resolved.
+          </p>
         </Card>
       )}
 
       {/* Primary Action Buttons (Fixed on mobile / large touch target) */}
-      {!isCompletedOrVerified && !isCancelled && (
-        <div className="sticky bottom-16 lg:bottom-4 z-30 pt-2 bg-background/90 backdrop-blur-xs space-y-2">
-          {asg.status === 'assigned' && (
+      <div className="sticky bottom-16 lg:bottom-4 z-30 pt-2 bg-background/90 backdrop-blur-xs space-y-2">
+        {/* If Retry Required (rejected by admin or cancelled/blocked): Driver can submit retry proof or resume */}
+        {isRetryRequired && (
+          <div className="space-y-2">
+            <Button
+              size="lg"
+              className="w-full h-14 text-base font-bold shadow-lg gap-2 bg-rose-600 hover:bg-rose-700 text-white"
+              onClick={() => {
+                setRetryNotes(rejectionReason ? `Remediated: ${rejectionReason}` : '');
+                setShowRetryModal(true);
+              }}
+            >
+              <RotateCcw className="w-5 h-5" /> Submit Retry Work Proof
+            </Button>
+            <Button
+              variant="outline"
+              size="default"
+              className="w-full font-bold gap-2 border-border"
+              onClick={() => resumeMutation.mutate()}
+              isLoading={resumeMutation.isPending}
+            >
+              <Play className="w-4 h-4 text-blue-600" /> Resume Stop (Mark In Route)
+            </Button>
+          </div>
+        )}
+
+        {/* If Stop is Assigned: Driver can start stop or report blocker */}
+        {asg.status === 'assigned' && !isRetryRequired && (
+          <>
             <Button
               size="lg"
               className="w-full h-14 text-base font-bold shadow-lg gap-2 bg-blue-600 hover:bg-blue-700"
@@ -353,9 +546,22 @@ export const AssignmentDetail: React.FC = () => {
             >
               <Truck className="w-5 h-5" /> Start Collection Stop
             </Button>
-          )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowIssueModal(true)}
+              className="w-full border-amber-500/40 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 gap-2 font-bold text-xs"
+            >
+              <AlertTriangle className="w-4 h-4 text-amber-600" />
+              Report Problem / Unable to Complete (Breakdown, Blocked Road, Public Issue)
+            </Button>
+          </>
+        )}
 
-          {asg.status === 'in_progress' && (
+        {/* If Stop is In Progress: Driver can submit proof or report blocker */}
+        {asg.status === 'in_progress' && !isRetryRequired && (
+          <>
             <Button
               size="lg"
               className="w-full h-14 text-base font-bold shadow-lg gap-2 bg-emerald-600 hover:bg-emerald-700"
@@ -363,23 +569,36 @@ export const AssignmentDetail: React.FC = () => {
             >
               <Camera className="w-5 h-5" /> Submit Collection Proof
             </Button>
-          )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowIssueModal(true)}
+              className="w-full border-amber-500/40 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 gap-2 font-bold text-xs"
+            >
+              <AlertTriangle className="w-4 h-4 text-amber-600" />
+              Report Problem / Unable to Complete (Breakdown, Blocked Road, Public Issue)
+            </Button>
+          </>
+        )}
 
-          {/* Report Blocker / Vehicle Breakdown / Unable to Complete Button */}
+        {/* If Completed & Pending Verification: Offer option to update / re-submit proof if needed */}
+        {asg.status === 'completed' && !isRejectedByAdmin && (
           <Button
-            type="button"
             variant="outline"
-            size="sm"
-            onClick={() => setShowIssueModal(true)}
-            className="w-full border-amber-500/40 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 gap-2 font-bold text-xs"
+            size="default"
+            className="w-full font-bold gap-2 border-emerald-500 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+            onClick={() => {
+              setRetryNotes(previousNotes || '');
+              setShowRetryModal(true);
+            }}
           >
-            <AlertTriangle className="w-4 h-4 text-amber-600" />
-            Report Problem / Unable to Complete (Breakdown, Blocked Road, Public Issue)
+            <RotateCcw className="w-4 h-4" /> Update / Re-submit Proof (Optional)
           </Button>
-        </div>
-      )}
+        )}
+      </div>
 
-      {/* Submit Proof Modal */}
+      {/* Submit Proof Modal (First-time Completion) */}
       <Dialog
         open={showProofModal}
         onOpenChange={setShowProofModal}
@@ -440,6 +659,93 @@ export const AssignmentDetail: React.FC = () => {
               className="w-full bg-emerald-600 hover:bg-emerald-700 font-bold"
             >
               Submit Proof
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      {/* Submit Retry Work Proof Modal (Remediation / Re-Attempt) */}
+      <Dialog
+        open={showRetryModal}
+        onOpenChange={setShowRetryModal}
+        title="Submit Retry Work Proof (Rework)"
+        description="Upload updated proof of collection. Your submission will be routed directly to Head of Operations for verification until approved."
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            retryMutation.mutate();
+          }}
+          className="space-y-4 pt-2"
+        >
+          {/* Rejection / Blocker Context Notice */}
+          {rejectionReason && (
+            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-800 dark:text-rose-200 text-xs">
+              <strong>Admin Feedback:</strong> {rejectionReason}
+            </div>
+          )}
+
+          {/* Previous Attempt Reference */}
+          {previousProofPhoto && (
+            <div className="p-2.5 rounded-xl bg-secondary/50 border border-border text-xs space-y-1">
+              <span className="text-muted-foreground font-semibold block text-[11px]">
+                Previous Proof Photo Submitted:
+              </span>
+              <img
+                src={previousProofPhoto}
+                alt="Previous attempt"
+                className="w-full h-24 object-cover rounded-lg border border-border opacity-70"
+              />
+            </div>
+          )}
+
+          <ImageUploader
+            value={retryPhoto}
+            onChange={setRetryPhoto}
+            label="New Remediation / Cleanup Photo *"
+          />
+
+          <div>
+            <label className="text-xs font-semibold text-foreground mb-1 flex items-center gap-1.5">
+              <Scale className="w-3.5 h-3.5 text-primary" /> Collected Waste Weight (kg) *
+            </label>
+            <Input
+              type="number"
+              min="1"
+              value={retryWeightKg}
+              onChange={(e) => setRetryWeightKg(e.target.value)}
+              placeholder="e.g. 240"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-foreground mb-1 flex items-center gap-1.5">
+              <FileText className="w-3.5 h-3.5 text-primary" /> Remediation Notes for Admin
+            </label>
+            <Textarea
+              value={retryNotes}
+              onChange={(e) => setRetryNotes(e.target.value)}
+              placeholder="Describe how the obstacle was cleared or perimeter remediated..."
+              rows={3}
+            />
+          </div>
+
+          <div className="pt-2 flex gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowRetryModal(false)}
+              className="w-full"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              isLoading={retryMutation.isPending}
+              className="w-full bg-emerald-600 hover:bg-emerald-700 font-bold"
+            >
+              Submit Retry to Admin
             </Button>
           </div>
         </form>

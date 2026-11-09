@@ -1784,3 +1784,185 @@ describe('POST /api/v1/assignments/:id/issue', () => {
     assert.match(body.message, /detailed explanation/i);
   });
 });
+
+describe('POST /api/v1/assignments/:id/resume', () => {
+  const driverAuthHeaders = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${sampleDriverId}`,
+    'x-test-role': 'driver',
+  };
+
+  test('successfully resumes a cancelled/blocked assignment and sets in_progress', async () => {
+    const executedQueries = [];
+    const mockAssignment = {
+      id: sampleAssignmentId,
+      assignment_code: 'ASN-20261021-0003',
+      report_id: sampleReportId,
+      vehicle_id: sampleVehicleId,
+      driver_id: sampleDriverId,
+      status: 'cancelled',
+      notes: '[WORK NOT COMPLETED - ROAD_BLOCKED]: Procession on street',
+    };
+
+    const mockResumedAssignment = {
+      ...mockAssignment,
+      status: 'in_progress',
+    };
+
+    const mockClient = {
+      query: async (sql, params) => {
+        executedQueries.push({ sql: sql.trim(), params });
+        if (sql.includes('FROM collection_assignments WHERE id = $1')) {
+          return { rows: [mockAssignment] };
+        }
+        if (sql.includes('UPDATE collection_vehicles SET status =')) {
+          return { rows: [{ id: sampleVehicleId, status: 'on_route' }] };
+        }
+        if (sql.includes('UPDATE collection_assignments')) {
+          return { rows: [mockResumedAssignment] };
+        }
+        if (sql.includes('FROM waste_reports WHERE id = $1')) {
+          return { rows: [{ id: sampleReportId, status: 'verified' }] };
+        }
+        if (sql.includes('UPDATE waste_reports SET status =')) {
+          return { rows: [{ id: sampleReportId, status: 'in_progress' }] };
+        }
+        if (sql.includes('INSERT INTO report_status_history')) {
+          return { rows: [{ id: 'history-uuid' }] };
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+    setPool({ connect: async () => mockClient, end: async () => {} });
+
+    const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/resume`, {
+      method: 'POST',
+      headers: driverAuthHeaders,
+    });
+
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.status, 'success');
+    assert.match(body.message, /Assignment resumed successfully/i);
+
+    // Verify vehicle was set to on_route
+    const vehicleUpdate = executedQueries.find((q) => q.sql.includes('UPDATE collection_vehicles SET status ='));
+    assert.ok(vehicleUpdate);
+    assert.ok(vehicleUpdate.sql.includes("'on_route'"));
+  });
+});
+
+describe('POST /api/v1/assignments/:id/retry', () => {
+  const driverAuthHeaders = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${sampleDriverId}`,
+    'x-test-role': 'driver',
+  };
+
+  test('successfully submits retry proof, updates collection_records, and notifies admin', async () => {
+    const executedQueries = [];
+    const mockAssignment = {
+      id: sampleAssignmentId,
+      assignment_code: 'ASN-20261021-0004',
+      report_id: sampleReportId,
+      vehicle_id: sampleVehicleId,
+      driver_id: sampleDriverId,
+      status: 'cancelled',
+    };
+
+    const mockPreviousRecord = {
+      id: 'prev-rec-uuid',
+      assignment_id: sampleAssignmentId,
+      after_photo_url: 'https://waste-media.example.com/photos/initial-proof.jpg',
+      before_photo_url: null,
+      weight_collected_kg: '180.00',
+      driver_notes: 'Initial attempt',
+      verification_status: 'rejected',
+      supervisor_notes: 'Curb not fully swept',
+    };
+
+    const mockUpdatedRecord = {
+      ...mockPreviousRecord,
+      before_photo_url: 'https://waste-media.example.com/photos/initial-proof.jpg',
+      after_photo_url: 'https://waste-media.example.com/photos/remediated-proof.jpg',
+      weight_collected_kg: '210.00',
+      driver_notes: '[RETRY]: Remediated curb sweep completed thoroughly',
+      verification_status: 'pending',
+      supervisor_notes: null,
+    };
+
+    const mockClient = {
+      query: async (sql, params) => {
+        executedQueries.push({ sql: sql.trim(), params });
+        if (sql.includes('FROM collection_assignments WHERE id = $1')) {
+          return { rows: [mockAssignment] };
+        }
+        if (sql.includes('FROM collection_records WHERE assignment_id = $1')) {
+          return { rows: [mockPreviousRecord] };
+        }
+        if (sql.includes('UPDATE collection_records')) {
+          return { rows: [mockUpdatedRecord] };
+        }
+        if (sql.includes('UPDATE collection_vehicles SET status =')) {
+          return { rows: [{ id: sampleVehicleId, status: 'available' }] };
+        }
+        if (sql.includes('UPDATE collection_assignments')) {
+          return { rows: [{ ...mockAssignment, status: 'completed' }] };
+        }
+        if (sql.includes('FROM waste_reports WHERE id = $1')) {
+          return { rows: [{ id: sampleReportId, status: 'verified' }] };
+        }
+        if (sql.includes('UPDATE waste_reports SET status =')) {
+          return { rows: [{ id: sampleReportId, status: 'in_progress' }] };
+        }
+        if (sql.includes('INSERT INTO report_status_history')) {
+          return { rows: [{ id: 'history-uuid' }] };
+        }
+        if (sql.includes("FROM profiles WHERE role = 'admin'")) {
+          return { rows: [{ id: sampleSupervisorId }] };
+        }
+        if (sql.includes('INSERT INTO notifications')) {
+          return { rows: [] };
+        }
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+    setPool({ connect: async () => mockClient, end: async () => {} });
+
+    const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/retry`, {
+      method: 'POST',
+      headers: driverAuthHeaders,
+      body: JSON.stringify({
+        after_photo_url: 'https://waste-media.example.com/photos/remediated-proof.jpg',
+        weight_collected_kg: 210,
+        driver_notes: 'Remediated curb sweep completed thoroughly',
+      }),
+    });
+
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.status, 'success');
+    assert.match(body.message, /Retry collection proof submitted/i);
+
+    // Verify collection record was updated with pending verification
+    const recUpdate = executedQueries.find((q) => q.sql.includes('UPDATE collection_records'));
+    assert.ok(recUpdate);
+    assert.ok(recUpdate.sql.includes("verification_status = 'pending'"));
+  });
+
+  test('returns 400 when retry is missing after_photo_url', async () => {
+    const res = await fetch(`${baseUrl}/api/v1/assignments/${sampleAssignmentId}/retry`, {
+      method: 'POST',
+      headers: driverAuthHeaders,
+      body: JSON.stringify({
+        after_photo_url: '',
+      }),
+    });
+
+    assert.equal(res.status, 400);
+    const body = await res.json();
+    assert.match(body.message, /after_photo_url is required/i);
+  });
+});

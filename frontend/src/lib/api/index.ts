@@ -333,6 +333,27 @@ export async function reportAssignmentIssue(
   });
 }
 
+export async function resumeAssignment(id: string): Promise<{ status: string; message: string; data: any }> {
+  return apiClient<{ status: string; message: string; data: any }>(`/assignments/${id}/resume`, {
+    method: 'POST',
+  });
+}
+
+export async function retryAssignment(
+  id: string,
+  data: {
+    weight_collected_kg?: number;
+    after_photo_url: string;
+    before_photo_url?: string;
+    driver_notes?: string;
+  }
+): Promise<{ status: string; message: string; data: any }> {
+  return apiClient<{ status: string; message: string; data: any }>(`/assignments/${id}/retry`, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
 // -------------------------------------------------------------
 // Admin Head of Operations Verification APIs
 // -------------------------------------------------------------

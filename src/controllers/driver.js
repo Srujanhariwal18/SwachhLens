@@ -12,6 +12,7 @@ export const ALLOWED_DASHBOARD_STATUSES = new Set([
   'completed',
   'cancelled',
   'awaiting_verification',
+  'rejected',
 ]);
 
 /**
@@ -310,6 +311,8 @@ export async function getDriverDashboard(req, res, next) {
 
     if (normalizedStatus === 'awaiting_verification') {
       conditions.push("a.status = 'completed' AND cr.verification_status = 'pending'");
+    } else if (normalizedStatus === 'rejected') {
+      conditions.push("cr.verification_status = 'rejected'");
     } else if (normalizedStatus) {
       conditions.push(`a.status = $${paramIdx++}`);
       params.push(normalizedStatus);

@@ -96,8 +96,12 @@ export interface CollectionAssignment {
   category_color: string;
   initial_photo_url?: string;
   photo_url?: string;
+  before_photo_url?: string | null;
   after_photo_url?: string | null;
   collected_weight_kg?: number | null;
+  weight_collected_kg?: number | null;
+  driver_notes?: string | null;
+  supervisor_notes?: string | null;
   verification_status?: string | null;
   report?: {
     photo_url?: string;

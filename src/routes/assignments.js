@@ -9,6 +9,8 @@ import {
   cancelAssignment,
   reassignAssignment,
   reportAssignmentIssue,
+  resumeAssignment,
+  retryAssignment,
 } from '../controllers/assignments.js';
 
 const router = Router();
@@ -22,6 +24,10 @@ router.get('/:id', requireRole('driver', 'supervisor', 'admin'), getAssignmentBy
 router.patch('/:id/start', requireRole('driver', 'supervisor', 'admin'), startAssignment);
 router.patch('/:id/complete', requireRole('driver', 'supervisor', 'admin'), completeAssignment);
 router.post('/:id/issue', requireRole('driver', 'supervisor', 'admin'), reportAssignmentIssue);
+router.post('/:id/resume', requireRole('driver', 'supervisor', 'admin'), resumeAssignment);
+router.patch('/:id/resume', requireRole('driver', 'supervisor', 'admin'), resumeAssignment);
+router.post('/:id/retry', requireRole('driver', 'supervisor', 'admin'), retryAssignment);
+router.patch('/:id/retry', requireRole('driver', 'supervisor', 'admin'), retryAssignment);
 router.patch('/:id/cancel', requireRole('supervisor', 'admin'), cancelAssignment);
 router.patch('/:id/reassign', requireRole('supervisor', 'admin'), reassignAssignment);
 
