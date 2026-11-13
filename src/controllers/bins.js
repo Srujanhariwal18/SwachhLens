@@ -12,17 +12,6 @@ const ALLOWED_BIN_STATUSES = new Set(['active', 'full', 'damaged', 'maintenance'
 export async function getBins(req, res, next) {
   try {
     const actor = req.user;
-    if (!actor || !actor.id) {
-      const err = new Error('Authentication required.');
-      err.statusCode = 401;
-      return next(err);
-    }
-
-    if (!['supervisor', 'admin', 'driver'].includes(actor.role)) {
-      const err = new Error('Forbidden. Only authorized staff can view bins.');
-      err.statusCode = 403;
-      return next(err);
-    }
 
     const { ward_id, status } = req.query;
     let page = parseInt(req.query.page, 10);
@@ -36,8 +25,8 @@ export async function getBins(req, res, next) {
     const params = [];
     let paramIdx = 1;
 
-    // Ward scoping
-    if (actor.role === 'supervisor') {
+    // Ward scoping when actor is supervisor
+    if (actor && actor.role === 'supervisor') {
       const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
       if (supervisorWards.length === 0) {
         return res.status(200).json({
@@ -142,11 +131,6 @@ export async function getBins(req, res, next) {
 export async function getBinById(req, res, next) {
   try {
     const actor = req.user;
-    if (!actor || !actor.id) {
-      const err = new Error('Authentication required.');
-      err.statusCode = 401;
-      return next(err);
-    }
 
     const { id } = req.params;
     if (!isValidUUID(id)) {
@@ -189,7 +173,7 @@ export async function getBinById(req, res, next) {
     const bin = result.rows[0];
 
     // Ward scoping for supervisors
-    if (actor.role === 'supervisor') {
+    if (actor && actor.role === 'supervisor') {
       const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
       if (!supervisorWards.includes(bin.ward_id)) {
         const err = new Error('Forbidden. You are not authorized for this ward.');

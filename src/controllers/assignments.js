@@ -783,6 +783,9 @@ export async function getAssignmentById(req, res, next) {
       status: isApproved ? 'completed' : assignment.status,
       is_approved: isApproved,
       is_rejected: isRejected,
+      report_status: assignment.report_status,
+      rejection_reason: isRejected ? assignment.rejection_reason : null,
+      approval_notes: isApproved ? (assignment.approval_notes || assignment.supervisor_notes || null) : null,
       report: assignment.report_id ? {
         id: assignment.report_id,
         report_number: assignment.report_number,

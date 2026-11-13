@@ -14,6 +14,9 @@ const router = Router();
 // GET /api/v1/driver/dashboard
 router.get('/dashboard', getDriverDashboard);
 
+// GET /api/v1/driver/assignments (alias to driver assignment feed)
+router.get('/assignments', getDriverDashboard);
+
 // GET /api/v1/driver/assignments/:assignmentId
 router.get('/assignments/:assignmentId', getDriverAssignmentById);
 

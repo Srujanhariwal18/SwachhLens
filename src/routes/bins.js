@@ -13,11 +13,13 @@ const router = Router();
 // Ingest endpoint allows either BIN_INGEST_API_KEY or authenticated staff
 router.post('/:id/fill-level', updateBinFillLevel);
 
-// All other endpoints require authentication
-router.use(requireAuth);
-
+// Public read access for smart bins (IoT telemetry)
 router.get('/', getBins);
 router.get('/:id', getBinById);
+
+// Staff-only write endpoints require authentication
+router.use(requireAuth);
+
 router.post('/', requireRole('supervisor', 'admin'), createBin);
 router.patch('/:id', requireRole('supervisor', 'admin'), updateBin);
 

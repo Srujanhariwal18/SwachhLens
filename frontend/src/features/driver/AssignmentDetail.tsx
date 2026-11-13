@@ -623,17 +623,23 @@ export const AssignmentDetail: React.FC = () => {
             Stop Completed & Verified by Head of Operations
           </div>
         ) : asg.status === 'completed' && !isRejectedByAdmin ? (
-          <Button
-            variant="outline"
-            size="default"
-            className="w-full font-bold gap-2 border-emerald-500 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
-            onClick={() => {
-              setRetryNotes(previousNotes || '');
-              setShowRetryModal(true);
-            }}
-          >
-            <RotateCcw className="w-4 h-4" /> Update / Re-submit Proof (Optional)
-          </Button>
+          <div className="space-y-2">
+            <div className="w-full p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-center text-xs font-bold flex items-center justify-center gap-2">
+              <Clock className="w-4 h-4 text-amber-600" />
+              Work Completed — Submitted & Awaiting Operations Head Audit
+            </div>
+            <Button
+              variant="outline"
+              size="default"
+              className="w-full font-bold gap-2 border-border text-foreground hover:bg-secondary"
+              onClick={() => {
+                setRetryNotes(previousNotes || '');
+                setShowRetryModal(true);
+              }}
+            >
+              <Camera className="w-4 h-4 text-muted-foreground" /> Update Evidence / Additional Photo (Optional)
+            </Button>
+          </div>
         ) : null}
       </div>
 

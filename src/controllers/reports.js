@@ -858,6 +858,26 @@ export async function updateReportStatus(req, res, next) {
           RETURNING *
         `;
         updateParams = [newStatus, id, currentStatus];
+
+        // Also ensure any assignments for this report are marked completed
+        await client.query(
+          `UPDATE collection_assignments
+           SET status = 'completed', completed_at = COALESCE(completed_at, NOW()), updated_at = NOW()
+           WHERE report_id = $1 AND status != 'completed'`,
+          [id]
+        );
+
+        // Also ensure any collection records for this report are marked approved
+        await client.query(
+          `UPDATE collection_records cr
+           SET verification_status = 'approved',
+               verified_by = COALESCE(cr.verified_by, $2),
+               verified_at = COALESCE(cr.verified_at, NOW()),
+               supervisor_notes = COALESCE(cr.supervisor_notes, 'Collection verified and approved upon report resolution.')
+           FROM collection_assignments ca
+           WHERE cr.assignment_id = ca.id AND ca.report_id = $1 AND cr.verification_status != 'approved'`,
+          [id, actorId]
+        );
       } else {
         updateSql = `
           UPDATE waste_reports

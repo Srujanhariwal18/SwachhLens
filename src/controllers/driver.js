@@ -25,12 +25,15 @@ export function formatAssignmentRow(row) {
   if (!row) return null;
 
   const isApproved = row.verification_status === 'approved' || row.report_status === 'resolved';
-  const isRejected = row.verification_status === 'rejected';
+  const isRejected = !isApproved && row.verification_status === 'rejected';
 
   return {
     id: row.id,
     assignment_code: row.assignment_code,
     status: isApproved ? 'completed' : row.status,
+    is_approved: isApproved,
+    is_rejected: isRejected,
+    report_status: row.report_status,
     scheduled_date: row.scheduled_date instanceof Date
       ? row.scheduled_date.toISOString().slice(0, 10)
       : (row.scheduled_date || null),
