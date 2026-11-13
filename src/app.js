@@ -1,6 +1,9 @@
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { extractAuth } from './middlewares/auth.js';
 import { createRateLimiter } from './middlewares/rateLimiter.js';
 import wardsRouter from './routes/wards.js';
@@ -24,6 +27,10 @@ import authRouter from './routes/auth.js';
 import publicRouter from './routes/public.js';
 import usersRouter from './routes/users.js';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const frontendDistPath = path.resolve(__dirname, '../frontend/dist');
+
 const app = express();
 
 app.use(requestIdMiddleware);
@@ -31,8 +38,13 @@ app.use(requestIdMiddleware);
 // Trust reverse proxy hops (configurable via TRUST_PROXY_HOPS)
 app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 1));
 
-// Secure HTTP headers
-app.use(helmet());
+// Secure HTTP headers (CSP disabled so Leaflet OSM tiles, fonts, and data URIs work smoothly in combined app)
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false,
+  })
+);
 
 // CORS configuration using environment-based allowlist
 const defaultDevOrigins = ['http://localhost:3000', 'http://localhost:5173'];
@@ -204,6 +216,26 @@ app.use('/api/v1/bins', binsRouter);
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/public', publicRouter);
 app.use('/api/v1/users', usersRouter);
+
+// In non-test environments, serve the combined frontend single-page application
+if (process.env.NODE_ENV !== 'test' && fs.existsSync(frontendDistPath)) {
+  // Serve static assets from frontend/dist
+  app.use(express.static(frontendDistPath));
+
+  // SPA fallback for all non-API GET requests
+  app.use((req, res, next) => {
+    if (
+      req.method === 'GET' &&
+      !req.path.startsWith('/api') &&
+      req.path !== '/health' &&
+      req.path !== '/ready' &&
+      req.path !== '/metrics'
+    ) {
+      return res.sendFile(path.join(frontendDistPath, 'index.html'));
+    }
+    next();
+  });
+}
 
 // 404 Not Found handler for unmatched routes
 app.use((req, res) => {

@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node src/server.js",
+    "app": "node src/server.js",
+    "build": "npm run frontend:build",
     "dev": "node --watch src/server.js",
     "dev:all": "node bin/dev-all.js",
     "test": "node --import ./tests/setup.js --test",

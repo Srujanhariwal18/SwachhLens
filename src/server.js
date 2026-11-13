@@ -1,4 +1,8 @@
 import 'dotenv/config';
+import { existsSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execSync } from 'node:child_process';
 import app, { mountReadiness } from './app.js';
 import { closePool, checkConnection } from './config/database.js';
 import { createShutdownHandler } from './shutdown.js';
@@ -7,6 +11,21 @@ const PORT = Number(process.env.PORT) || 5000;
 const HOST = process.env.HOST || '0.0.0.0';
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const SHUTDOWN_TIMEOUT_MS = Number(process.env.SHUTDOWN_TIMEOUT_MS) || 10000;
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+const distIndex = resolve(__dirname, '../frontend/dist/index.html');
+
+// Automatically ensure frontend build exists before running in non-test mode
+if (!existsSync(distIndex) && NODE_ENV !== 'test') {
+  console.log('⚡ Frontend build bundle not detected. Building frontend bundle...');
+  try {
+    execSync('npm run frontend:build', { stdio: 'inherit' });
+    console.log('✓ Frontend build completed successfully.\n');
+  } catch (buildErr) {
+    console.warn('⚠️ Frontend auto-build warning:', buildErr.message);
+  }
+}
 
 import { getAdminEmails } from './config/admin.js';
 
@@ -40,7 +59,18 @@ try {
 }
 
 const server = app.listen(PORT, HOST, () => {
-  console.log(`Server listening on ${HOST}:${PORT} [${NODE_ENV}]`);
+  console.log('\x1b[32m%s\x1b[0m', '=====================================================');
+  console.log('\x1b[32m%s\x1b[0m', '  CleanCity - Public Waste Monitoring System');
+  console.log('\x1b[32m%s\x1b[0m', '  Unified Full-Stack Application Running');
+  console.log('\x1b[32m%s\x1b[0m', '=====================================================');
+  console.log(`  → Complete Application: http://localhost:${PORT}`);
+  console.log(`  → Public Civic Portal:  http://localhost:${PORT}/`);
+  console.log(`  → Report Waste Issue:   http://localhost:${PORT}/report`);
+  console.log(`  → Track Complaint:      http://localhost:${PORT}/track`);
+  console.log(`  → Smart IoT Waste Bins: http://localhost:${PORT}/bins`);
+  console.log(`  → Live Incident Feed:   http://localhost:${PORT}/feed`);
+  console.log(`  → Waste Categories:     http://localhost:${PORT}/categories`);
+  console.log(`  → REST API Base:        http://localhost:${PORT}/api/v1\n`);
 });
 
 // Configure robust TCP keep-alive and headers timeouts to prevent socket race drops with proxies
