@@ -159,7 +159,7 @@ async function run() {
     const landmarkInput = await page.$('input[placeholder*="Opposite BDA"], input[placeholder*="entrance"]');
     if (landmarkInput) {
       await landmarkInput.click();
-      await landmarkInput.type('Near Market Complex, 80ft Main Road, Ward 101');
+      await landmarkInput.type('Near Market Complex, 80ft Main Road, Koramangala');
     }
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '03_wizard_step2_location.png') });
     await clickByText('button', 'Next Step');

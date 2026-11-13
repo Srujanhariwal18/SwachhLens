@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    /* Direction A: Civic Navy & Warm Limestone */
+    /* Clean Modern Civic Palette: Curated Emerald & Warm Limestone */
     --background: 36 25% 97%;       /* #FAF8F5 Warm Limestone */
     --foreground: 24 10% 10%;       /* #1C1917 Stone 900 */
 
@@ -14,9 +14,9 @@
     --popover: 0 0% 100%;
     --popover-foreground: 24 10% 10%;
 
-    --primary: 215 55% 24%;         /* #1B365D Deep Civic Navy */
+    --primary: 160 84% 36%;         /* #0F766E / #059669 Curated Civic Emerald */
     --primary-foreground: 0 0% 100%;
-    --primary-hover: 215 55% 19%;   /* #152A49 */
+    --primary-hover: 160 84% 30%;   /* #047857 Deep Emerald */
 
     --secondary: 38 18% 93%;        /* #F2EFE9 Muted Stone */
     --secondary-foreground: 24 10% 10%;
@@ -24,49 +24,49 @@
     --muted: 38 18% 93%;
     --muted-foreground: 25 5% 45%;  /* #78716C Stone 500 */
 
-    --accent: 38 92% 37%;           /* #B45309 Warm Amber */
+    --accent: 199 89% 48%;          /* #0EA5E9 Telemetry Sky */
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 347 77% 35%;     /* #9F1239 Crimson */
+    --destructive: 347 77% 40%;     /* #BE123C Crimson */
     --destructive-foreground: 0 0% 100%;
 
     --border: 37 18% 87%;           /* #E5E0D8 Warm Hairline */
     --input: 37 18% 87%;
-    --ring: 215 55% 24%;
+    --ring: 160 84% 36%;
 
-    --radius: 0.375rem;             /* 6px */
+    --radius: 0.75rem;              /* 12px Bento Soft Radius */
   }
 
   .dark {
-    /* Deep Charcoal-Umber (never OLED pure black, never neon) */
-    --background: 24 11% 7%;        /* #141210 */
-    --foreground: 36 20% 95%;       /* #F5F3EF */
+    /* Obsidian & Luminous Emerald */
+    --background: 222 47% 7%;       /* #090D16 Deep Obsidian */
+    --foreground: 210 40% 98%;      /* #F8FAFC Crisp Slate */
 
-    --card: 24 8% 10%;              /* #1C1A18 */
-    --card-foreground: 36 20% 95%;
+    --card: 222 47% 10%;            /* #0F172A Card */
+    --card-foreground: 210 40% 98%;
 
-    --popover: 24 8% 10%;
-    --popover-foreground: 36 20% 95%;
+    --popover: 222 47% 10%;
+    --popover-foreground: 210 40% 98%;
 
-    --primary: 215 45% 42%;         /* #3B6194 */
-    --primary-foreground: 0 0% 100%;
-    --primary-hover: 215 45% 48%;
+    --primary: 160 70% 48%;         /* #10B981 Luminous Emerald */
+    --primary-foreground: 160 100% 5%;
+    --primary-hover: 160 75% 55%;   /* #34D399 */
 
-    --secondary: 24 7% 13%;         /* #252220 */
-    --secondary-foreground: 36 20% 95%;
+    --secondary: 217 33% 15%;       /* #1E293B */
+    --secondary-foreground: 210 40% 98%;
 
-    --muted: 24 7% 13%;
-    --muted-foreground: 24 6% 64%;  /* #A8A29E Stone 400 */
+    --muted: 217 33% 15%;
+    --muted-foreground: 215 20% 65%; /* #94A3B8 */
 
-    --accent: 38 80% 50%;           /* #D97706 */
-    --accent-foreground: 24 11% 7%;
+    --accent: 199 89% 52%;          /* #38BDF8 Sky Accent */
+    --accent-foreground: 222 47% 7%;
 
-    --destructive: 347 77% 45%;     /* #BE123C */
+    --destructive: 347 77% 55%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 26 7% 17%;           /* #2E2A27 */
-    --input: 26 7% 17%;
-    --ring: 213 94% 68%;           /* #93C5FD */
+    --border: 217 33% 20%;          /* #334155 */
+    --input: 217 33% 20%;
+    --ring: 160 70% 48%;
   }
 }
 

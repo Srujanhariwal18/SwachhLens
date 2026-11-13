@@ -448,6 +448,14 @@ export async function approveVerification(req, res, next) {
         throw conflictErr;
       }
 
+      // Update collection assignment status to completed and lock it
+      if (record.assignment_id) {
+        await client.query(
+          "UPDATE collection_assignments SET status = 'completed', completed_at = COALESCE(completed_at, NOW()), updated_at = NOW() WHERE id = $1",
+          [record.assignment_id]
+        );
+      }
+
       // Notify driver of approved collection
       if (record.driver_id) {
         await createNotification(client, {

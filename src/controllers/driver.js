@@ -220,7 +220,11 @@ const ASSIGNMENT_DETAILS_SELECT = `
   LEFT JOIN waste_categories cat ON r.category_id = cat.id
   LEFT JOIN bins b ON a.bin_id = b.id
   LEFT JOIN wards w ON w.id = COALESCE(r.ward_id, b.ward_id)
-  LEFT JOIN collection_records cr ON a.id = cr.assignment_id
+  LEFT JOIN (
+    SELECT DISTINCT ON (assignment_id) *
+    FROM collection_records
+    ORDER BY assignment_id, created_at DESC
+  ) cr ON a.id = cr.assignment_id
 `;
 
 /**
@@ -286,14 +290,19 @@ export async function getDriverDashboard(req, res, next) {
     // 5. Query 1: Overall summary statistics for this driver
     const summarySql = `
       SELECT
-        COUNT(*) FILTER (WHERE a.status = 'assigned')::int AS assigned,
-        COUNT(*) FILTER (WHERE a.status = 'in_progress')::int AS in_progress,
-        COUNT(*) FILTER (WHERE (a.status = 'completed' OR cr.verification_status = 'approved') AND (cr.verification_status IS NULL OR cr.verification_status != 'rejected'))::int AS completed,
-        COUNT(*) FILTER (WHERE a.status = 'completed' AND cr.verification_status = 'pending')::int AS awaiting_verification,
-        COUNT(*) FILTER (WHERE a.status = 'cancelled' OR cr.verification_status = 'rejected')::int AS cancelled,
+        COUNT(*) FILTER (WHERE a.status = 'assigned' AND (cr.verification_status IS NULL OR cr.verification_status != 'approved') AND (r.status IS NULL OR r.status != 'resolved'))::int AS assigned,
+        COUNT(*) FILTER (WHERE a.status = 'in_progress' AND (cr.verification_status IS NULL OR cr.verification_status != 'approved') AND (r.status IS NULL OR r.status != 'resolved'))::int AS in_progress,
+        COUNT(*) FILTER (WHERE (a.status = 'completed' OR cr.verification_status = 'approved' OR r.status = 'resolved'))::int AS completed,
+        COUNT(*) FILTER (WHERE a.status = 'completed' AND cr.verification_status = 'pending' AND (r.status IS NULL OR r.status != 'resolved'))::int AS awaiting_verification,
+        COUNT(*) FILTER (WHERE (a.status = 'cancelled' OR cr.verification_status = 'rejected') AND (cr.verification_status IS NULL OR cr.verification_status != 'approved') AND (r.status IS NULL OR r.status != 'resolved'))::int AS cancelled,
         COUNT(*)::int AS total
       FROM collection_assignments a
-      LEFT JOIN collection_records cr ON a.id = cr.assignment_id
+      LEFT JOIN waste_reports r ON a.report_id = r.id AND r.deleted_at IS NULL
+      LEFT JOIN (
+        SELECT DISTINCT ON (assignment_id) *
+        FROM collection_records
+        ORDER BY assignment_id, created_at DESC
+      ) cr ON a.id = cr.assignment_id
       WHERE a.driver_id = $1
     `;
     const summaryResult = await query(summarySql, [driver.id]);

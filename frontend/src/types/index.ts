@@ -104,6 +104,8 @@ export interface CollectionAssignment {
   supervisor_notes?: string | null;
   verification_status?: string | null;
   report_status?: string | null;
+  is_approved?: boolean;
+  is_rejected?: boolean;
   report?: {
     id?: string;
     report_number?: string;

@@ -738,7 +738,11 @@ export async function getAssignmentById(req, res, next) {
       FROM collection_assignments a
       LEFT JOIN waste_reports r ON a.report_id = r.id AND r.deleted_at IS NULL
       LEFT JOIN waste_categories cat ON r.category_id = cat.id
-      LEFT JOIN collection_records cr ON a.id = cr.assignment_id
+      LEFT JOIN (
+        SELECT DISTINCT ON (assignment_id) *
+        FROM collection_records
+        ORDER BY assignment_id, created_at DESC
+      ) cr ON a.id = cr.assignment_id
       LEFT JOIN bins b ON a.bin_id = b.id
       LEFT JOIN collection_vehicles v ON a.vehicle_id = v.id
       LEFT JOIN profiles p_drv ON a.driver_id = p_drv.id
@@ -771,7 +775,31 @@ export async function getAssignmentById(req, res, next) {
       }
     }
 
-    const responseData = { ...assignment };
+    const isApproved = assignment.verification_status === 'approved' || assignment.report_status === 'resolved';
+    const isRejected = !isApproved && assignment.verification_status === 'rejected';
+
+    const responseData = {
+      ...assignment,
+      status: isApproved ? 'completed' : assignment.status,
+      is_approved: isApproved,
+      is_rejected: isRejected,
+      report: assignment.report_id ? {
+        id: assignment.report_id,
+        report_number: assignment.report_number,
+        status: assignment.report_status,
+        address_description: assignment.address_description,
+        photo_url: assignment.initial_photo_url,
+      } : null,
+      collection_record: assignment.record_id ? {
+        id: assignment.record_id,
+        verification_status: isApproved ? 'approved' : assignment.verification_status,
+        after_photo_url: assignment.after_photo_url,
+        before_photo_url: assignment.before_photo_url,
+        weight_collected_kg: assignment.weight_collected_kg != null ? Number(assignment.weight_collected_kg) : null,
+        driver_notes: assignment.driver_notes,
+        supervisor_notes: assignment.supervisor_notes,
+      } : null,
+    };
     if (actor.role === 'citizen' || actor.role === 'driver') {
       delete responseData.driver_phone;
     }

@@ -37,20 +37,24 @@ export const DriverDashboard: React.FC = () => {
     ? data
     : data?.assignments || data?.assigned_stops || [];
 
-  const isApprovedStop = (a: CollectionAssignment) =>
+  const isApprovedStop = (a: any) =>
+    a.is_approved === true ||
     a.verification_status === 'approved' ||
-    (a as any).collection_record?.verification_status === 'approved' ||
+    a.collection_record?.verification_status === 'approved' ||
+    a.record?.verification_status === 'approved' ||
     a.status === 'verified' ||
+    a.report_status === 'resolved' ||
     a.report?.status === 'resolved';
 
-  const isRejectedStop = (a: CollectionAssignment) =>
+  const isRejectedStop = (a: any) =>
     !isApprovedStop(a) &&
-    (a.verification_status === 'rejected' ||
-     (a as any).collection_record?.verification_status === 'rejected' ||
+    (a.is_rejected === true ||
+     a.verification_status === 'rejected' ||
+     a.collection_record?.verification_status === 'rejected' ||
      (!!a.rejection_reason && a.verification_status !== 'approved'));
 
-  const isCancelledStop = (a: CollectionAssignment) =>
-    a.status === 'cancelled' && !isApprovedStop(a) && !isRejectedStop(a);
+  const isCancelledStop = (a: any) =>
+    !isApprovedStop(a) && !isRejectedStop(a) && a.status === 'cancelled';
 
   const todoAssignments = allAssignments.filter(
     (a: CollectionAssignment) => a.status === 'assigned' && !isApprovedStop(a)

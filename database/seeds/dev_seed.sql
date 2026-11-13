@@ -96,27 +96,27 @@ VALUES
    (SELECT id FROM wards WHERE ward_number = 101),
    (SELECT id FROM waste_categories WHERE code = 'ORGANIC'),
    12.9716, 77.5946,
-   'Near Central Market Main Gate, Ward 101',
+   'Near Central Market Main Gate, Central Market Area',
    240, 70, 'active'),
 
   ('BIN-W101-002',
    (SELECT id FROM wards WHERE ward_number = 101),
    (SELECT id FROM waste_categories WHERE code = 'RECYCLABLE'),
    12.9720, 77.5950,
-   'Bus Stand Entrance, Ward 101',
+   'Bus Stand Entrance, City Center',
    360, 30, 'active'),
 
   ('BIN-W102-001',
    (SELECT id FROM wards WHERE ward_number = 102),
    (SELECT id FROM waste_categories WHERE code = 'GENERAL'),
    13.0100, 77.6150,
-   'Tech Park Gate 2, Ward 102',
+   'Tech Park Gate 2, Tech Corridor',
    240, 90, 'full'),
 
   ('BIN-W102-002',
    (SELECT id FROM wards WHERE ward_number = 102),
    NULL,
    13.0110, 77.6160,
-   'North Bypass Junction, Ward 102',
+   'North Bypass Junction, North Zone',
    120, 10, 'active')
 ON CONFLICT (bin_code) DO NOTHING;

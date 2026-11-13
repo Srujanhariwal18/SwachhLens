@@ -224,14 +224,17 @@ export const AssignmentDetail: React.FC = () => {
     null;
 
   const isApprovedByAdmin =
+    asg.is_approved === true ||
     asg.verification_status === 'approved' ||
     asg.collection_record?.verification_status === 'approved' ||
     (asg as any).record?.verification_status === 'approved' ||
     asg.status === 'verified' ||
+    (asg as any).report_status === 'resolved' ||
     asg.report?.status === 'resolved';
 
   const isRejectedByAdmin = 
     !isApprovedByAdmin && (
+      asg.is_rejected === true ||
       asg.verification_status === 'rejected' || 
       asg.collection_record?.verification_status === 'rejected' ||
       (asg as any).record?.verification_status === 'rejected' ||
@@ -250,7 +253,7 @@ export const AssignmentDetail: React.FC = () => {
   const isCompleted = asg.status === 'completed' || isApprovedByAdmin;
   const isVerified = isApprovedByAdmin;
   const isCompletedOrVerified = isCompleted || isVerified;
-  const isRetryRequired = isRejectedByAdmin || isCancelled;
+  const isRetryRequired = !isApprovedByAdmin && (isRejectedByAdmin || isCancelled);
 
   return (
     <div className="max-w-2xl mx-auto py-2 space-y-5 animate-in fade-in duration-200">
