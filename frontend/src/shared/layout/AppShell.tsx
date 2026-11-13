@@ -11,17 +11,21 @@ export const AppShell: React.FC = () => {
   const location = useLocation();
 
   // Public route check
-  const publicPaths = [
-    '/',
-    '/categories',
-    '/how-it-works',
-    '/sign-in',
-    '/sign-up',
-    '/forgot-password',
-    '/inactive-account',
-  ];
+  const isPublicRoute =
+    location.pathname === '/' ||
+    location.pathname.startsWith('/report') ||
+    location.pathname.startsWith('/track') ||
+    location.pathname.startsWith('/feed') ||
+    location.pathname.startsWith('/complaints') ||
+    location.pathname.startsWith('/bins') ||
+    location.pathname.startsWith('/categories') ||
+    location.pathname.startsWith('/how-it-works') ||
+    location.pathname.startsWith('/design-system') ||
+    location.pathname.startsWith('/sign-in') ||
+    location.pathname.startsWith('/sign-up') ||
+    location.pathname.startsWith('/forgot-password') ||
+    location.pathname.startsWith('/inactive-account');
 
-  const isPublicRoute = publicPaths.includes(location.pathname);
   const isLanding = location.pathname === '/';
 
   return (

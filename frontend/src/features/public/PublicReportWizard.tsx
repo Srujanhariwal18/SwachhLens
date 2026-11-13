@@ -4,9 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { getWards, getCategories, submitPublicReport } from '@/lib/api';
 import { Button } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Input';
-import { Select } from '@/shared/ui/Select';
 import { Textarea } from '@/shared/ui/Textarea';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/shared/ui/Card';
+import { Card } from '@/shared/ui/Card';
 import { MapView } from '@/shared/components/MapView';
 import { 
   Camera, 
@@ -18,16 +17,22 @@ import {
   Sparkles, 
   BellRing, 
   Copy, 
-  ExternalLink,
-  ShieldCheck,
-  AlertTriangle,
-  Loader2
+  Check,
+  ShieldCheck, 
+  AlertTriangle, 
+  Loader2,
+  Trash2,
+  Clock,
+  Navigation,
+  Compass,
+  FileText,
+  AlertCircle
 } from 'lucide-react';
 
 export const PublicReportWizard: React.FC = () => {
   const navigate = useNavigate();
 
-  // Step state: 1 = Photo & Category, 2 = Location & Ward, 3 = Notification Contact & Review
+  // Step state: 1 = Photo & Category, 2 = Location & Landmark, 3 = Review & Submit
   const [step, setStep] = useState<number>(1);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -103,7 +108,6 @@ export const PublicReportWizard: React.FC = () => {
       return;
     }
     if (!photoUrl) {
-      // Auto-assign sample photo if user didn't upload
       const cat = categories.find((c) => c.id === categoryId);
       selectSamplePhoto(cat?.name || 'Municipal Waste');
     }
@@ -163,88 +167,135 @@ export const PublicReportWizard: React.FC = () => {
     }
   };
 
+  const selectedCategory = categories.find((c) => c.id === categoryId);
+
+  const landmarkPresets = [
+    'Near Koramangala 80ft Road Junction',
+    'Opposite Indiranagar 100ft Road Metro Pillar',
+    'Whitefield Main Road near ITPL Gate',
+    'HSR Layout Sector 2 Main Market',
+    'Malleshwaram 8th Cross Corner',
+    'MG Road Metro Station North Exit'
+  ];
+
   return (
-    <div className="max-w-3xl mx-auto py-6 space-y-8">
+    <div className="max-w-3xl mx-auto py-6 sm:py-8 space-y-8 animate-in fade-in duration-300">
       {/* Header Banner */}
-      <div className="text-center space-y-2">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-semibold">
+      <div className="text-center space-y-3">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold border border-emerald-500/20 shadow-xs">
           <Sparkles className="w-3.5 h-3.5" />
           <span>Public Civic Reporting • Zero Login Required</span>
         </div>
-        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
+        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground font-display">
           Report Municipal Waste Issue
         </h1>
-        <p className="text-sm text-muted-foreground max-w-lg mx-auto">
-          Submit geotagged photographic evidence. Your complaint will be directly triaged by Head of Operations and dispatched to a field driver.
+        <p className="text-xs sm:text-sm text-muted-foreground max-w-lg mx-auto leading-relaxed">
+          Submit geotagged photographic evidence. Your complaint will be directly triaged by the Head of Operations and dispatched to a field compactor unit.
         </p>
       </div>
 
-      {/* Stepper Progress Bar */}
-      <div className="flex items-center justify-between max-w-md mx-auto px-4">
-        {[
-          { num: 1, label: 'Photo & Category' },
-          { num: 2, label: 'Location' },
-          { num: 3, label: 'Alerts & Submit' },
-        ].map((s) => (
-          <div key={s.num} className="flex flex-col items-center">
-            <div
-              className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
-                step === s.num
-                  ? 'bg-emerald-600 text-white ring-4 ring-emerald-500/20 shadow-md'
-                  : step > s.num
-                  ? 'bg-emerald-700 text-white'
-                  : 'bg-secondary text-muted-foreground'
-              }`}
-            >
-              {step > s.num ? <CheckCircle2 className="w-5 h-5" /> : s.num}
-            </div>
-            <span
-              className={`text-[11px] mt-1 font-medium ${
-                step === s.num ? 'text-foreground font-bold' : 'text-muted-foreground'
-              }`}
-            >
-              {s.label}
-            </span>
-          </div>
-        ))}
+      {/* Stepper Progress Bar with Connected Line */}
+      <div className="max-w-md mx-auto px-4">
+        <div className="relative flex items-center justify-between">
+          <div className="absolute top-1/2 left-0 w-full -translate-y-1/2 h-0.5 bg-secondary -z-0" />
+          <div 
+            className="absolute top-1/2 left-0 -translate-y-1/2 h-0.5 bg-emerald-600 transition-all duration-300 -z-0"
+            style={{ width: step === 1 ? '0%' : step === 2 ? '50%' : '100%' }}
+          />
+
+          {[
+            { num: 1, label: 'Photo & Category', icon: Camera },
+            { num: 2, label: 'Location & Map', icon: MapPin },
+            { num: 3, label: 'Review & Submit', icon: ShieldCheck },
+          ].map((s) => {
+            const Icon = s.icon;
+            const isCompleted = step > s.num;
+            const isCurrent = step === s.num;
+            return (
+              <div key={s.num} className="flex flex-col items-center bg-background px-2 relative z-10">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (s.num < step) setStep(s.num);
+                  }}
+                  disabled={s.num > step}
+                  className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs transition-all duration-200 cursor-pointer ${
+                    isCurrent
+                      ? 'bg-emerald-600 text-white ring-4 ring-emerald-500/20 shadow-md scale-105'
+                      : isCompleted
+                      ? 'bg-emerald-700 text-white hover:bg-emerald-800'
+                      : 'bg-secondary text-muted-foreground cursor-not-allowed'
+                  }`}
+                  aria-label={`Step ${s.num}: ${s.label}`}
+                >
+                  {isCompleted ? <Check className="w-5 h-5 stroke-[2.5]" /> : <Icon className="w-4 h-4" />}
+                </button>
+                <span
+                  className={`text-[11px] mt-1.5 font-medium text-center ${
+                    isCurrent ? 'text-foreground font-bold' : 'text-muted-foreground'
+                  }`}
+                >
+                  {s.label}
+                </span>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Error Callout */}
       {errorMessage && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-900 text-rose-900 dark:text-rose-200 text-xs flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>{errorMessage}</span>
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-900 text-rose-900 dark:text-rose-200 text-xs flex items-center gap-2.5 animate-in slide-in-from-top-1">
+          <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+          <span className="font-medium">{errorMessage}</span>
         </div>
       )}
 
       {/* STEP 1: PHOTO & CATEGORY */}
       {step === 1 && (
-        <Card className="p-6 space-y-6">
-          <div>
-            <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+        <Card className="p-6 sm:p-8 space-y-6 rounded-3xl border border-border/80 shadow-md">
+          <div className="border-b border-border/60 pb-4">
+            <h2 className="text-lg font-bold text-foreground flex items-center gap-2 font-display">
               <Camera className="w-5 h-5 text-emerald-600" />
-              1. Photographic Evidence & Waste Classification
+              1. Photographic Evidence & Classification
             </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Upload a clear photo of the waste overflow or select a sample photo.
+            <p className="text-xs text-muted-foreground mt-1">
+              Provide visual proof of the waste overflow. Photos provide GPS verification for driver navigation and weight estimation.
             </p>
           </div>
 
           {/* Photo Dropzone */}
           <div className="space-y-3">
-            <label className="text-xs font-semibold text-foreground">Incident Photo</label>
-            <div className="border-2 border-dashed border-border hover:border-emerald-500/60 transition-colors rounded-2xl p-6 text-center bg-card/50">
+            <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+              <span>Incident Photo Evidence *</span>
+              <span className="text-[11px] font-normal text-muted-foreground">JPEG, PNG, WebP up to 10MB</span>
+            </label>
+
+            <div className="border-2 border-dashed border-border hover:border-emerald-500/70 transition-colors rounded-2xl p-6 text-center bg-card/60 relative group">
               {photoPreview ? (
-                <div className="space-y-3">
-                  <img
-                    src={photoPreview}
-                    alt="Uploaded waste evidence"
-                    className="max-h-56 mx-auto rounded-xl object-cover shadow-sm border border-border"
-                  />
+                <div className="space-y-4">
+                  <div className="relative inline-block max-w-full">
+                    <img
+                      src={photoPreview}
+                      alt="Uploaded waste evidence"
+                      className="max-h-60 mx-auto rounded-2xl object-cover shadow-md border border-border"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhotoPreview('');
+                        setPhotoUrl('');
+                      }}
+                      className="absolute top-2 right-2 p-1.5 rounded-full bg-rose-600 text-white shadow-md hover:bg-rose-700 transition-colors cursor-pointer"
+                      title="Remove photo"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                   <div className="flex justify-center gap-2">
                     <label className="cursor-pointer">
-                      <Button variant="outline" size="sm" type="button" className="text-xs">
-                        Change Photo
+                      <Button variant="outline" size="sm" type="button" className="text-xs rounded-xl">
+                        Replace Photo
                       </Button>
                       <input
                         type="file"
@@ -256,13 +307,17 @@ export const PublicReportWizard: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <label className="cursor-pointer block space-y-2">
-                  <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center mx-auto">
-                    <Upload className="w-6 h-6" />
+                <label className="cursor-pointer block space-y-3 py-4">
+                  <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mx-auto group-hover:scale-105 group-hover:bg-emerald-500/20 transition-all">
+                    <Upload className="w-7 h-7" />
                   </div>
-                  <div>
-                    <span className="text-sm font-semibold text-foreground">Click to upload photo</span>
-                    <span className="text-xs text-muted-foreground block">or drag and drop camera image</span>
+                  <div className="space-y-1">
+                    <span className="text-sm font-bold text-foreground block">
+                      Tap or click to capture photo
+                    </span>
+                    <span className="text-xs text-muted-foreground block">
+                      Snap live with your phone camera or select from device gallery
+                    </span>
                   </div>
                   <input
                     type="file"
@@ -276,14 +331,14 @@ export const PublicReportWizard: React.FC = () => {
 
             {/* Quick Sample Selector */}
             {!photoPreview && (
-              <div className="pt-1 flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-muted-foreground text-[11px]">Or use sample photo:</span>
-                {['Organic Waste', 'Construction Debris', 'Mixed Waste'].map((samp) => (
+              <div className="pt-2 flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-muted-foreground text-[11px] font-medium">Quick Test Photos:</span>
+                {['Organic Waste', 'Construction Debris', 'Hazardous / Chemical', 'Mixed Litter'].map((samp) => (
                   <button
                     key={samp}
                     type="button"
                     onClick={() => selectSamplePhoto(samp)}
-                    className="text-[11px] px-2.5 py-1 rounded-lg border border-border bg-secondary hover:bg-emerald-500/10 hover:text-emerald-700 transition-colors"
+                    className="text-[11px] px-2.5 py-1 rounded-xl border border-border bg-secondary/80 hover:bg-emerald-500/15 hover:border-emerald-500/50 hover:text-emerald-700 dark:hover:text-emerald-300 transition-all cursor-pointer font-medium"
                   >
                     + {samp}
                   </button>
@@ -292,9 +347,17 @@ export const PublicReportWizard: React.FC = () => {
             )}
           </div>
 
-          {/* Category Selector */}
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-foreground">Waste Category</label>
+          {/* Category Selector Grid */}
+          <div className="space-y-3">
+            <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+              <span>Select Waste Category *</span>
+              {selectedCategory && (
+                <span className="text-xs text-emerald-600 dark:text-emerald-400 font-mono font-bold">
+                  SLA: {selectedCategory.sla_hours || 4}h Target Clearance
+                </span>
+              )}
+            </label>
+
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {categories.map((cat) => {
                 const isSelected = categoryId === cat.id;
@@ -303,32 +366,41 @@ export const PublicReportWizard: React.FC = () => {
                     key={cat.id}
                     type="button"
                     onClick={() => setCategoryId(cat.id)}
-                    className={`p-3 rounded-xl border text-left transition-all ${
+                    className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative ${
                       isSelected
-                        ? 'border-emerald-600 bg-emerald-500/10 ring-2 ring-emerald-500/20'
-                        : 'border-border bg-card hover:bg-secondary/40'
+                        ? 'border-emerald-600 bg-emerald-500/10 ring-2 ring-emerald-500/25 shadow-xs'
+                        : 'border-border/80 bg-card hover:bg-secondary/60 hover:border-border'
                     }`}
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-between mb-1.5">
                       <span
-                        className="w-3 h-3 rounded-full shrink-0"
+                        className="w-3.5 h-3.5 rounded-full ring-2 ring-background shrink-0 shadow-xs"
                         style={{ backgroundColor: cat.color_code || '#10b981' }}
                       />
-                      <span className="font-semibold text-xs text-foreground truncate">
-                        {cat.name}
+                      <span className="font-mono text-[10px] text-muted-foreground uppercase font-bold">
+                        {cat.code}
                       </span>
                     </div>
+                    <div className="font-bold text-xs sm:text-sm text-foreground truncate">
+                      {cat.name}
+                    </div>
+                    {cat.name_kn && (
+                      <div className="text-[10px] text-muted-foreground truncate">
+                        {cat.name_kn}
+                      </div>
+                    )}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="pt-2 flex justify-end">
+          {/* Action Row */}
+          <div className="pt-4 border-t border-border/60 flex justify-end">
             <Button
               type="button"
               onClick={handleNextStep1}
-              className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold gap-2"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-2 text-sm px-6 py-2.5 rounded-xl shadow-md shadow-emerald-600/20"
             >
               Next: Location & Landmark <ArrowRight className="w-4 h-4" />
             </Button>
@@ -336,26 +408,32 @@ export const PublicReportWizard: React.FC = () => {
         </Card>
       )}
 
-      {/* STEP 2: LOCATION */}
+      {/* STEP 2: LOCATION & MAP */}
       {step === 2 && (
-        <Card className="p-6 space-y-6">
-          <div className="flex items-center justify-between">
+        <Card className="p-6 sm:p-8 space-y-6 rounded-3xl border border-border/80 shadow-md">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-4">
             <div>
-              <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+              <h2 className="text-lg font-bold text-foreground flex items-center gap-2 font-display">
                 <MapPin className="w-5 h-5 text-emerald-600" />
                 2. Geotagged Incident Location
               </h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-1">
                 Pinpoint the incident on the Bengaluru map and provide the landmark street address.
               </p>
             </div>
-            <Button variant="outline" size="sm" type="button" onClick={detectLocation} className="text-xs gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-emerald-600" /> Detect My GPS
+            <Button 
+              variant="outline" 
+              size="sm" 
+              type="button" 
+              onClick={detectLocation} 
+              className="text-xs gap-1.5 rounded-xl border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer self-start sm:self-auto"
+            >
+              <Navigation className="w-3.5 h-3.5 text-emerald-600" /> Detect My GPS
             </Button>
           </div>
 
           {/* Map Preview */}
-          <div className="rounded-xl overflow-hidden border border-border">
+          <div className="rounded-2xl overflow-hidden border border-border shadow-xs">
             <MapView
               center={[coordinates.lat, coordinates.lng]}
               zoom={15}
@@ -368,35 +446,65 @@ export const PublicReportWizard: React.FC = () => {
                   color: '#059669',
                 },
               ]}
-              className="h-64 w-full"
+              className="h-64 sm:h-72 w-full"
             />
-            <div className="p-2.5 bg-secondary/50 text-[11px] text-muted-foreground font-mono flex items-center justify-between">
-              <span>GPS Coordinates: {coordinates.lat.toFixed(5)}° N, {coordinates.lng.toFixed(5)}° E</span>
-              <span className="text-emerald-600 dark:text-emerald-400 font-sans font-medium inline-flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Geotagged
+            <div className="p-3 bg-secondary/60 text-[11px] text-muted-foreground font-mono flex flex-wrap items-center justify-between gap-2 border-t border-border/60">
+              <span className="flex items-center gap-1.5">
+                <Compass className="w-3.5 h-3.5 text-primary" />
+                GPS: {coordinates.lat.toFixed(5)}° N, {coordinates.lng.toFixed(5)}° E
+              </span>
+              <span className="text-emerald-600 dark:text-emerald-400 font-sans font-semibold inline-flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Satellite Coordinates Active
               </span>
             </div>
           </div>
 
           {/* Landmark Address */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">Street Address / Landmark *</label>
+          <div className="space-y-2">
+            <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+              <span>Street Address / Landmark *</span>
+              <span className="text-[11px] font-normal text-muted-foreground">Helps drivers navigate without ambiguity</span>
+            </label>
             <Input
               value={addressDescription}
               onChange={(e) => setAddressDescription(e.target.value)}
               placeholder="e.g. Near 80ft Road Junction, opposite Metro Pillar 142"
+              className="rounded-xl"
               required
             />
+
+            {/* Quick Landmark Presets */}
+            <div className="pt-2">
+              <span className="text-[11px] text-muted-foreground block mb-1.5 font-medium">Common Bengaluru Locations:</span>
+              <div className="flex flex-wrap gap-1.5">
+                {landmarkPresets.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setAddressDescription(preset)}
+                    className="text-[11px] px-2.5 py-1 rounded-lg bg-secondary/80 hover:bg-emerald-500/15 hover:text-emerald-700 dark:hover:text-emerald-300 text-muted-foreground transition-all cursor-pointer border border-border/60"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
-          <div className="pt-2 flex items-center justify-between">
-            <Button variant="outline" type="button" onClick={() => setStep(1)} className="gap-1.5 text-xs">
-              <ArrowLeft className="w-4 h-4" /> Back
+          {/* Action Row */}
+          <div className="pt-4 border-t border-border/60 flex items-center justify-between">
+            <Button 
+              variant="outline" 
+              type="button" 
+              onClick={() => setStep(1)} 
+              className="gap-1.5 text-xs rounded-xl cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" /> Back to Photo
             </Button>
             <Button
               type="button"
               onClick={handleNextStep2}
-              className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold gap-2"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-2 text-sm px-6 py-2.5 rounded-xl shadow-md shadow-emerald-600/20"
             >
               Next: Review & Submit <ArrowRight className="w-4 h-4" />
             </Button>
@@ -404,59 +512,105 @@ export const PublicReportWizard: React.FC = () => {
         </Card>
       )}
 
-      {/* STEP 3: ANONYMOUS INCIDENT DETAILS, IN-APP NOTIFICATIONS & SUBMISSION */}
+      {/* STEP 3: REVIEW & SUBMIT */}
       {step === 3 && (
-        <Card className="p-6 space-y-6">
-          <div>
-            <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+        <Card className="p-6 sm:p-8 space-y-6 rounded-3xl border border-border/80 shadow-md">
+          <div className="border-b border-border/60 pb-4">
+            <h2 className="text-lg font-bold text-foreground flex items-center gap-2 font-display">
               <ShieldCheck className="w-5 h-5 text-emerald-600" />
               3. Incident Details & Final Review
             </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              100% private & anonymous. No registration or personal data required.
+            <p className="text-xs text-muted-foreground mt-1">
+              100% private & anonymous. No registration, phone number, or personal identity required.
             </p>
           </div>
 
-          {/* In-App Tracking & Notification Callout */}
-          <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-900 dark:text-emerald-200 text-xs space-y-1">
-            <div className="font-bold flex items-center gap-1.5">
+          {/* Reassurance Callout */}
+          <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-950 dark:text-emerald-200 text-xs space-y-1.5 shadow-xs">
+            <div className="font-bold flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
               <BellRing className="w-4 h-4 text-emerald-600" />
-              In-App Live Progress & Stage Notifications
+              <span>In-App Live Progress & Stage Notifications</span>
             </div>
-            <p className="text-emerald-800/90 dark:text-emerald-300 leading-relaxed">
-              No personal email or phone number is collected. You can check live progress, driver dispatch, and cleanup proof photos anytime inside this app using your unique <strong>Complaint Ticket ID</strong>.
+            <p className="text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed text-[11px]">
+              No personal email or phone number is stored. You can check live progress, driver dispatch, and cleanup proof photos anytime inside this app using your unique <strong>Complaint Ticket ID</strong>.
             </p>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">Detailed Description</label>
+          {/* Review Summary Bento Card */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-2xl bg-secondary/50 border border-border/70 text-xs">
+            <div>
+              <span className="text-[10px] uppercase font-mono text-muted-foreground block font-bold">Category</span>
+              <span className="font-bold text-foreground text-sm flex items-center gap-1.5 mt-0.5">
+                <span 
+                  className="w-2.5 h-2.5 rounded-full" 
+                  style={{ backgroundColor: selectedCategory?.color_code || '#10b981' }} 
+                />
+                {selectedCategory?.name || 'Municipal Waste'}
+              </span>
+            </div>
+            <div>
+              <span className="text-[10px] uppercase font-mono text-muted-foreground block font-bold">Location</span>
+              <span className="font-bold text-foreground text-sm truncate block mt-0.5">
+                {addressDescription}
+              </span>
+            </div>
+          </div>
+
+          {/* Description */}
+          <div className="space-y-2">
+            <label className="text-xs font-semibold text-foreground">Detailed Description *</label>
             <Textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Describe the waste pile severity, odor, bin overflow status, or any obstruction..."
+              className="rounded-xl text-xs"
               rows={3}
+              required
             />
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">Urgency Level</label>
-            <Select value={priority} onChange={(e) => setPriority(e.target.value as any)}>
-              <option value="low">Low - Routine Clearance</option>
-              <option value="medium">Medium - Standard (24h Target)</option>
-              <option value="high">High - Roadway Blocked / Severe Overflow</option>
-              <option value="urgent">Urgent - Bio-hazard / Critical Hazard</option>
-            </Select>
+          {/* Priority Radios */}
+          <div className="space-y-2">
+            <label className="text-xs font-semibold text-foreground block">Urgency Level</label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                { val: 'low', label: 'Low', desc: 'Routine' },
+                { val: 'medium', label: 'Medium', desc: '24h Target' },
+                { val: 'high', label: 'High', desc: 'Road Blocked' },
+                { val: 'urgent', label: 'Urgent', desc: 'Hazardous' },
+              ].map((p) => (
+                <button
+                  key={p.val}
+                  type="button"
+                  onClick={() => setPriority(p.val as any)}
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    priority === p.val
+                      ? 'border-emerald-600 bg-emerald-500/10 ring-2 ring-emerald-500/20'
+                      : 'border-border/70 bg-card hover:bg-secondary/50'
+                  }`}
+                >
+                  <div className="font-bold text-xs text-foreground capitalize">{p.label}</div>
+                  <div className="text-[10px] text-muted-foreground">{p.desc}</div>
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="pt-2 flex items-center justify-between">
-            <Button variant="outline" type="button" onClick={() => setStep(2)} className="gap-1.5 text-xs">
-              <ArrowLeft className="w-4 h-4" /> Back
+          {/* Action Row */}
+          <div className="pt-4 border-t border-border/60 flex items-center justify-between">
+            <Button 
+              variant="outline" 
+              type="button" 
+              onClick={() => setStep(2)} 
+              className="gap-1.5 text-xs rounded-xl cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" /> Back to Location
             </Button>
             <Button
               type="button"
               disabled={isSubmitting}
               onClick={handleSubmitReport}
-              className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold gap-2 text-sm shadow-md"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-2 text-sm px-6 py-2.5 rounded-xl shadow-md shadow-emerald-600/20 cursor-pointer"
             >
               {isSubmitting ? (
                 <>
@@ -475,48 +629,49 @@ export const PublicReportWizard: React.FC = () => {
       {/* SUCCESS MODAL / RECEIPT DIALOG */}
       {submittedTicket && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-md animate-in fade-in duration-200">
-          <Card className="max-w-md w-full p-6 text-center shadow-2xl border-emerald-500/30 space-y-5">
-            <div className="w-14 h-14 rounded-full bg-emerald-500/20 text-emerald-600 flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-8 h-8" />
+          <Card className="max-w-md w-full p-6 sm:p-8 text-center shadow-2xl border-emerald-500/40 rounded-3xl space-y-5 animate-in zoom-in-95 duration-200">
+            <div className="w-16 h-16 rounded-3xl bg-emerald-500/20 text-emerald-600 flex items-center justify-center mx-auto shadow-inner">
+              <CheckCircle2 className="w-9 h-9" />
             </div>
 
             <div className="space-y-1">
-              <h3 className="text-2xl font-bold tracking-tight text-foreground">
+              <h3 className="text-2xl font-extrabold tracking-tight text-foreground font-display">
                 Complaint Registered!
               </h3>
               <p className="text-xs text-muted-foreground">
-                Your geotagged report is now live in the municipal tracking system.
+                Your geotagged report is now live in the citywide dispatch stream.
               </p>
             </div>
 
-            {/* Ticket Card */}
-            <div className="p-4 rounded-xl bg-secondary/80 border border-border text-left space-y-2">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            {/* Ticket Card with Perforation styling */}
+            <div className="p-4 rounded-2xl bg-secondary/80 border border-border text-left space-y-2.5 shadow-xs">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                 Municipal Complaint Ticket #
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-lg font-bold text-emerald-700 dark:text-emerald-400">
+                <span className="font-mono text-xl font-black text-emerald-700 dark:text-emerald-400 tracking-tight">
                   {submittedTicket.ticketNumber}
                 </span>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={copyTicket}
-                  className="h-8 text-xs gap-1"
+                  className="h-8 text-xs gap-1.5 rounded-xl cursor-pointer"
                 >
-                  <Copy className="w-3.5 h-3.5" />
+                  {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                   {isCopied ? 'Copied!' : 'Copy'}
                 </Button>
               </div>
-              <div className="text-xs text-muted-foreground pt-1 border-t border-border/60">
-                Direct oversight: <strong>Head of Operations (Admin)</strong> • Scope: <strong>City-Wide Priority Clearance</strong>
+              <div className="text-xs text-muted-foreground pt-2 border-t border-border/60 flex items-center justify-between">
+                <span>Oversight: <strong>Operations Desk</strong></span>
+                <span className="font-mono text-emerald-600 font-bold">Priority Triage</span>
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2.5 pt-2">
               <Button
                 onClick={() => navigate(`/track/${submittedTicket.ticketNumber}`)}
-                className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold gap-2 text-sm shadow-md"
+                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-2 text-sm py-2.5 rounded-xl shadow-md shadow-emerald-600/20 cursor-pointer"
               >
                 Track Live Progress & Notifications <ArrowRight className="w-4 h-4" />
               </Button>
@@ -531,7 +686,7 @@ export const PublicReportWizard: React.FC = () => {
                   setDescription('');
                   setAddressDescription('');
                 }}
-                className="w-full text-xs text-muted-foreground"
+                className="w-full text-xs text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 File Another Complaint
               </Button>

@@ -3,12 +3,28 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { Button } from '@/shared/ui/Button';
 import { NotificationBell } from '@/shared/components/NotificationBell';
-import { Trash2, Sun, Moon, ArrowRight, Shield, Globe, Cpu, Radio } from 'lucide-react';
+import { 
+  Trash2, 
+  Sun, 
+  Moon, 
+  ArrowRight, 
+  Shield, 
+  Globe, 
+  Radio, 
+  Menu, 
+  X, 
+  Search, 
+  Activity, 
+  Cpu, 
+  Recycle, 
+  HelpCircle 
+} from 'lucide-react';
 
 export const PublicNavbar: React.FC = () => {
   const { isSignedIn, role } = useAuth();
   const location = useLocation();
   const isLanding = location.pathname === '/';
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const [isDark, setIsDark] = useState<boolean>(() => {
     return document.documentElement.classList.contains('dark') ||
@@ -27,6 +43,11 @@ export const PublicNavbar: React.FC = () => {
     }
   }, [isDark]);
 
+  // Close mobile menu on route change
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [location.pathname]);
+
   const toggleTheme = () => {
     setIsDark(!isDark);
   };
@@ -39,10 +60,36 @@ export const PublicNavbar: React.FC = () => {
   };
 
   const navLinks = [
-    { to: isLanding ? '#how-it-works' : '/#how-it-works', label: lang === 'kn' ? 'ಇದು ಹೇಗೆ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತದೆ' : 'How it works' },
-    { to: '/feed', label: lang === 'kn' ? 'ಲೈವ್ ದೂರುಗಳು' : 'Live Feed' },
-    { to: '/bins', label: lang === 'kn' ? 'ಸ್ಮಾರ್ಟ್ ಬಿನ್‌ಗಳು' : 'Smart Bins' },
-    { to: '/categories', label: lang === 'kn' ? 'ತ್ಯಾಜ್ಯ ವಿಭಾಗಗಳು' : 'Categories' },
+    { 
+      to: isLanding ? '#how-it-works' : '/#how-it-works', 
+      label: lang === 'kn' ? 'ಇದು ಹೇಗೆ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತದೆ' : 'How it works',
+      icon: HelpCircle,
+      active: false
+    },
+    { 
+      to: '/feed', 
+      label: lang === 'kn' ? 'ಲೈವ್ ದೂರುಗಳು' : 'Live Feed',
+      icon: Activity,
+      active: location.pathname === '/feed' || location.pathname === '/complaints'
+    },
+    { 
+      to: '/bins', 
+      label: lang === 'kn' ? 'ಸ್ಮಾರ್ಟ್ ಬಿನ್‌ಗಳು' : 'Smart Bins',
+      icon: Cpu,
+      active: location.pathname === '/bins'
+    },
+    { 
+      to: '/categories', 
+      label: lang === 'kn' ? 'ತ್ಯಾಜ್ಯ ವಿಭಾಗಗಳು' : 'Categories',
+      icon: Recycle,
+      active: location.pathname === '/categories'
+    },
+    { 
+      to: '/track', 
+      label: lang === 'kn' ? 'ದೂರು ಟ್ರ್ಯಾಕ್ ಮಾಡಿ' : 'Track Status',
+      icon: Search,
+      active: location.pathname.startsWith('/track')
+    },
   ];
 
   return (
@@ -55,15 +102,15 @@ export const PublicNavbar: React.FC = () => {
         Skip to main content
       </a>
 
-      <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-background/90 backdrop-blur-md transition-colors">
+      <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-background/95 backdrop-blur-md transition-colors">
         <div className="max-w-7xl mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
           {/* Brand & Logo */}
           <Link 
             to="/" 
-            className="flex items-center gap-2.5 focus:outline-hidden focus:ring-2 focus:ring-primary rounded-xl pr-2 cursor-pointer"
+            className="flex items-center gap-2.5 focus:outline-hidden focus:ring-2 focus:ring-primary rounded-xl pr-2 cursor-pointer group"
             aria-label="CleanCity Home"
           >
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-600/20">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-600/25 group-hover:bg-emerald-500 transition-colors">
               <Trash2 className="h-5 w-5" />
             </div>
             <div>
@@ -77,12 +124,16 @@ export const PublicNavbar: React.FC = () => {
           </Link>
 
           {/* Center Nav Links */}
-          <nav className="hidden md:flex items-center gap-1 text-sm font-medium" aria-label="Main Navigation">
+          <nav className="hidden lg:flex items-center gap-1 text-sm font-medium" aria-label="Main Navigation">
             {navLinks.map((link) => (
               <Link
                 key={link.to}
                 to={link.to}
-                className="px-3 py-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary/70 transition-colors cursor-pointer"
+                className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer font-medium text-xs ${
+                  link.active
+                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'
+                }`}
               >
                 {link.label}
               </Link>
@@ -90,7 +141,7 @@ export const PublicNavbar: React.FC = () => {
           </nav>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
             {/* Live In-App Notifications */}
             <NotificationBell />
 
@@ -117,7 +168,7 @@ export const PublicNavbar: React.FC = () => {
 
             {/* Auth or Dashboard CTA */}
             {isSignedIn ? (
-              <Link to={role === 'driver' ? '/driver' : '/admin'}>
+              <Link to={role === 'driver' ? '/driver' : '/admin'} className="hidden sm:inline-block">
                 <Button size="sm" variant="outline" className="font-bold border-emerald-600/50 text-emerald-700 dark:text-emerald-300 gap-1.5">
                   <Shield className="w-3.5 h-3.5" />
                   {role === 'driver' ? 'Driver Cockpit' : 'Command Center'}
@@ -138,8 +189,67 @@ export const PublicNavbar: React.FC = () => {
                 <ArrowRight className="w-3.5 h-3.5" />
               </Button>
             </Link>
+
+            {/* Mobile Menu Hamburger Toggle */}
+            <button
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              className="lg:hidden p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+              aria-label="Toggle navigation menu"
+              aria-expanded={isMobileMenuOpen}
+            >
+              {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
           </div>
         </div>
+
+        {/* Mobile Slide-Down Drawer */}
+        {isMobileMenuOpen && (
+          <div className="lg:hidden border-t border-border/80 bg-background/98 backdrop-blur-xl px-4 py-4 space-y-2 shadow-xl animate-in slide-in-from-top-2 duration-200">
+            <nav className="flex flex-col space-y-1" aria-label="Mobile Navigation">
+              {navLinks.map((link) => {
+                const Icon = link.icon;
+                return (
+                  <Link
+                    key={link.to}
+                    to={link.to}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={`flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                      link.active
+                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span>{link.label}</span>
+                  </Link>
+                );
+              })}
+
+              <div className="pt-3 border-t border-border/60 flex flex-col gap-2">
+                {isSignedIn ? (
+                  <Link 
+                    to={role === 'driver' ? '/driver' : '/admin'}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  >
+                    <Button variant="outline" className="w-full justify-center gap-2 text-xs font-bold border-emerald-600/50">
+                      <Shield className="w-4 h-4 text-emerald-600" />
+                      {role === 'driver' ? 'Open Driver Cockpit' : 'Open Command Center'}
+                    </Button>
+                  </Link>
+                ) : (
+                  <Link 
+                    to="/sign-in"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  >
+                    <Button variant="outline" className="w-full justify-center text-xs font-semibold">
+                      Staff Sign In
+                    </Button>
+                  </Link>
+                )}
+              </div>
+            </nav>
+          </div>
+        )}
       </header>
     </>
   );

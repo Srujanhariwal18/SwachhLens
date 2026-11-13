@@ -348,3 +348,4 @@ export const ReportTriage: React.FC = () => {
     </div>
   );
 };
+

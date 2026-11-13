@@ -52,19 +52,19 @@ export const PublicFeedPage: React.FC = () => {
   const pagination = feedData?.pagination;
 
   return (
-    <div className="max-w-6xl mx-auto py-4 space-y-8 animate-in fade-in duration-300">
+    <div className="max-w-6xl mx-auto py-6 sm:py-8 space-y-8 animate-in fade-in duration-300">
       {/* Top Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-linear-to-b from-primary/15 via-primary/5 to-transparent border border-primary/20 p-6 sm:p-8">
+      <div className="relative overflow-hidden rounded-3xl bg-linear-to-b from-primary/15 via-primary/5 to-transparent border border-primary/20 p-6 sm:p-8 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold mb-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold mb-2.5">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Transparent Bengaluru Civic Operations</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground font-display">
               Public Live Complaints & Cleanups Feed
             </h1>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-2xl">
+            <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-2xl leading-relaxed">
               Inspect all municipal waste complaints, active collection dispatches, and photographic
               cleanliness proofs verified by the Head of Operations.
             </p>
@@ -75,12 +75,12 @@ export const PublicFeedPage: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={() => refetch()}
-              className="gap-1.5 text-xs font-semibold"
+              className="gap-1.5 text-xs font-bold rounded-xl cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} /> Refresh
+              <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} /> Refresh Feed
             </Button>
             <Link to="/report">
-              <Button size="sm" className="gap-2 font-bold shadow-md shadow-primary/20">
+              <Button size="sm" className="gap-2 font-bold shadow-md shadow-emerald-600/20 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl px-4 py-2 cursor-pointer">
                 <PlusCircle className="w-4 h-4" /> Report Waste
               </Button>
             </Link>
@@ -90,15 +90,15 @@ export const PublicFeedPage: React.FC = () => {
         {/* Filter Controls Bar */}
         <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="relative">
-            <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
             <Input
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search ticket or landmark..."
-              className="pl-9 text-xs bg-card/80"
+              placeholder="Search ticket, landmark, or street..."
+              className="pl-10 text-xs bg-card rounded-xl h-10 border-border/80"
             />
           </div>
 
@@ -108,7 +108,7 @@ export const PublicFeedPage: React.FC = () => {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="text-xs bg-card/80"
+            className="text-xs bg-card rounded-xl h-10 border-border/80"
           >
             <option value="all">All Operational Statuses</option>
             <option value="submitted">Submitted</option>
@@ -125,7 +125,7 @@ export const PublicFeedPage: React.FC = () => {
               setCategoryFilter(e.target.value);
               setPage(1);
             }}
-            className="text-xs bg-card/80"
+            className="text-xs bg-card rounded-xl h-10 border-border/80"
           >
             <option value="all">All Waste Categories</option>
             {categories.map((c) => (
@@ -134,6 +134,33 @@ export const PublicFeedPage: React.FC = () => {
               </option>
             ))}
           </Select>
+        </div>
+
+        {/* Quick Status Chips */}
+        <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-[11px] text-muted-foreground font-medium mr-1">Quick Filters:</span>
+          {[
+            { id: 'all', label: 'All Items' },
+            { id: 'resolved', label: 'Cleaned & Proof Verified' },
+            { id: 'in_progress', label: 'In Progress' },
+            { id: 'assigned', label: 'Driver Dispatched' },
+          ].map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              onClick={() => {
+                setStatusFilter(chip.id);
+                setPage(1);
+              }}
+              className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                statusFilter === chip.id
+                  ? 'bg-emerald-600 text-white font-bold shadow-xs'
+                  : 'bg-secondary/80 text-muted-foreground hover:text-foreground hover:bg-secondary'
+              }`}
+            >
+              {chip.label}
+            </button>
+          ))}
         </div>
       </div>
 
