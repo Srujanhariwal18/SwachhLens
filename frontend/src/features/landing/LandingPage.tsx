@@ -23,7 +23,8 @@ import {
   ExternalLink,
   ChevronRight,
   Filter,
-  Info
+  Info,
+  Check
 } from 'lucide-react';
 import { WasteCategory } from '@/types';
 
@@ -761,8 +762,8 @@ export const LandingPage: React.FC = () => {
                   </div>
 
                   <div className="flex items-start gap-3">
-                    <div className="w-6 h-6 rounded-full bg-[#0F6B47] text-white flex items-center justify-center shrink-0 mt-0.5 font-mono text-[11px] font-bold">
-                      ✓
+                    <div className="w-6 h-6 rounded-full bg-[#0F6B47] text-white flex items-center justify-center shrink-0 mt-0.5">
+                      <Check className="w-3.5 h-3.5 text-white stroke-[2.5]" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">

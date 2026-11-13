@@ -70,8 +70,7 @@ export const ReportsExplorer: React.FC = () => {
       return (
         (r.report_number && r.report_number.toLowerCase().includes(q)) ||
         (r.address_description && r.address_description.toLowerCase().includes(q)) ||
-        (r.driver_name && r.driver_name.toLowerCase().includes(q)) ||
-        (r.ward_name && r.ward_name.toLowerCase().includes(q))
+        (r.driver_name && r.driver_name.toLowerCase().includes(q))
       );
     }
     return true;

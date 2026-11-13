@@ -104,8 +104,7 @@ export const WorkersTable: React.FC = () => {
         (w.email && w.email.toLowerCase().includes(q)) ||
         (w.id && w.id.toLowerCase().includes(q)) ||
         (w.role && w.role.toLowerCase().includes(q)) ||
-        (w.vehicle_registration && w.vehicle_registration.toLowerCase().includes(q)) ||
-        (w.ward_name && w.ward_name.toLowerCase().includes(q))
+        (w.vehicle_registration && w.vehicle_registration.toLowerCase().includes(q))
       );
     }
     return true;

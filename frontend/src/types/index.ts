@@ -1,99 +1,152 @@
-/**
- * Core Data Models & Canonical State Types
- * Strictly mirrors docs/API_CONTRACT.md and PostgreSQL Database Schema
- */
-
 export type UserRole = 'citizen' | 'driver' | 'supervisor' | 'admin';
 
 export type ReportStatus =
   | 'submitted'
   | 'verified'
-  | 'rejected'
   | 'assigned'
   | 'in_progress'
-  | 'resolved';
+  | 'resolved'
+  | 'rejected';
 
 export type AssignmentStatus =
   | 'assigned'
   | 'in_progress'
   | 'completed'
-  | 'verified'
-  | 'rejected'
-  | 'cancelled';
+  | 'cancelled'
+  | 'verified';
 
-export type Priority = 'low' | 'medium' | 'high' | 'urgent';
+export type BinStatus = 'active' | 'full' | 'maintenance' | 'inactive';
+
+export type VehicleStatus = 'available' | 'on_route' | 'maintenance' | 'inactive';
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  full_name?: string;
+  email: string;
+  phone_number?: string | null;
+  role: UserRole;
+  is_active: boolean;
+  vehicle_registration?: string | null;
+  ward_id?: string | null;
+  ward_name?: string | null;
+  assigned_ward_ids?: string[];
+  token?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AuthResponse {
+  user: UserProfile;
+  token?: string;
+}
 
 export interface Ward {
   id: string;
   ward_number: number;
   name: string;
   zone_name: string;
-  description: string;
-  supervisor_id?: string | null;
-  supervisor_name?: string | null;
+  description?: string;
+  boundary?: any;
+  supervisor_id?: string;
+  supervisor_name?: string;
 }
 
 export interface WasteCategory {
   id: string;
-  code: string;
   name: string;
-  description: string;
-  color_code: string;
-  is_active: boolean;
+  name_kn?: string;
+  code: string;
+  description?: string;
+  color_code?: string;
+  icon_name?: string;
+  sla_hours?: number;
+  is_active?: boolean;
 }
 
 export interface WasteReport {
   id: string;
   report_number: string;
-  ward_id: string;
+  ticket_number?: string;
+  reporter_id?: string;
+  reporter_name?: string;
+  ward_id?: string;
   ward_name?: string;
   ward_number?: number;
-  category_id: string;
+  category_id?: string;
   category_name?: string;
   category_color?: string;
-  bin_id?: string | null;
   latitude: number;
   longitude: number;
   address_description: string;
   description: string;
   photo_url?: string;
-  priority: Priority;
+  initial_photo_url?: string;
+  priority: 'low' | 'medium' | 'high' | 'urgent';
   status: ReportStatus;
-  rejection_reason?: string | null;
-  reporter_id?: string | null;
-  reporter_name?: string;
-  reporter_email?: string | null;
-  reporter_phone?: string | null;
   created_at: string;
   updated_at: string;
-  assignment_id?: string | null;
-  driver_id?: string | null;
+  resolved_at?: string | null;
+  rejection_reason?: string | null;
   driver_name?: string | null;
-  vehicle_registration?: string | null;
+  driver_id?: string | null;
+  assignment_id?: string | null;
   proof_record_id?: string | null;
-  proof_photo_url?: string | null;
-  proof_notes?: string | null;
-  proof_weight_kg?: number | null;
   proof_submitted_at?: string | null;
+  driver_vehicle?: string | null;
+  vehicle_registration?: string | null;
+  after_photo_url?: string | null;
+  proof_photo_url?: string | null;
+  weight_collected_kg?: number | null;
+  proof_weight_kg?: number | null;
+  proof_notes?: string | null;
+}
+
+export interface StageNotification {
+  stage: string;
+  title: string;
+  message: string;
+  completed: boolean;
+  timestamp: string | null;
+}
+
+export interface PublicTrackedReport extends WasteReport {
+  history: Array<{
+    id: string;
+    previous_status: string | null;
+    new_status: string;
+    reason: string | null;
+    created_at: string;
+    changed_by_name?: string | null;
+    changed_by_role?: string | null;
+  }>;
+  notifications: StageNotification[];
 }
 
 export interface CollectionAssignment {
   id: string;
-  report_id: string;
-  report_number: string;
+  report_id?: string;
+  report_number?: string;
+  bin_id?: string;
+  bin_code?: string;
   assignment_code?: string;
-  ward_id: string;
-  ward_name: string;
   driver_id: string;
-  driver_name: string;
-  vehicle_registration: string;
+  driver_name?: string;
+  driver_phone?: string;
+  ward_id?: string;
+  ward_name?: string;
+  ward_number?: number;
+  vehicle_id?: string;
+  vehicle_number?: string;
+  vehicle_registration?: string;
+  vehicle_type?: string;
   scheduled_date: string;
   status: AssignmentStatus;
   address_description: string;
   latitude: number;
   longitude: number;
-  category_name: string;
-  category_color: string;
+  category_name?: string;
+  category_color?: string;
   initial_photo_url?: string;
   photo_url?: string;
   before_photo_url?: string | null;
@@ -118,6 +171,8 @@ export interface CollectionAssignment {
   notes?: string;
   rejection_reason?: string | null;
   approval_notes?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -125,92 +180,127 @@ export interface CollectionAssignment {
 export interface CollectionRecord {
   id: string;
   assignment_id: string;
-  report_id: string;
-  report_number: string;
-  ward_id: string;
-  ward_name: string;
-  driver_id: string;
-  driver_name: string;
-  initial_photo_url: string;
-  before_photo_url?: string;
-  after_photo_url: string;
-  collected_weight_kg?: number | null;
+  report_id?: string;
+  ward_id?: string;
+  ward_name?: string;
+  assignment_code?: string;
   weight_collected_kg?: number | null;
-  driver_notes?: string;
-  verification_status: 'pending' | 'approved' | 'rejected';
-  rejection_reason?: string | null;
-  approval_notes?: string | null;
+  collected_weight_kg?: number | null;
+  before_photo_url?: string | null;
+  after_photo_url: string;
+  driver_notes?: string | null;
   supervisor_notes?: string | null;
-  submitted_at: string;
+  rejection_reason?: string | null;
+  verification_status: 'pending' | 'approved' | 'rejected';
+  collected_at?: string;
+  submitted_at?: string;
   verified_at?: string | null;
+  verified_by?: string | null;
+  report_number?: string;
+  address_description?: string;
+  category_name?: string;
+  driver_name?: string;
+  driver_id?: string;
+  vehicle_number?: string;
+  latitude?: number;
+  longitude?: number;
+  initial_photo_url?: string;
+}
+
+export interface SmartBin {
+  id: string;
+  bin_code: string;
+  ward_id?: string;
+  category_id?: string;
+  category_name?: string;
+  category_color?: string;
   address_description: string;
   latitude: number;
   longitude: number;
+  capacity_liters: number;
+  fill_level_percentage: number;
+  status: BinStatus;
+  last_cleaned_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CollectionVehicle {
+  id: string;
+  vehicle_number: string;
+  vehicle_type: 'compactor' | 'tipper' | 'e-rickshaw' | 'open_truck';
+  capacity_kg: number;
+  status: VehicleStatus;
+  driver_id?: string | null;
+  driver_name?: string | null;
+  current_latitude?: number | null;
+  current_longitude?: number | null;
+  last_maintenance_date?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SystemNotification {
+  id: string;
+  recipient_id: string;
+  title: string;
+  message: string;
+  type: string;
+  entity_type?: string;
+  entity_id?: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface OverviewAnalytics {
+  reports_summary: {
+    total: number;
+    submitted: number;
+    verified: number;
+    assigned: number;
+    in_progress: number;
+    resolved: number;
+    rejected: number;
+    resolution_rate_percent: number;
+  };
+  collections_summary: {
+    total_records: number;
+    approved_records: number;
+    rejected_records: number;
+    pending_records: number;
+    total_weight_kg: number;
+  };
+  active_personnel: {
+    active_drivers: number;
+    active_supervisors: number;
+  };
 }
 
 export interface Worker {
   id: string;
   full_name: string;
   email: string;
-  role: 'driver' | 'supervisor';
-  ward_id?: string | null;
-  ward_name?: string | null;
-  assigned_ward_ids?: string[];
-  vehicle_registration?: string | null;
-  phone_number?: string;
+  role: string;
+  phone_number?: string | null;
   is_active: boolean;
+  vehicle_registration?: string | null;
+  vehicle_type?: string | null;
+  ward_id?: string;
+  ward_name?: string;
+  assigned_ward_ids?: string[];
   total_completed?: number;
+  created_at?: string;
 }
 
 export interface SupervisorWardAssignment {
   id: string;
   supervisor_id: string;
-  supervisor_name: string;
+  supervisor_name?: string;
   ward_id: string;
-  ward_name: string;
-  ward_number: number;
-  assigned_at: string;
+  ward_name?: string;
+  ward_number?: number;
   reason?: string;
-}
-
-export interface AuditEntry {
-  id: string;
-  timestamp: string;
-  action: string;
-  actor_name: string;
-  actor_role: UserRole;
-  notes?: string;
-}
-
-export interface UserProfile {
-  id: string;
-  name: string;
-  email: string;
-  role: UserRole;
-  ward_id?: string | null;
-  ward_name?: string | null;
-  assigned_ward_ids?: string[];
-  vehicle_registration?: string | null;
-  is_active: boolean;
-}
-
-export interface PublicStats {
-  resolved_reports_count: number;
-  in_progress_count: number;
-  active_wards_count: number;
-  clean_rate_percent: number;
-  total_waste_collected_kg: number;
-}
-
-export interface AuthResponse {
-  token: string;
-  user: UserProfile;
-}
-
-export interface ApiResponse<T> {
-  status: 'success' | 'error';
-  data: T;
-  message?: string;
+  assigned_at: string;
 }
 
 export interface PaginatedResponse<T> {
@@ -221,4 +311,18 @@ export interface PaginatedResponse<T> {
     total: number;
     total_pages: number;
   };
+}
+
+export interface PublicStats {
+  total_reports_handled?: number;
+  resolved_reports_count?: number;
+  average_resolution_hours?: number;
+  city_coverage_percentage?: number;
+  active_patrol_vehicles?: number;
+  total_waste_cleared_tons?: number;
+  total_waste_collected_kg?: number;
+  active_cleanups_today?: number;
+  active_wards_count?: number;
+  in_progress_count?: number;
+  clean_rate_percent?: number;
 }

@@ -366,7 +366,11 @@ export const PublicTracker: React.FC = () => {
                           : 'bg-muted text-muted-foreground'
                       }`}
                     >
-                      {stage.isCompleted && !stage.isActive ? '✓' : stage.num}
+                      {stage.isCompleted && !stage.isActive ? (
+                        <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                      ) : (
+                        stage.num
+                      )}
                     </span>
                     <div
                       className={`${

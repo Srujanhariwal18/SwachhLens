@@ -62,8 +62,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signIn = useCallback(async (email: string, password: string): Promise<UserProfile> => {
     const res = await signInApi({ email, password });
-    localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
-    setToken(res.token);
+    if (res.token) {
+      localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
+      setToken(res.token);
+    }
     setUser(res.user);
     setActiveWardIdState(res.user.ward_id || res.user.assigned_ward_ids?.[0] || null);
     return res.user;
@@ -76,8 +78,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     ward_id?: string | null;
   }): Promise<UserProfile> => {
     const res = await signUpApi(data);
-    localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
-    setToken(res.token);
+    if (res.token) {
+      localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
+      setToken(res.token);
+    }
     setUser(res.user);
     setActiveWardIdState(res.user.ward_id || null);
     return res.user;

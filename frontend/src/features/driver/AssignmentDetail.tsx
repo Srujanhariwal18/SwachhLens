@@ -228,7 +228,7 @@ export const AssignmentDetail: React.FC = () => {
     asg.verification_status === 'approved' ||
     asg.collection_record?.verification_status === 'approved' ||
     (asg as any).record?.verification_status === 'approved' ||
-    asg.status === 'verified' ||
+    (asg.status as string) === 'verified' ||
     (asg as any).report_status === 'resolved' ||
     asg.report?.status === 'resolved';
 
@@ -812,11 +812,11 @@ export const AssignmentDetail: React.FC = () => {
               value={issueType}
               onChange={(e) => setIssueType(e.target.value)}
             >
-              <option value="vehicle_breakdown">🚛 Vehicle Breakdown (Engine/Flat Tire/Compactor Failure)</option>
-              <option value="road_blocked">🚧 Road Blocked (Maintenance / Construction / Festival / Procession)</option>
-              <option value="public_conflict">⚠️ Public Conflict (Crowd Hostility / Safety Risk / Resistance)</option>
-              <option value="site_inaccessible">🔒 Site Inaccessible (Locked Gate / No Permission to Enter)</option>
-              <option value="other">❓ Other Operational Impediment</option>
+              <option value="vehicle_breakdown">Vehicle Breakdown (Engine / Flat Tire / Compactor Failure)</option>
+              <option value="road_blocked">Road Blocked (Maintenance / Construction / Festival / Procession)</option>
+              <option value="public_conflict">Public Conflict (Crowd Hostility / Safety Risk / Resistance)</option>
+              <option value="site_inaccessible">Site Inaccessible (Locked Gate / No Permission to Enter)</option>
+              <option value="other">Other Operational Impediment</option>
             </Select>
           </div>
 

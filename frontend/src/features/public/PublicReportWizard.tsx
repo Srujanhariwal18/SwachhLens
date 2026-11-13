@@ -372,7 +372,9 @@ export const PublicReportWizard: React.FC = () => {
             />
             <div className="p-2.5 bg-secondary/50 text-[11px] text-muted-foreground font-mono flex items-center justify-between">
               <span>GPS Coordinates: {coordinates.lat.toFixed(5)}° N, {coordinates.lng.toFixed(5)}° E</span>
-              <span className="text-emerald-600 dark:text-emerald-400 font-sans font-medium">✓ Geotagged</span>
+              <span className="text-emerald-600 dark:text-emerald-400 font-sans font-medium inline-flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Geotagged
+              </span>
             </div>
           </div>
 

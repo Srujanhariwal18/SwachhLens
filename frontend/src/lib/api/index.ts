@@ -12,6 +12,11 @@ import {
   UserProfile,
   AuthResponse,
   PublicStats,
+  PublicTrackedReport,
+  SmartBin,
+  CollectionVehicle,
+  SystemNotification,
+  OverviewAnalytics,
 } from '@/types';
 
 // -------------------------------------------------------------
@@ -31,7 +36,6 @@ export async function signUpApi(data: {
   name: string;
   email: string;
   password: string;
-  ward_id?: string | null;
 }): Promise<AuthResponse> {
   return apiClient<AuthResponse>('/auth/sign-up', {
     method: 'POST',
@@ -52,7 +56,7 @@ export async function forgotPasswordApi(email: string): Promise<{ message: strin
 
 export async function updateProfileApi(data: {
   name?: string;
-  ward_id?: string | null;
+  phone_number?: string;
 }): Promise<UserProfile> {
   return apiClient<UserProfile>('/users/profile', {
     method: 'PATCH',
@@ -60,30 +64,22 @@ export async function updateProfileApi(data: {
   });
 }
 
+// -------------------------------------------------------------
+// Public Civic Telemetry & Incident APIs (Frictionless, No Login)
+// -------------------------------------------------------------
 export async function getPublicStats(): Promise<PublicStats> {
   return apiClient<PublicStats>('/public/stats');
-}
-
-// -------------------------------------------------------------
-// Reference Data APIs
-// -------------------------------------------------------------
-export async function getWards(): Promise<Ward[]> {
-  return apiClient<Ward[]>('/wards');
-}
-
-export async function getWard(id: string): Promise<Ward> {
-  return apiClient<Ward>(`/wards/${id}`);
 }
 
 export async function getCategories(): Promise<WasteCategory[]> {
   return apiClient<WasteCategory[]>('/categories');
 }
 
-// -------------------------------------------------------------
-// Public Citizen Complaint Submission & Tracking APIs (No login required)
-// -------------------------------------------------------------
+export async function getWards(): Promise<Ward[]> {
+  return apiClient<Ward[]>('/wards');
+}
+
 export interface PublicReportSubmission {
-  ward_id: string;
   category_id?: string;
   latitude: number;
   longitude: number;
@@ -94,27 +90,7 @@ export interface PublicReportSubmission {
   reporter_name?: string;
   reporter_email?: string;
   reporter_phone?: string;
-}
-
-export interface StageNotification {
-  stage: string;
-  title: string;
-  message: string;
-  completed: boolean;
-  timestamp: string | null;
-}
-
-export interface PublicTrackedReport extends WasteReport {
-  history: Array<{
-    id: string;
-    previous_status: string | null;
-    new_status: string;
-    reason: string | null;
-    created_at: string;
-    changed_by_name?: string | null;
-    changed_by_role?: string | null;
-  }>;
-  notifications: StageNotification[];
+  ward_id?: string;
 }
 
 export async function submitPublicReport(
@@ -141,7 +117,6 @@ export async function getPublicReportsFeed(params?: {
   page?: number;
   limit?: number;
   status?: string;
-  ward_id?: string;
   category_id?: string;
   search?: string;
 }): Promise<PaginatedResponse<WasteReport>> {
@@ -149,7 +124,6 @@ export async function getPublicReportsFeed(params?: {
   if (params?.page) query.set('page', params.page.toString());
   if (params?.limit) query.set('limit', params.limit.toString());
   if (params?.status && params.status !== 'all') query.set('status', params.status);
-  if (params?.ward_id && params.ward_id !== 'all') query.set('ward_id', params.ward_id);
   if (params?.category_id && params.category_id !== 'all') query.set('category_id', params.category_id);
   if (params?.search) query.set('search', params.search);
 
@@ -172,14 +146,90 @@ export async function getPublicReportsFeed(params?: {
 }
 
 // -------------------------------------------------------------
-// Standard Reports APIs (Admin Head of Operations / Driver)
+// Smart IoT Waste Bins APIs
+// -------------------------------------------------------------
+export async function getBins(): Promise<SmartBin[]> {
+  const res = await apiClient<any>('/bins');
+  return Array.isArray(res) ? res : res.data || [];
+}
+
+export async function getBin(id: string): Promise<SmartBin> {
+  const res = await apiClient<any>(`/bins/${id}`);
+  return res.data || res;
+}
+
+// -------------------------------------------------------------
+// Fleet Vehicles Management APIs
+// -------------------------------------------------------------
+export async function getVehicles(): Promise<CollectionVehicle[]> {
+  const res = await apiClient<any>('/vehicles');
+  return Array.isArray(res) ? res : res.data || [];
+}
+
+export async function getVehicleLocations(): Promise<Array<{
+  id: string;
+  vehicle_number: string;
+  latitude: number;
+  longitude: number;
+  status: string;
+  driver_name?: string;
+}>> {
+  const res = await apiClient<any>('/vehicles/locations');
+  return Array.isArray(res) ? res : res.data || [];
+}
+
+// -------------------------------------------------------------
+// Operational Analytics APIs
+// -------------------------------------------------------------
+export async function getOverviewAnalytics(): Promise<OverviewAnalytics> {
+  const res = await apiClient<any>('/analytics/overview');
+  return res.data || res;
+}
+
+export async function getHotspotAnalytics(): Promise<any[]> {
+  const res = await apiClient<any>('/analytics/hotspots');
+  return Array.isArray(res) ? res : res.data || [];
+}
+
+export async function getPerformanceAnalytics(): Promise<any> {
+  const res = await apiClient<any>('/analytics/performance');
+  return res.data || res;
+}
+
+// -------------------------------------------------------------
+// In-App Real-Time Notification APIs
+// -------------------------------------------------------------
+export async function getNotifications(): Promise<SystemNotification[]> {
+  const res = await apiClient<any>('/notifications');
+  return Array.isArray(res) ? res : res.data || [];
+}
+
+export async function getUnreadNotificationsCount(): Promise<{ count: number }> {
+  return apiClient<{ count: number }>('/notifications/unread-count');
+}
+
+export async function markNotificationRead(id: string): Promise<{ success: boolean }> {
+  return apiClient<{ success: boolean }>(`/notifications/${id}/read`, {
+    method: 'PATCH',
+  });
+}
+
+export async function markAllNotificationsRead(): Promise<{ success: boolean }> {
+  return apiClient<{ success: boolean }>('/notifications/read-all', {
+    method: 'PATCH',
+  });
+}
+
+// -------------------------------------------------------------
+// Standard Reports Management APIs (Head of Operations)
 // -------------------------------------------------------------
 export interface GetReportsParams {
   status?: string;
-  ward_id?: string;
+  category_id?: string;
   reporter_id?: string;
   page?: number;
   limit?: number;
+  search?: string;
 }
 
 export async function getReports(
@@ -187,10 +237,11 @@ export async function getReports(
 ): Promise<PaginatedResponse<WasteReport>> {
   const query = new URLSearchParams();
   if (params?.status && params.status !== 'all') query.set('status', params.status);
-  if (params?.ward_id && params.ward_id !== 'all' && params.ward_id !== 'undefined' && params.ward_id !== 'null') query.set('ward_id', params.ward_id);
+  if (params?.category_id && params.category_id !== 'all') query.set('category_id', params.category_id);
   if (params?.reporter_id && params.reporter_id !== 'all') query.set('reporter_id', params.reporter_id);
   if (params?.page) query.set('page', params.page.toString());
   if (params?.limit) query.set('limit', params.limit.toString());
+  if (params?.search) query.set('search', params.search);
 
   const qStr = query.toString();
   const raw = await apiClient<any>(`/reports${qStr ? `?${qStr}` : ''}`);
@@ -219,24 +270,6 @@ export async function getReport(id: string): Promise<WasteReport> {
   return apiClient<WasteReport>(`/reports/${id}`);
 }
 
-export async function createReport(data: {
-  ward_id: string;
-  category_id: string;
-  latitude: number;
-  longitude: number;
-  address_description: string;
-  description: string;
-  photo_url?: string;
-  priority?: 'low' | 'medium' | 'high' | 'urgent';
-  reporter_id: string;
-  reporter_name: string;
-}): Promise<WasteReport> {
-  return apiClient<WasteReport>('/reports', {
-    method: 'POST',
-    body: JSON.stringify(data),
-  });
-}
-
 export async function updateReportStatus(
   id: string,
   status: ReportStatus,
@@ -248,7 +281,6 @@ export async function updateReportStatus(
   });
 }
 
-// Dispatch action: assign driver to verified report
 export async function assignDriver(
   report_id: string,
   driver_id: string,
@@ -267,7 +299,7 @@ export async function assignDriver(
 }
 
 // -------------------------------------------------------------
-// Driver Workflow APIs
+// Driver Mobile Cockpit APIs
 // -------------------------------------------------------------
 export async function getDriverDashboard(): Promise<{
   active_assignment: CollectionAssignment | null;
@@ -280,6 +312,7 @@ export async function getDriverDashboard(): Promise<{
     assigned?: number;
     in_progress?: number;
     completed?: number;
+    cancelled?: number;
   };
   driver?: {
     id?: string;
@@ -288,10 +321,6 @@ export async function getDriverDashboard(): Promise<{
   };
 }> {
   return apiClient<any>('/driver/dashboard');
-}
-
-export async function getDriverAssignments(): Promise<CollectionAssignment[]> {
-  return apiClient<CollectionAssignment[]>('/assignments');
 }
 
 export async function getAssignment(id: string): Promise<CollectionAssignment> {
@@ -355,19 +384,10 @@ export async function retryAssignment(
 }
 
 // -------------------------------------------------------------
-// Admin Head of Operations Verification APIs
+// Photographic Verification Audit Desk APIs (Head of Operations)
 // -------------------------------------------------------------
-export async function getPendingVerifications(ward_id?: string | string[]): Promise<CollectionRecord[]> {
-  let query = '';
-  if (Array.isArray(ward_id)) {
-    const valid = ward_id.filter((id) => typeof id === 'string' && id.trim().length > 0 && id !== 'all');
-    if (valid.length > 0) {
-      query = `?ward_id=${valid.join(',')}`;
-    }
-  } else if (typeof ward_id === 'string' && ward_id.trim().length > 0 && ward_id !== 'all') {
-    query = `?ward_id=${encodeURIComponent(ward_id.trim())}`;
-  }
-  return apiClient<CollectionRecord[]>(`/verification/pending${query}`);
+export async function getPendingVerifications(): Promise<CollectionRecord[]> {
+  return apiClient<CollectionRecord[]>('/verification/pending');
 }
 
 export async function approveVerification(
@@ -391,7 +411,7 @@ export async function rejectVerification(
 }
 
 // -------------------------------------------------------------
-// Admin Head of Operations Workforce & Management APIs
+// Admin Fleet & Workforce Management APIs
 // -------------------------------------------------------------
 export async function getAdminWorkers(): Promise<Worker[]> {
   return apiClient<Worker[]>('/admin/workers');
@@ -402,7 +422,6 @@ export async function createAdminWorker(data: {
   email: string;
   role?: string;
   phone_number?: string;
-  ward_id?: string;
   vehicle_registration?: string;
   vehicle_type?: string;
 }): Promise<Worker> {
@@ -418,42 +437,6 @@ export async function deleteAdminWorker(workerId: string): Promise<{ success: bo
   });
 }
 
-export async function getSupervisorWards(
-  supervisorId: string
-): Promise<SupervisorWardAssignment[]> {
-  return apiClient<SupervisorWardAssignment[]>(`/admin/supervisors/${supervisorId}/wards`);
-}
-
-export async function assignWardToSupervisor(
-  supervisorId: string,
-  wardId: string,
-  reason?: string
-): Promise<SupervisorWardAssignment> {
-  return apiClient<SupervisorWardAssignment>(`/admin/supervisors/${supervisorId}/wards`, {
-    method: 'POST',
-    body: JSON.stringify({ ward_id: wardId, reason }),
-  });
-}
-
-export async function getSupervisorAudit(): Promise<any[]> {
-  return apiClient<any[]>('/admin/audit/supervisors');
-}
-
-export async function removeWardFromSupervisor(
-  supervisorId: string,
-  wardId: string
-): Promise<{ success: boolean }> {
-  return apiClient<{ success: boolean }>(
-    `/admin/supervisors/${supervisorId}/wards/${wardId}`,
-    {
-      method: 'DELETE',
-    }
-  );
-}
-
-// -------------------------------------------------------------
-// Export & Compliance APIs
-// -------------------------------------------------------------
 export async function exportReportsCsv(): Promise<Blob> {
   return apiClient<Blob>('/reports/export/csv');
 }

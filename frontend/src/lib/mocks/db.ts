@@ -303,7 +303,7 @@ export const MockDB = {
       latitude: asg.latitude,
       longitude: asg.longitude,
       initial_photo_url: asg.initial_photo_url || '',
-      after_photo_url: data.after_photo_url || generateProofPhotoSvg(asg.report_number, data.notes || ''),
+      after_photo_url: data.after_photo_url || generateProofPhotoSvg(asg.report_number || asg.id, data.notes || ''),
       collected_weight_kg: data.collected_weight_kg || 150,
       driver_notes: data.notes || 'Collection completed and perimeter cleaned.',
       verification_status: 'pending',
@@ -332,9 +332,9 @@ export const MockDB = {
   getPendingVerifications: (supervisorWardIds?: string[]) => {
     let records = db.collectionRecords.filter((r) => r.verification_status === 'pending');
     if (supervisorWardIds && supervisorWardIds.length > 0) {
-      records = records.filter((r) => supervisorWardIds.includes(r.ward_id));
+      records = records.filter((r) => (r.ward_id ? supervisorWardIds.includes(r.ward_id) : true));
     }
-    return records.sort((a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime());
+    return records.sort((a, b) => new Date(b.submitted_at || 0).getTime() - new Date(a.submitted_at || 0).getTime());
   },
 
   approveVerification: (recordId: string, supervisorNotes?: string): CollectionRecord => {
@@ -442,7 +442,7 @@ export const MockDB = {
     );
     const supervisor = db.supervisors.find((s) => s.id === supervisorId);
     if (supervisor?.assigned_ward_ids) {
-      supervisor.assigned_ward_ids = supervisor.assigned_ward_ids.filter((w) => w !== wardId);
+      supervisor.assigned_ward_ids = supervisor.assigned_ward_ids.filter((w: string) => w !== wardId);
     }
     persistDb();
     return { success: true };

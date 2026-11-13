@@ -115,8 +115,9 @@ export const Navbar: React.FC = () => {
                   <span>Municipal Alerts</span>
                   <span className="text-[10px] text-primary uppercase font-mono">Real-time</span>
                 </div>
-                <div className="p-2 rounded-lg bg-secondary/50 text-muted-foreground text-[11px]">
-                  🔔 System operational. All citywide dispatch and collection proof pipelines are synced.
+                <div className="p-2 rounded-lg bg-secondary/50 text-muted-foreground text-[11px] flex items-center gap-2">
+                  <Bell className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                  <span>System operational. All citywide dispatch and collection proof pipelines are synced.</span>
                 </div>
               </div>
             )}

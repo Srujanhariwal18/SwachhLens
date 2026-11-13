@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { Button } from '@/shared/ui/Button';
-import { Trash2, Sun, Moon, ArrowRight, Shield, Globe } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { NotificationBell } from '@/shared/components/NotificationBell';
+import { Trash2, Sun, Moon, ArrowRight, Shield, Globe, Cpu, Radio } from 'lucide-react';
 
 export const PublicNavbar: React.FC = () => {
   const { isSignedIn, role } = useAuth();
@@ -40,8 +40,9 @@ export const PublicNavbar: React.FC = () => {
 
   const navLinks = [
     { to: isLanding ? '#how-it-works' : '/#how-it-works', label: lang === 'kn' ? 'ಇದು ಹೇಗೆ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತದೆ' : 'How it works' },
-    { to: isLanding ? '#categories' : '/#categories', label: lang === 'kn' ? 'ತ್ಯಾಜ್ಯ ವಿಭಾಗಗಳು' : 'Categories' },
     { to: '/feed', label: lang === 'kn' ? 'ಲೈವ್ ದೂರುಗಳು' : 'Live Feed' },
+    { to: '/bins', label: lang === 'kn' ? 'ಸ್ಮಾರ್ಟ್ ಬಿನ್‌ಗಳು' : 'Smart Bins' },
+    { to: '/categories', label: lang === 'kn' ? 'ತ್ಯಾಜ್ಯ ವಿಭಾಗಗಳು' : 'Categories' },
   ];
 
   return (
@@ -49,25 +50,25 @@ export const PublicNavbar: React.FC = () => {
       {/* Skip to Content for Accessibility */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-[#0F6B47] focus:text-white focus:font-bold focus:rounded-md focus:shadow-lg focus:outline-hidden"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-emerald-700 focus:text-white focus:font-bold focus:rounded-md focus:shadow-lg focus:outline-hidden"
       >
         Skip to main content
       </a>
 
-      <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-background/95 backdrop-blur-md transition-colors">
+      <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-background/90 backdrop-blur-md transition-colors">
         <div className="max-w-7xl mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
           {/* Brand & Logo */}
           <Link 
             to="/" 
-            className="flex items-center gap-2.5 focus:outline-hidden focus:ring-2 focus:ring-primary rounded-lg pr-2"
+            className="flex items-center gap-2.5 focus:outline-hidden focus:ring-2 focus:ring-primary rounded-xl pr-2 cursor-pointer"
             aria-label="CleanCity Home"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0F6B47] text-white shadow-xs">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-600/20">
               <Trash2 className="h-5 w-5" />
             </div>
             <div>
-              <span className="text-base font-bold tracking-tight text-foreground flex items-center gap-1.5 font-display">
-                CleanCity <span className="text-xs font-normal text-muted-foreground hidden sm:inline">• Civic Ops</span>
+              <span className="text-base font-extrabold tracking-tight text-foreground flex items-center gap-1.5 font-display">
+                CleanCity <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/20"><Radio className="w-2.5 h-2.5 animate-pulse text-emerald-500" /> LIVE</span>
               </span>
               <p className="text-[10px] uppercase font-mono tracking-wider text-muted-foreground hidden sm:block">
                 Public Waste Monitoring System
@@ -78,62 +79,65 @@ export const PublicNavbar: React.FC = () => {
           {/* Center Nav Links */}
           <nav className="hidden md:flex items-center gap-1 text-sm font-medium" aria-label="Main Navigation">
             {navLinks.map((link) => (
-              <a
+              <Link
                 key={link.to}
-                href={link.to}
-                className="px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
+                to={link.to}
+                className="px-3 py-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary/70 transition-colors cursor-pointer"
               >
                 {link.label}
-              </a>
+              </Link>
             ))}
           </nav>
 
           {/* Right Controls */}
           <div className="flex items-center gap-2 sm:gap-3">
+            {/* Live In-App Notifications */}
+            <NotificationBell />
+
             {/* Language Switcher */}
             <button
               onClick={toggleLanguage}
-              className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md border border-border text-foreground hover:bg-secondary transition-colors"
+              className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-xl border border-border text-foreground hover:bg-secondary transition-colors cursor-pointer"
               title="Toggle English / Kannada"
               aria-label="Toggle language between English and Kannada"
             >
               <Globe className="w-3.5 h-3.5 text-muted-foreground" />
-              <span>{lang === 'en' ? 'ಕನ್ನಡ' : 'English'}</span>
+              <span>{lang === 'en' ? 'EN' : 'ಕನ್ನಡ'}</span>
             </button>
 
-            {/* Dark / Light Toggle */}
+            {/* Theme Toggle */}
             <button
               onClick={toggleTheme}
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
+              className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+              title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
               aria-label="Toggle dark mode"
             >
-              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}
             </button>
 
-            {/* Sign in quiet link (only when logged out) */}
-            {!isSignedIn && (
-              <Link
-                to="/sign-in"
-                className="text-xs font-semibold text-muted-foreground hover:text-foreground px-2 py-1 transition-colors hidden sm:inline"
-              >
-                Sign in
-              </Link>
-            )}
-
-            {/* ONE Primary Button: "Report a problem" (becomes "Go to dashboard" when logged in) */}
-            {isSignedIn && role ? (
-              <Link to={role === 'supervisor' ? '/admin' : `/${role}`}>
-                <Button size="sm" className="bg-[#0F6B47] hover:bg-[#0B5236] text-white font-bold text-xs sm:text-sm px-3.5 h-9 rounded-md shadow-xs">
-                  Go to dashboard
+            {/* Auth or Dashboard CTA */}
+            {isSignedIn ? (
+              <Link to={role === 'driver' ? '/driver' : '/admin'}>
+                <Button size="sm" variant="outline" className="font-bold border-emerald-600/50 text-emerald-700 dark:text-emerald-300 gap-1.5">
+                  <Shield className="w-3.5 h-3.5" />
+                  {role === 'driver' ? 'Driver Cockpit' : 'Command Center'}
                 </Button>
               </Link>
             ) : (
-              <Link to="/report">
-                <Button size="sm" className="bg-[#0F6B47] hover:bg-[#0B5236] text-white font-bold text-xs sm:text-sm px-3.5 h-9 rounded-md shadow-xs">
-                  {lang === 'kn' ? 'ಸಮಸ್ಯೆ ವರದಿ ಮಾಡಿ' : 'Report a problem'}
+              <Link to="/sign-in" className="hidden sm:inline-block">
+                <Button variant="ghost" size="sm" className="text-xs text-muted-foreground hover:text-foreground">
+                  Sign in
                 </Button>
               </Link>
             )}
+
+            {/* Primary Action Button (Single Primary CTA) */}
+            <Link to="/report">
+              <Button size="sm" className="font-bold shadow-md shadow-emerald-600/20 bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5">
+                <span>{lang === 'kn' ? 'ದೂರು ಸಲ್ಲಿಸಿ' : 'Report a problem'}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Button>
+            </Link>
           </div>
         </div>
       </header>

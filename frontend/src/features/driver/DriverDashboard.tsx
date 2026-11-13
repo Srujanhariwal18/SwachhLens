@@ -67,7 +67,7 @@ export const DriverDashboard: React.FC = () => {
   );
   const completedAssignments = allAssignments.filter(
     (a: CollectionAssignment) =>
-      (isApprovedStop(a) || a.status === 'completed' || a.status === 'verified') &&
+      (isApprovedStop(a) || a.status === 'completed' || (a.status as string) === 'verified') &&
       !isRejectedStop(a) &&
       !isCancelledStop(a)
   );
@@ -105,12 +105,14 @@ export const DriverDashboard: React.FC = () => {
         </div>
 
         <div className="mt-4 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-mono bg-white/15 px-2.5 py-1 rounded-md font-semibold">
-            🚛 {user?.vehicle_registration || (data?.driver as any)?.vehicle_registration || 'Fleet Compactor'}
+          <span className="font-mono bg-white/15 px-2.5 py-1 rounded-md font-semibold inline-flex items-center gap-1.5">
+            <Truck className="w-3.5 h-3.5 text-white" />
+            {user?.vehicle_registration || (data?.driver as any)?.vehicle_registration || 'Fleet Compactor'}
           </span>
           <div className="flex items-center gap-2">
-            <span className="text-blue-100 hidden sm:inline">
-              📍 Direct Operations Command
+            <span className="text-blue-100 hidden sm:inline-flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5 text-blue-200" />
+              Direct Operations Command
             </span>
             <Button
               variant="outline"

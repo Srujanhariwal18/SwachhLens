@@ -8,9 +8,6 @@ import { Loader2 } from 'lucide-react';
 const LandingPage = lazy(() =>
   import('@/features/landing/LandingPage').then((m) => ({ default: m.LandingPage }))
 );
-const WardsPublicPage = lazy(() =>
-  import('@/features/public/WardsPublicPage').then((m) => ({ default: m.WardsPublicPage }))
-);
 const CategoriesPublicPage = lazy(() =>
   import('@/features/public/CategoriesPublicPage').then((m) => ({ default: m.CategoriesPublicPage }))
 );
@@ -29,6 +26,9 @@ const PublicTracker = lazy(() =>
 const PublicFeedPage = lazy(() =>
   import('@/features/public/PublicFeedPage').then((m) => ({ default: m.PublicFeedPage }))
 );
+const SmartBinsPage = lazy(() =>
+  import('@/features/public/SmartBinsPage').then((m) => ({ default: m.SmartBinsPage }))
+);
 
 // Auth Views
 const SignInPage = lazy(() =>
@@ -44,23 +44,6 @@ const InactiveAccountPage = lazy(() =>
   import('@/features/auth/InactiveAccountPage').then((m) => ({ default: m.InactiveAccountPage }))
 );
 
-// Citizen Views
-const CitizenHome = lazy(() =>
-  import('@/features/reports/CitizenHome').then((m) => ({ default: m.CitizenHome }))
-);
-const ReportWizard = lazy(() =>
-  import('@/features/reports/ReportWizard').then((m) => ({ default: m.ReportWizard }))
-);
-const MyReports = lazy(() =>
-  import('@/features/reports/MyReports').then((m) => ({ default: m.MyReports }))
-);
-const ReportDetail = lazy(() =>
-  import('@/features/reports/ReportDetail').then((m) => ({ default: m.ReportDetail }))
-);
-const CitizenProfile = lazy(() =>
-  import('@/features/reports/CitizenProfile').then((m) => ({ default: m.CitizenProfile }))
-);
-
 // Driver Views
 const DriverDashboard = lazy(() =>
   import('@/features/driver/DriverDashboard').then((m) => ({ default: m.DriverDashboard }))
@@ -69,26 +52,18 @@ const AssignmentDetail = lazy(() =>
   import('@/features/driver/AssignmentDetail').then((m) => ({ default: m.AssignmentDetail }))
 );
 
-// Supervisor Views
-const SupervisorOverview = lazy(() =>
-  import('@/features/supervisor/SupervisorOverview').then((m) => ({ default: m.SupervisorOverview }))
-);
-const ReportTriage = lazy(() =>
-  import('@/features/supervisor/ReportTriage').then((m) => ({ default: m.ReportTriage }))
-);
-const VerificationQueue = lazy(() =>
-  import('@/features/supervisor/VerificationQueue').then((m) => ({ default: m.VerificationQueue }))
-);
-
-// Admin Views
+// Admin Operations Views (Head of Operations)
 const AdminOverview = lazy(() =>
   import('@/features/admin/AdminOverview').then((m) => ({ default: m.AdminOverview }))
 );
+const ReportTriage = lazy(() =>
+  import('@/features/admin/ReportTriage').then((m) => ({ default: m.ReportTriage }))
+);
+const VerificationQueue = lazy(() =>
+  import('@/features/admin/VerificationQueue').then((m) => ({ default: m.VerificationQueue }))
+);
 const WorkersTable = lazy(() =>
   import('@/features/admin/WorkersTable').then((m) => ({ default: m.WorkersTable }))
-);
-const SupervisorWardManager = lazy(() =>
-  import('@/features/admin/SupervisorWardManager').then((m) => ({ default: m.SupervisorWardManager }))
 );
 const ReportsExplorer = lazy(() =>
   import('@/features/admin/ReportsExplorer').then((m) => ({ default: m.ReportsExplorer }))
@@ -97,7 +72,7 @@ const ReportsExplorer = lazy(() =>
 const PageFallback = () => (
   <div className="flex h-[60vh] w-full items-center justify-center">
     <div className="flex flex-col items-center gap-3">
-      <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
       <p className="text-xs text-muted-foreground font-mono">Loading civic module...</p>
     </div>
   </div>
@@ -115,10 +90,13 @@ export const AppRoutes: React.FC = () => {
           <Route path="/track/:identifier" element={<PublicTracker />} />
           <Route path="/feed" element={<PublicFeedPage />} />
           <Route path="/complaints" element={<PublicFeedPage />} />
+          <Route path="/bins" element={<SmartBinsPage />} />
           <Route path="/design-system" element={<DesignSystemPage />} />
-          <Route path="/wards" element={<Navigate to="/feed" replace />} />
           <Route path="/categories" element={<CategoriesPublicPage />} />
           <Route path="/how-it-works" element={<HowItWorksPage />} />
+          <Route path="/wards" element={<Navigate to="/feed" replace />} />
+
+          {/* Auth Routes */}
           <Route path="/sign-in" element={<SignInPage />} />
           <Route path="/sign-up" element={<SignUpPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -129,16 +107,8 @@ export const AppRoutes: React.FC = () => {
           <Route path="/citizen/report" element={<PublicReportWizard />} />
           <Route path="/citizen/reports" element={<PublicFeedPage />} />
           <Route path="/citizen/reports/:id" element={<PublicTracker />} />
-          <Route
-            path="/citizen/profile"
-            element={
-              <RouteGuard allowedRoles={['citizen', 'admin']}>
-                <CitizenProfile />
-              </RouteGuard>
-            }
-          />
 
-          {/* Driver Routes */}
+          {/* Driver Cockpit Routes */}
           <Route
             path="/driver"
             element={
@@ -156,13 +126,13 @@ export const AppRoutes: React.FC = () => {
             }
           />
 
-          {/* Supervisor Legacy Routes - Direct to Admin Operations Head */}
+          {/* Supervisor Legacy Redirects to Admin Operations Head */}
           <Route path="/supervisor" element={<Navigate to="/admin" replace />} />
           <Route path="/supervisor/reports" element={<Navigate to="/admin/triage" replace />} />
           <Route path="/supervisor/verification" element={<Navigate to="/admin/verification" replace />} />
           <Route path="/supervisor/reports/:id" element={<Navigate to="/admin/reports" replace />} />
 
-          {/* Admin Routes (Head of Operations) */}
+          {/* Admin Operations Command Center */}
           <Route
             path="/admin"
             element={
@@ -201,14 +171,6 @@ export const AppRoutes: React.FC = () => {
             element={
               <RouteGuard allowedRoles={['admin']}>
                 <ReportsExplorer />
-              </RouteGuard>
-            }
-          />
-          <Route
-            path="/admin/reports/:id"
-            element={
-              <RouteGuard allowedRoles={['admin', 'supervisor']}>
-                <ReportDetail />
               </RouteGuard>
             }
           />

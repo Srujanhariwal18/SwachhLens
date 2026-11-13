@@ -24,10 +24,9 @@ export const DesktopSidebar: React.FC = () => {
     Array<{ to: string; label: string; icon: React.ReactNode; end?: boolean }>
   > = {
     citizen: [
-      { to: '/citizen', label: 'Overview', icon: <Home className="w-4 h-4" />, end: true },
-      { to: '/citizen/report', label: 'Report Waste', icon: <PlusCircle className="w-4 h-4" /> },
-      { to: '/citizen/reports', label: 'My Reports', icon: <FileText className="w-4 h-4" /> },
-      { to: '/citizen/profile', label: 'My Profile', icon: <Users className="w-4 h-4" /> },
+      { to: '/feed', label: 'Live Complaints Feed', icon: <Layers className="w-4 h-4" />, end: true },
+      { to: '/report', label: 'Report Waste', icon: <PlusCircle className="w-4 h-4" /> },
+      { to: '/bins', label: 'Smart IoT Bins', icon: <Home className="w-4 h-4" /> },
     ],
     driver: [
       { to: '/driver', label: 'Route Dashboard', icon: <Truck className="w-4 h-4" />, end: true },

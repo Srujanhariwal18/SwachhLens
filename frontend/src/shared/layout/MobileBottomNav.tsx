@@ -23,10 +23,9 @@ export const MobileBottomNav: React.FC = () => {
     Array<{ to: string; label: string; icon: React.ReactNode; end?: boolean }>
   > = {
     citizen: [
-      { to: '/citizen', label: 'Home', icon: <Home className="w-5 h-5" />, end: true },
-      { to: '/citizen/report', label: 'Report', icon: <PlusCircle className="w-5 h-5" /> },
-      { to: '/citizen/reports', label: 'My Reports', icon: <FileText className="w-5 h-5" /> },
-      { to: '/citizen/profile', label: 'Profile', icon: <Users className="w-5 h-5" /> },
+      { to: '/feed', label: 'Feed', icon: <Layers className="w-5 h-5" />, end: true },
+      { to: '/report', label: 'Report', icon: <PlusCircle className="w-5 h-5" /> },
+      { to: '/bins', label: 'Smart Bins', icon: <Home className="w-5 h-5" /> },
     ],
     driver: [
       { to: '/driver', label: 'Route', icon: <Truck className="w-5 h-5" />, end: true },
