@@ -56,7 +56,7 @@ Configure the following environment variables in the Render Dashboard (**Environ
 | `STORAGE_BUCKET_URL` | Optional | `https://<ref>.supabase.co/storage/v1/object/public/waste-media` | Base URL of validated waste media storage. |
 | `GEMINI_API_KEY` | Optional | `AIza...` | Google Gemini API key for automated waste classification proxy. |
 | `BIN_INGEST_API_KEY` | Optional | `bin-secret-key-1234` | Shared API key for hardware IoT bin telemetry sensors. |
-| `METRICS_TOKEN` | Optional | `metrics-secret-token-1234` | Bearer token required for Prometheus scraping `/metrics`. |
+| `METRICS_TOKEN` | Required to expose metrics | `metrics-secret-token-1234` | Bearer token required for Prometheus scraping `/metrics`; without it, the endpoint returns `503`. |
 | `REDIS_URL` | Optional | `rediss://default:pass@redis-host:6379` | Distributed Redis connection for multi-instance rate limiting. |
 | `EMAIL_DELIVERY_ENABLED` | Optional | `false` | Set to `true` to enable outbound email notifications. |
 | `RESEND_API_KEY` | Optional | `re_...` | API key for Resend email delivery. |

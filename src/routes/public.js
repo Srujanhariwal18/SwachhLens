@@ -12,7 +12,8 @@ function isValidUUID(id) {
 
 function generateReportNumber() {
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const randHex = crypto.randomBytes(4).toString('hex').toUpperCase();
+  // 128 bits of entropy makes a tracking identifier infeasible to enumerate.
+  const randHex = crypto.randomBytes(16).toString('hex').toUpperCase();
   return `REP-${dateStr}-${randHex}`;
 }
 
@@ -21,6 +22,13 @@ const publicReportLimiter = createRateLimiter({
   max: 30,
   keyPrefix: 'pub_rep_post',
   message: 'Too many complaints submitted. Please wait before submitting more.',
+});
+
+const publicTrackingLimiter = createRateLimiter({
+  windowMs: 60000,
+  max: 30,
+  keyPrefix: 'pub_report_track',
+  message: 'Too many tracking requests. Please wait before trying again.',
 });
 
 /**
@@ -223,9 +231,9 @@ router.post('/reports', publicReportLimiter, async (req, res, next) => {
 
 /**
  * GET /api/v1/public/reports/track/:identifier
- * Public tracking of a waste report by either UUID or ticket report_number
+ * Public tracking of a waste report by its opaque ticket number.
  */
-router.get('/reports/track/:identifier', async (req, res, next) => {
+router.get('/reports/track/:identifier', publicTrackingLimiter, async (req, res, next) => {
   try {
     const { identifier } = req.params;
     if (!identifier || typeof identifier !== 'string') {
@@ -235,8 +243,6 @@ router.get('/reports/track/:identifier', async (req, res, next) => {
     }
 
     const cleanId = identifier.trim();
-    const isIdUuid = isValidUUID(cleanId);
-
     const sql = `
       SELECT 
         r.id,
@@ -256,8 +262,6 @@ router.get('/reports/track/:identifier', async (req, res, next) => {
         r.photo_url,
         r.status,
         r.priority,
-        r.reporter_name,
-        r.reporter_email,
         r.resolved_at,
         r.created_at,
         r.updated_at,
@@ -288,7 +292,7 @@ router.get('/reports/track/:identifier', async (req, res, next) => {
       LEFT JOIN profiles dp ON ca.driver_id = dp.id
       LEFT JOIN collection_vehicles v ON ca.vehicle_id = v.id
       LEFT JOIN collection_records rec ON rec.assignment_id = ca.id
-      WHERE (r.id::text = $1 OR UPPER(r.report_number) = UPPER($1))
+      WHERE UPPER(r.report_number) = UPPER($1)
         AND r.deleted_at IS NULL
     `;
 

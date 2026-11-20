@@ -42,6 +42,8 @@ paths:
           description: Prometheus text exposition.
         '401':
           description: Invalid or missing METRICS_TOKEN.
+        '503':
+          description: METRICS_TOKEN is not configured; metrics are intentionally unavailable.
 
   /api/v1/wards:
     get:

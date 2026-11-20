@@ -774,6 +774,28 @@ export async function getVehicleLocations(req, res, next) {
       return next(err);
     }
 
+    if (!['driver', 'supervisor', 'admin'].includes(actor.role)) {
+      const err = new Error('Forbidden. Only municipal staff can view live vehicle locations.');
+      err.statusCode = 403;
+      return next(err);
+    }
+
+    const conditions = [];
+    const params = [];
+
+    if (actor.role === 'driver') {
+      conditions.push('assigned_driver_id = $1');
+      params.push(actor.id);
+    } else if (actor.role === 'supervisor') {
+      const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
+      if (supervisorWards.length === 0) {
+        return res.status(200).json({ status: 'success', data: [] });
+      }
+      conditions.push('ward_id = ANY($1)');
+      params.push(supervisorWards);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const sql = `
       SELECT
         id,
@@ -785,10 +807,11 @@ export async function getVehicleLocations(req, res, next) {
         current_longitude,
         last_gps_at
       FROM collection_vehicles
+      ${whereClause}
       ORDER BY vehicle_number ASC
     `;
 
-    const result = await query(sql);
+    const result = await query(sql, params);
 
     const STALE_THRESHOLD_MS = 10 * 60 * 1000; // 10 minutes
     const now = Date.now();

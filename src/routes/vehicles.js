@@ -17,7 +17,7 @@ const router = Router();
 
 router.use(requireAuth);
 
-router.get('/locations', getVehicleLocations);
+router.get('/locations', requireRole('driver', 'supervisor', 'admin'), getVehicleLocations);
 router.get('/', getVehicles);
 router.post('/', requireRole('admin'), createVehicle);
 router.get('/:id', getVehicleById);

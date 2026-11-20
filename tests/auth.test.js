@@ -352,7 +352,7 @@ describe('Clerk Authentication Middleware', () => {
     assert.equal(body.user.role, 'supervisor');
   });
 
-  test('strictly rejects mock Bearer UUIDs in production (NODE_ENV=production)', async () => {
+  test('strictly rejects mock Bearer UUIDs outside the test environment', async () => {
     const originalEnv = process.env.NODE_ENV;
     process.env.NODE_ENV = 'production';
 
@@ -367,7 +367,7 @@ describe('Clerk Authentication Middleware', () => {
       assert.equal(res.status, 401);
       const body = await res.json();
       assert.equal(body.status, 'error');
-      assert.match(body.message, /Mock authentication is strictly disabled in production/i);
+      assert.match(body.message, /Mock authentication is strictly disabled outside tests/i);
     } finally {
       process.env.NODE_ENV = originalEnv;
     }

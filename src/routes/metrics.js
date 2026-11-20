@@ -16,18 +16,21 @@ export const httpRequestsTotal = new client.Counter({
 router.get('/', async (req, res, next) => {
   try {
     const configuredToken = process.env.METRICS_TOKEN;
-    if (configuredToken) {
-      const authHeader = req.headers.authorization || '';
-      const queryToken = req.query.token;
-      const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
-      const providedToken = bearerToken || queryToken;
+    if (!configuredToken) {
+      return res.status(503).json({
+        status: 'error',
+        message: 'Metrics endpoint is unavailable until METRICS_TOKEN is configured.',
+      });
+    }
 
-      if (!providedToken || providedToken !== configuredToken) {
-        return res.status(401).json({
-          status: 'error',
-          message: 'Unauthorized: Invalid or missing METRICS_TOKEN',
-        });
-      }
+    const authHeader = req.headers.authorization || '';
+    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+
+    if (!bearerToken || bearerToken !== configuredToken) {
+      return res.status(401).json({
+        status: 'error',
+        message: 'Unauthorized: Invalid or missing METRICS_TOKEN',
+      });
     }
 
     res.set('Content-Type', client.register.contentType);

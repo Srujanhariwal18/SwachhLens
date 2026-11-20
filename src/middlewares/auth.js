@@ -70,8 +70,8 @@ export async function verifyClerkToken(token, options = getClerkVerifyOptions())
  * 1. If req.user is already established by trusted upstream middleware, proceed.
  * 2. If no Authorization header is present, proceed (req.user remains undefined; protected routes will return 401).
  * 3. Validate Authorization header format ("Bearer <token>"). Reject malformed headers with HTTP 401.
- * 4. In development/testing (NODE_ENV !== 'production'), allow mock Bearer UUIDs for isolated unit tests.
- *    In production (NODE_ENV === 'production'), mock UUIDs are strictly rejected with HTTP 401.
+ * 4. In tests only, allow mock Bearer UUIDs for isolated unit tests.
+ *    Every runtime environment uses Clerk JWT verification.
  * 5. Cryptographically verify the Clerk JWT (signature, expiry, issuer, audience).
  * 6. Query PostgreSQL `profiles` table to map verified Clerk `sub` (clerk_user_id) to the internal profile.
  * 7. Reject unmapped identities with HTTP 401.
@@ -103,10 +103,11 @@ export async function extractAuth(req, res, next) {
       return next(err);
     }
 
-    // Isolated development/test mock bypass: ONLY permitted if token is a bare UUID and NODE_ENV === 'test'
+    // Isolated mock bypass: ONLY permitted for the test runner. Development and
+    // production traffic must always be verified by Clerk.
     if (isUUID(token)) {
-      if (process.env.NODE_ENV === 'production') {
-        const err = new Error('Authentication required. Mock authentication is strictly disabled in production.');
+      if (process.env.NODE_ENV !== 'test') {
+        const err = new Error('Authentication required. Mock authentication is strictly disabled outside tests.');
         err.statusCode = 401;
         return next(err);
       }
@@ -127,7 +128,7 @@ export async function extractAuth(req, res, next) {
         return next();
       }
 
-      // Check DB for profile by id
+      // Check the injected test database for a profile by ID.
       try {
         const profileResult = await query(
           'SELECT id, clerk_user_id, email, full_name, role, ward_id, is_active FROM profiles WHERE id = $1',
@@ -161,7 +162,7 @@ export async function extractAuth(req, res, next) {
         // DB not connected or query failed, fallback to DEMO_USERS
       }
 
-      // Check demo users catalog
+      // Check the test demo users catalog.
       if (DEMO_USERS) {
         const demoUser = Object.values(DEMO_USERS).find((u) => u.id === token);
         if (demoUser) {
@@ -175,17 +176,9 @@ export async function extractAuth(req, res, next) {
         }
       }
 
-      req.user = {
-        id: token,
-        clerk_user_id: `mock_clerk_${token}`,
-        email: `mock_${token.slice(0, 8)}@example.com`,
-        full_name: 'Mock User (supervisor)',
-        name: 'Mock User (supervisor)',
-        role: 'supervisor',
-        ward_id: null,
-        is_active: true,
-      };
-      return next();
+      const err = new Error('Authentication required. Test identity was not found.');
+      err.statusCode = 401;
+      return next(err);
     }
 
     // Production Clerk JWT cryptographic verification

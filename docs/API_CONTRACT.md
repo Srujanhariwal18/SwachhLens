@@ -327,7 +327,7 @@ Content-Type: application/json
 
 #### 2. Query Active Vehicle Locations
 - **Endpoint**: `GET /vehicles/locations`
-- **Auth**: Authenticated staff
+- **Auth**: `driver`, `supervisor`, or `admin`. Drivers receive only their assigned vehicle; supervisors receive vehicles in their assigned wards; admins receive the fleet.
 
 ---
 

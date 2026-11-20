@@ -60,7 +60,7 @@ describe('Public Reporting & Tracking Flow (No Citizen Login)', () => {
     assert.ok(body.data, 'Should return created report');
     assert.ok(body.data.id, 'Report should have UUID id');
     assert.ok(body.ticket_number, 'Should return ticket_number');
-    assert.match(body.ticket_number, /^REP-\d{8}-[0-9A-F]{8}$/);
+    assert.match(body.ticket_number, /^REP-\d{8}-[0-9A-F]{32}$/);
     assert.equal(body.data.reporter_name, 'Anonymous Citizen');
     assert.equal(body.data.reporter_email, null);
     assert.equal(body.data.reporter_phone, null);
@@ -92,13 +92,9 @@ describe('Public Reporting & Tracking Flow (No Citizen Login)', () => {
     assert.equal(report.notifications[1].completed, false);
   });
 
-  test('GET /api/v1/public/reports/track/:uuid also works with report UUID', async () => {
+  test('GET /api/v1/public/reports/track does not accept an internal report UUID', async () => {
     const res = await fetch(`${baseUrl}/api/v1/public/reports/track/${createdReport.id}`);
-    assert.equal(res.status, 200);
-    const body = await res.json();
-    assert.equal(body.status, 'success');
-    const report = body.data;
-    assert.equal(report.id, createdReport.id);
+    assert.equal(res.status, 404);
   });
 
   test('GET /api/v1/public/reports returns public civic feed with pagination', async () => {
