@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { SignUp } from '@clerk/react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getWards } from '@/lib/api';
@@ -29,6 +30,26 @@ export const SignUpPage: React.FC = () => {
   }, [isSignedIn, role, navigate]);
 
   const { data: wards = [] } = useQuery({ queryKey: ['wards'], queryFn: getWards });
+
+  if (import.meta.env.VITE_USE_MOCK !== 'true') {
+    return (
+      <main className="mx-auto grid min-h-[calc(100vh-8rem)] max-w-6xl items-center gap-10 px-4 py-10 lg:grid-cols-[0.95fr_1.05fr] lg:px-8" aria-label="Resident account registration">
+        <section className="order-2 rounded-3xl border border-border bg-secondary/35 p-7 sm:p-9 lg:order-1">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Resident access</p>
+          <h1 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">Keep track of the reports that matter to your neighbourhood.</h1>
+          <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted-foreground">Public waste reporting is available without an account. Register only when you want a verified profile and a personal report history.</p>
+          <ul className="mt-7 space-y-3 text-sm text-foreground">
+            {['Submit and follow your own reports', 'Receive verified status updates', 'Use a password manager or your preferred sign-in method'].map((item) => (
+              <li key={item} className="flex items-start gap-3"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />{item}</li>
+            ))}
+          </ul>
+        </section>
+        <section className="order-1 flex justify-center rounded-3xl border border-border bg-card p-3 shadow-xl shadow-slate-950/5 dark:shadow-black/30 lg:order-2">
+          <SignUp routing="hash" signInUrl="/sign-in" fallbackRedirectUrl="/" />
+        </section>
+      </main>
+    );
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -72,12 +72,6 @@ export const PublicTracker: React.FC = () => {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const sampleTickets = [
-    'REP-20261105-A022D153',
-    'REP-20261107-B749E0A9',
-    'REP-20261109-C318F921'
-  ];
-
   const lat = typeof report?.latitude === 'number'
     ? report.latitude
     : (parseFloat(String(report?.latitude)) || 12.9716);
@@ -102,7 +96,7 @@ export const PublicTracker: React.FC = () => {
   return (
     <div className="max-w-5xl mx-auto py-6 sm:py-8 space-y-8 animate-in fade-in duration-300">
       {/* Header Banner & Live Tracker Search */}
-      <div className="relative overflow-hidden rounded-3xl bg-linear-to-b from-primary/15 via-primary/5 to-transparent border border-primary/20 p-6 sm:p-8 shadow-sm">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-primary/15 via-primary/5 to-transparent border border-primary/20 p-6 sm:p-8 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-2xl bg-primary/20 text-primary shadow-xs">
@@ -110,10 +104,10 @@ export const PublicTracker: React.FC = () => {
             </div>
             <div>
               <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground font-display">
-                Public Complaint Live Status Tracker
+                Track a waste report
               </h1>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Real-time municipal tracking with transparent photographic evidence & stage notifications
+                Check verified status updates and clearance evidence using your private ticket ID.
               </p>
             </div>
           </div>
@@ -132,7 +126,7 @@ export const PublicTracker: React.FC = () => {
             <Input
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Enter Ticket Number (e.g. REP-20261105-A022D153)..."
+              placeholder="Paste the private ticket ID you received"
               className="pl-10 font-mono text-xs sm:text-sm bg-card/90 border-primary/30 focus:border-primary rounded-xl h-11"
             />
           </div>
@@ -141,23 +135,7 @@ export const PublicTracker: React.FC = () => {
           </Button>
         </form>
 
-        {/* Quick Demo Sample Pills */}
-        <div className="mt-3.5 flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-muted-foreground text-[11px] font-medium">Quick Demo Tickets:</span>
-          {sampleTickets.map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => {
-                setSearchInput(t);
-                navigate(`/track/${t}`);
-              }}
-              className="font-mono text-[11px] px-2.5 py-1 rounded-lg bg-secondary/80 hover:bg-emerald-500/15 hover:text-emerald-700 dark:hover:text-emerald-300 border border-border/70 text-foreground transition-all cursor-pointer font-bold"
-            >
-              {t}
-            </button>
-          ))}
-        </div>
+        <p className="mt-3.5 text-xs leading-relaxed text-muted-foreground">For privacy, ticket IDs are intentionally long and cannot be looked up by an internal report number.</p>
       </div>
 
       {/* When no identifier is provided */}

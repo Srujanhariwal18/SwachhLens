@@ -4,6 +4,19 @@ import { query } from '../config/database.js';
 
 const router = Router();
 
+/**
+ * The application authenticates through Clerk. The old password endpoints are
+ * retained exclusively for isolated API tests and must never mint local
+ * identities in an interactive environment.
+ */
+function requireTestLegacyAuth(req, res, next) {
+  if (process.env.NODE_ENV === 'test') return next();
+  return res.status(410).json({
+    status: 'error',
+    message: 'This endpoint has been retired. Use the Clerk sign-in or sign-up flow.',
+  });
+}
+
 // Demo accounts catalog for fallback / dev authentication
 export const DEMO_USERS = {
   'citizen@demo.in': {
@@ -61,7 +74,7 @@ export const DEMO_USERS = {
 /**
  * POST /api/v1/auth/sign-in
  */
-router.post('/sign-in', async (req, res, next) => {
+router.post('/sign-in', requireTestLegacyAuth, async (req, res, next) => {
   try {
     const { email, password } = req.body || {};
     if (!email || !password) {
@@ -195,7 +208,7 @@ router.post('/sign-in', async (req, res, next) => {
 /**
  * POST /api/v1/auth/sign-up
  */
-router.post('/sign-up', async (req, res, next) => {
+router.post('/sign-up', requireTestLegacyAuth, async (req, res, next) => {
   try {
     const { name, email, password, ward_id, role } = req.body || {};
     if (!email || !password || !name) {
@@ -336,7 +349,7 @@ router.get('/me', async (req, res, next) => {
 /**
  * POST /api/v1/auth/forgot-password
  */
-router.post('/forgot-password', (req, res) => {
+router.post('/forgot-password', requireTestLegacyAuth, (req, res) => {
   res.status(200).json({
     status: 'success',
     data: {

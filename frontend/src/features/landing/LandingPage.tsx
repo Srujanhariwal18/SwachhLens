@@ -221,10 +221,10 @@ export const LandingPage: React.FC = () => {
                 <div className="p-3 border-b border-border bg-secondary/50 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <span className="font-semibold text-foreground">Live Telemetry • Bengaluru</span>
+                    <span className="font-semibold text-foreground">Public incident map • Bengaluru</span>
                   </div>
                   <span className="font-mono text-[11px] text-muted-foreground">
-                    100% City-Wide Telemetry
+                    Current reports
                   </span>
                 </div>
 
@@ -235,7 +235,7 @@ export const LandingPage: React.FC = () => {
                       fallback={
                         <div className="h-full w-full bg-secondary/30 flex flex-col items-center justify-center p-4 text-center">
                           <MapPin className="w-8 h-8 text-[#0F6B47] dark:text-[#2ECC71] animate-pulse mb-2" />
-                          <span className="text-xs font-semibold text-foreground">Loading Bengaluru Live Telemetry...</span>
+                          <span className="text-xs font-semibold text-foreground">Loading public incident map...</span>
                         </div>
                       }
                     >
@@ -251,7 +251,7 @@ export const LandingPage: React.FC = () => {
                     <div className="h-full w-full bg-secondary/30 flex flex-col items-center justify-center p-4 text-center">
                       <MapPin className="w-8 h-8 text-[#0F6B47] dark:text-[#2ECC71] mb-2" />
                       <span className="text-xs font-semibold text-foreground">Bengaluru Municipal Telemetry Map</span>
-                      <span className="text-[11px] text-muted-foreground mt-0.5">Real-time GPS Tracking Across All Zones</span>
+                      <span className="text-[11px] text-muted-foreground mt-0.5">Recent reports submitted across the city</span>
                     </div>
                   )}
                 </div>
@@ -260,7 +260,7 @@ export const LandingPage: React.FC = () => {
                 <div className="p-3 bg-card border-t border-border flex items-center justify-between text-xs text-muted-foreground">
                   <div className="flex items-center gap-1.5">
                     <MapPin className="w-3.5 h-3.5 text-[#0F6B47] dark:text-[#2ECC71]" />
-                    <span>Real-time GPS coordinates of active tickets</span>
+                    <span>Approximate locations from public reports</span>
                   </div>
                   <span className="font-mono text-[11px] text-muted-foreground">
                     Municipal Operating Limit
@@ -675,7 +675,7 @@ export const LandingPage: React.FC = () => {
                   id="case-study-heading"
                   className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-display mt-1"
                 >
-                  See it in action: Ticket #REP-20261108-KOR101
+                  See how a report moves from submission to verified clearance.
                 </h2>
                 <p className="text-sm text-muted-foreground mt-1">
                   Full lifecycle of a citizen report filed on 80ft Road, Koramangala.
@@ -688,7 +688,7 @@ export const LandingPage: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border text-xs">
                   <div>
                     <span className="font-mono text-xs font-bold text-foreground">
-                      REP-20261108-KOR101
+                      Example report lifecycle
                     </span>
                     <p className="text-muted-foreground mt-0.5">
                       South Zone • Koramangala 4th Block, Bengaluru
@@ -741,7 +741,7 @@ export const LandingPage: React.FC = () => {
                         <span className="text-muted-foreground text-[11px] font-mono">10:00 AM</span>
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Assigned Driver Ravi with Auto Tipper #KA-01-E-1001 for immediate collection.
+                        A municipal collection crew was assigned for immediate action.
                       </p>
                     </div>
                   </div>
@@ -801,7 +801,7 @@ export const LandingPage: React.FC = () => {
                       id="ticket-search-input"
                       value={ticketSearch}
                       onChange={(e) => setTicketSearch(e.target.value)}
-                      placeholder="e.g. REP-20261108-KOR101"
+                      placeholder="Enter the ticket ID you received"
                       className="font-mono text-sm bg-background"
                       aria-label="Ticket ID Search Input"
                     />

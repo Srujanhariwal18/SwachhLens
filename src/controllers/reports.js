@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { createClerkClient } from '@clerk/backend';
 import { query, withTransaction } from '../config/database.js';
 import { createNotification } from '../services/notifications.js';
 import { getSupervisorWardIds } from '../services/wardAuthorization.js';
@@ -1975,6 +1976,23 @@ export async function syncProfile(req, res, next) {
       const err = new Error('Invalid token: missing subject claim.');
       err.statusCode = 401;
       return next(err);
+    }
+
+    // Session JWTs do not necessarily contain email claims. Resolve the primary
+    // address from Clerk's backend API rather than accepting it from the client.
+    if (!verifiedEmail && process.env.CLERK_SECRET_KEY) {
+      try {
+        const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
+        const clerkUser = await clerk.users.getUser(clerkUserId);
+        const primaryEmail = clerkUser.emailAddresses.find(
+          (address) => address.id === clerkUser.primaryEmailAddressId
+        ) || clerkUser.emailAddresses[0];
+        if (primaryEmail?.emailAddress) {
+          verifiedEmail = primaryEmail.emailAddress.toLowerCase().trim();
+        }
+      } catch {
+        // Enforce the verified-email requirement below if Clerk cannot be read.
+      }
     }
 
     // 1. Check if profile already exists by clerk_user_id

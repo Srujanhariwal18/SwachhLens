@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { useAuth as useClerkAuth, useClerk, useUser } from '@clerk/react';
 import { UserProfile, UserRole } from '@/types';
 import { registerAuthTokenGetter } from '@/lib/api/client';
 import { signInApi, signUpApi, getMeApi } from '@/lib/api';
@@ -23,6 +24,9 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { getToken, isLoaded: isClerkLoaded, isSignedIn: isClerkSignedIn } = useClerkAuth();
+  const { user: clerkUser } = useUser();
+  const { signOut: clerkSignOut } = useClerk();
   const [token, setToken] = useState<string | null>(() => {
     return localStorage.getItem(TOKEN_STORAGE_KEY);
   });
@@ -30,27 +34,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
   const [activeWardId, setActiveWardIdState] = useState<string | null>(null);
 
-  // Register token getter for the API client
-  const getToken = useCallback(async (): Promise<string | null> => {
-    return token;
-  }, [token]);
+  // Clerk owns session credentials. The API client obtains a fresh JWT for each
+  // request instead of persisting an internal profile ID as a bearer token.
+  const getApiToken = useCallback(async (): Promise<string | null> => {
+    return getToken();
+  }, [getToken]);
 
   useEffect(() => {
-    registerAuthTokenGetter(getToken);
-  }, [getToken]);
+    registerAuthTokenGetter(getApiToken);
+  }, [getApiToken]);
 
   // Load profile on initial mount if token exists in localStorage
   useEffect(() => {
     async function initSession() {
-      if (token) {
+      const activeToken = await getApiToken();
+      if (activeToken && clerkUser) {
         try {
+          // Create the internal profile from the verified Clerk identity when a
+          // webhook has not already created it.
+          await fetch('/api/v1/reports/sync-profile', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${activeToken}`,
+            },
+            body: JSON.stringify({
+              fullName: clerkUser.fullName || clerkUser.username || 'Civic User',
+              phoneNumber: clerkUser.primaryPhoneNumber?.phoneNumber || null,
+            }),
+          });
           const profile = await getMeApi();
           setUser(profile);
           setActiveWardIdState(profile.ward_id || profile.assigned_ward_ids?.[0] || null);
         } catch (err: any) {
           console.warn('Session expired or invalid, clearing stored credentials', err);
-          localStorage.removeItem(TOKEN_STORAGE_KEY);
-          setToken(null);
           setUser(null);
         }
       }
@@ -58,17 +75,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     initSession();
-  }, [token]);
+  }, [clerkUser, getApiToken, isClerkLoaded, isClerkSignedIn]);
 
   const signIn = useCallback(async (email: string, password: string): Promise<UserProfile> => {
-    const res = await signInApi({ email, password });
-    if (res.token) {
-      localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
-      setToken(res.token);
-    }
-    setUser(res.user);
-    setActiveWardIdState(res.user.ward_id || res.user.assigned_ward_ids?.[0] || null);
-    return res.user;
+    // Legacy callers are redirected to the Clerk-hosted sign-in component.
+    // Passwords never transit the application API.
+    throw new Error('Use the secure Clerk sign-in form.');
   }, []);
 
   const signUp = useCallback(async (data: {
@@ -77,25 +89,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     password: string;
     ward_id?: string | null;
   }): Promise<UserProfile> => {
-    const res = await signUpApi(data);
-    if (res.token) {
-      localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
-      setToken(res.token);
-    }
-    setUser(res.user);
-    setActiveWardIdState(res.user.ward_id || null);
-    return res.user;
+    throw new Error('Use the secure Clerk registration form.');
   }, []);
 
   const signOut = useCallback(() => {
+    void clerkSignOut();
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     setToken(null);
     setUser(null);
     setActiveWardIdState(null);
-  }, []);
+  }, [clerkSignOut]);
 
   const refreshProfile = useCallback(async () => {
-    if (token) {
+    if (isClerkSignedIn) {
       try {
         const profile = await getMeApi();
         setUser(profile);
@@ -104,7 +110,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.error('Failed refreshing profile', err);
       }
     }
-  }, [token]);
+  }, [isClerkSignedIn]);
 
   const setActiveWardId = useCallback((wardId: string) => {
     setActiveWardIdState(wardId);
@@ -115,12 +121,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         user,
         role: user?.role || null,
-        isLoaded,
-        isSignedIn: Boolean(token && user),
+        isLoaded: isLoaded && isClerkLoaded,
+        isSignedIn: Boolean(isClerkSignedIn && user),
         signIn,
         signUp,
         signOut,
-        getToken,
+        getToken: getApiToken,
         refreshProfile,
         activeWardId,
         setActiveWardId,

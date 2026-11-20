@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { SignIn } from '@clerk/react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
 import { Button } from '@/shared/ui/Button';
@@ -75,6 +76,39 @@ export const SignInPage: React.FC = () => {
   };
 
   const isMockMode = import.meta.env.VITE_USE_MOCK === 'true';
+
+  if (!isMockMode) {
+    return (
+      <main className="mx-auto grid min-h-[calc(100vh-8rem)] max-w-6xl items-center gap-10 px-4 py-10 lg:grid-cols-[1.05fr_0.95fr] lg:px-8" aria-label="Secure staff sign in">
+        <section className="space-y-6">
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-700/20 bg-emerald-700/10 px-3 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Secure municipal access
+          </div>
+          <h1 className="max-w-xl font-display text-4xl font-extrabold leading-tight tracking-tight text-foreground sm:text-5xl">
+            Operations access, protected by your verified identity.
+          </h1>
+          <p className="max-w-lg text-base leading-relaxed text-muted-foreground">
+            Drivers, supervisors, and administrators use the secure municipal workspace to manage routes, evidence, and verification.
+          </p>
+          <div className="grid max-w-xl gap-3 sm:grid-cols-3">
+            {[
+              ['Role-based access', 'Only the tools assigned to your municipal role are visible.'],
+              ['Verified sessions', 'Sign-in is handled by Clerk; passwords never reach this app.'],
+              ['Audit ready', 'Operational activity remains tied to your verified profile.'],
+            ].map(([title, detail]) => (
+              <div key={title} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+                <h2 className="text-sm font-bold text-foreground">{title}</h2>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{detail}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section className="flex justify-center rounded-3xl border border-border bg-card p-3 shadow-xl shadow-slate-950/5 dark:shadow-black/30">
+          <SignIn routing="hash" signUpUrl="/sign-up" fallbackRedirectUrl="/" />
+        </section>
+      </main>
+    );
+  }
 
   return (
     <div className="max-w-md mx-auto py-8 space-y-6">
