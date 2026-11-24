@@ -18,26 +18,14 @@
  */
 
 import 'dotenv/config';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPool } from '../src/config/database.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-function findSeedFile() {
-  const candidates = [
-    resolve(__dirname, '..', '..', 'database', 'seeds', 'dev_seed.sql'),
-    resolve(__dirname, '..', 'database', 'seeds', 'dev_seed.sql'),
-    resolve(process.cwd(), 'database', 'seeds', 'dev_seed.sql'),
-    resolve(__dirname, '..', 'seeds', 'dev_seed.sql'),
-    resolve(process.cwd(), 'seeds', 'dev_seed.sql'),
-  ];
-  for (const file of candidates) {
-    if (existsSync(file)) return file;
-  }
-  return resolve(__dirname, '..', '..', 'database', 'seeds', 'dev_seed.sql');
-}
+const defaultSeedFile = resolve(__dirname, '..', '..', 'database', 'seeds', 'dev_seed.sql');
 
 /**
  * Run all four safety checks against the provided environment.
@@ -131,7 +119,7 @@ export async function run() {
     console.log(`\nTarget database verified: '${actualDb}'. Proceeding with seed...\n`);
 
     const seedSql = readFileSync(
-      findSeedFile(),
+      defaultSeedFile,
       'utf8'
     ).replace(/^\uFEFF/, '');
 

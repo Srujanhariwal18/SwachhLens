@@ -5,7 +5,9 @@
  */
 
 // BACKEND-SWAP: In production, points to Express or Supabase Edge Functions URL
-export const API_BASE_URL = import.meta.env.VITE_USE_MOCK === 'true'
+import { demoMode } from '@/features/auth/demoMode';
+
+export const API_BASE_URL = demoMode
   ? '/api/v1'
   : import.meta.env.VITE_API_URL || '/api/v1';
 
@@ -34,7 +36,7 @@ export async function apiClient<T>(
     headers.set('Content-Type', 'application/json');
   }
 
-  // BACKEND-SWAP: Automatically attach Clerk session Bearer token
+  // Attach the token for the current session.
   if (globalTokenGetter) {
     try {
       const token = await globalTokenGetter();

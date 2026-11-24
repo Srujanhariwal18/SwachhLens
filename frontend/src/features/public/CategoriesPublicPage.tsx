@@ -1,22 +1,14 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getCategories } from '@/lib/api';
 import { Card } from '@/shared/ui/Card';
 import { Button } from '@/shared/ui/Button';
 import { Link } from 'react-router-dom';
-import { 
-  Recycle, 
-  Info, 
-  ArrowRight, 
-  Clock, 
-  ShieldCheck, 
-  Sparkles, 
-  CheckCircle2, 
-  AlertCircle,
-  Check,
-  X,
-  FileText,
-  Truck
+import {
+Recycle,ArrowRight,
+Clock,
+ShieldCheck,CheckCircle2,Check,
+X,Truck
 } from 'lucide-react';
 import { WasteCategory } from '@/types';
 

@@ -1,9 +1,6 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middlewares/auth.js';
 import {
-  getWorkers,
-  createWorker,
-  deleteWorker,
   listUsers,
   updateUserRole,
   updateUserStatus,

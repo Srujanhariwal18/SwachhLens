@@ -1,18 +1,16 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { 
-  Home, 
-  PlusCircle, 
-  FileText, 
-  ShieldAlert, 
-  BarChart3, 
-  Layers
+import {
+Home,
+PlusCircle,ShieldAlert,
+BarChart3,
+Layers
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export const DesktopSidebar: React.FC = () => {
-  const { role, user } = useAuth();
+  const { role } = useAuth();
 
   // Role-specific desktop navigation items
   const navConfigs: Record<

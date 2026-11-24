@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React,{ useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getPublicReportsFeed, getCategories } from '@/lib/api';
+import { getPublicReportsFeed,getCategories } from '@/lib/api';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { Button } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Input';
@@ -10,17 +10,13 @@ import { Card } from '@/shared/ui/Card';
 import { formatDate } from '@/lib/utils';
 import { generateWastePhotoSvg } from '@/lib/placeholders';
 import {
-  Search,
-  Filter,
-  CheckCircle2,
-  Clock,
-  ArrowRight,
-  PlusCircle,
-  MapPin,
-  Scale,
-  Sparkles,
-  RefreshCw,
-  SlidersHorizontal
+Search,CheckCircle2,ArrowRight,
+PlusCircle,
+MapPin,
+Scale,
+Sparkles,
+RefreshCw,
+SlidersHorizontal
 } from 'lucide-react';
 
 export const PublicFeedPage: React.FC = () => {

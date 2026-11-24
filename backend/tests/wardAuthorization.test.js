@@ -3,9 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import {
   resolveCollectionWard,
-  isActorAuthorizedForWard,
-  assertActorAuthorizedForWard,
-  getSupervisorWardIds,
 } from '../src/services/wardAuthorization.js';
 
 const sampleWardId1 = '11111111-1111-1111-1111-111111111111';
@@ -140,111 +137,6 @@ describe('wardAuthorization service: resolveCollectionWard', () => {
         return true;
       }
     );
-  });
-});
-
-describe('wardAuthorization service: isActorAuthorizedForWard & assertActorAuthorizedForWard', () => {
-  test('admin is authorized for any ward', async () => {
-    const mockClient = { query: async () => ({ rows: [] }) };
-    const adminActor = { id: sampleAdminId, role: 'admin', is_active: true };
-
-    const authorized = await isActorAuthorizedForWard(mockClient, adminActor, sampleWardId1);
-    assert.equal(authorized, true);
-
-    await assert.doesNotReject(async () =>
-      assertActorAuthorizedForWard(mockClient, adminActor, sampleWardId1)
-    );
-  });
-
-  test('supervisor is authorized only if assigned to ward in supervisor_ward_assignments', async () => {
-    const supervisorActor = { id: sampleSupervisorId, role: 'supervisor', is_active: true };
-
-    const assignedClient = {
-      query: async (sql, params) => {
-        if (sql.includes('FROM supervisor_ward_assignments')) {
-          assert.equal(params[0], sampleSupervisorId);
-          assert.equal(params[1], sampleWardId1);
-          return { rows: [{ 1: 1 }] };
-        }
-        return { rows: [] };
-      },
-    };
-
-    const unassignedClient = {
-      query: async () => ({ rows: [] }),
-    };
-
-    assert.equal(await isActorAuthorizedForWard(assignedClient, supervisorActor, sampleWardId1), true);
-    await assert.doesNotReject(async () =>
-      assertActorAuthorizedForWard(assignedClient, supervisorActor, sampleWardId1)
-    );
-
-    assert.equal(await isActorAuthorizedForWard(unassignedClient, supervisorActor, sampleWardId2), false);
-    await assert.rejects(
-      async () => assertActorAuthorizedForWard(unassignedClient, supervisorActor, sampleWardId2),
-      (err) => {
-        assert.equal(err.statusCode, 403);
-        assert.match(err.message, /not authorized to verify collection records for this ward/i);
-        return true;
-      }
-    );
-  });
-
-  test('citizens and drivers are strictly unauthorized (returns 403)', async () => {
-    const mockClient = { query: async () => ({ rows: [{ 1: 1 }] }) };
-
-    for (const role of ['citizen', 'driver']) {
-      const actor = { id: 'some-id', role, is_active: true };
-      assert.equal(await isActorAuthorizedForWard(mockClient, actor, sampleWardId1), false);
-      await assert.rejects(
-        async () => assertActorAuthorizedForWard(mockClient, actor, sampleWardId1),
-        (err) => {
-          assert.equal(err.statusCode, 403);
-          assert.match(err.message, /Only authorized supervisors and admins/i);
-          return true;
-        }
-      );
-    }
-  });
-
-  test('inactive supervisors and admins are strictly denied (returns 403)', async () => {
-    const mockClient = { query: async () => ({ rows: [{ 1: 1 }] }) };
-
-    for (const role of ['supervisor', 'admin']) {
-      const actor = { id: 'some-id', role, is_active: false };
-      assert.equal(await isActorAuthorizedForWard(mockClient, actor, sampleWardId1), false);
-      await assert.rejects(
-        async () => assertActorAuthorizedForWard(mockClient, actor, sampleWardId1),
-        (err) => {
-          assert.equal(err.statusCode, 403);
-          assert.match(err.message, /inactive/i);
-          return true;
-        }
-      );
-    }
-  });
-
-  test('unauthenticated actor throws 401', async () => {
-    const mockClient = { query: async () => ({ rows: [] }) };
-    await assert.rejects(
-      async () => assertActorAuthorizedForWard(mockClient, null, sampleWardId1),
-      (err) => {
-        assert.equal(err.statusCode, 401);
-        return true;
-      }
-    );
-  });
-
-  test('getSupervisorWardIds queries supervisor_ward_assignments and returns ward IDs', async () => {
-    const mockClient = {
-      query: async (sql, params) => {
-        assert.equal(params[0], sampleSupervisorId);
-        return { rows: [{ ward_id: sampleWardId1 }, { ward_id: sampleWardId2 }] };
-      },
-    };
-
-    const ids = await getSupervisorWardIds(mockClient, sampleSupervisorId);
-    assert.deepEqual(ids, [sampleWardId1, sampleWardId2]);
   });
 });
 

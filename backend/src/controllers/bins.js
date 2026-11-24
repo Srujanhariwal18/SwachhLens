@@ -1,5 +1,4 @@
 import { query, withTransaction } from '../config/database.js';
-import { getSupervisorWardIds } from '../services/wardAuthorization.js';
 import { createNotification } from '../services/notifications.js';
 import { isValidUUID } from '../utils/validation.js';
 
@@ -11,8 +10,6 @@ const ALLOWED_BIN_STATUSES = new Set(['active', 'full', 'damaged', 'maintenance'
  */
 export async function getBins(req, res, next) {
   try {
-    const actor = req.user;
-
     const { ward_id, status } = req.query;
     let page = parseInt(req.query.page, 10);
     if (isNaN(page) || page < 1) page = 1;
@@ -26,33 +23,7 @@ export async function getBins(req, res, next) {
     let paramIdx = 1;
 
     // Ward scoping when actor is supervisor
-    if (actor && actor.role === 'supervisor') {
-      const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
-      if (supervisorWards.length === 0) {
-        return res.status(200).json({
-          status: 'success',
-          data: [],
-          pagination: { page, limit, total: 0, totalPages: 0 },
-        });
-      }
-      if (ward_id) {
-        if (!isValidUUID(ward_id)) {
-          const err = new Error('Invalid ward_id format. Expected a valid UUID.');
-          err.statusCode = 400;
-          return next(err);
-        }
-        if (!supervisorWards.includes(ward_id)) {
-          const err = new Error('Forbidden. You are not authorized for this ward.');
-          err.statusCode = 403;
-          return next(err);
-        }
-        conditions.push(`b.ward_id = $${paramIdx++}`);
-        params.push(ward_id);
-      } else {
-        conditions.push(`b.ward_id = ANY($${paramIdx++})`);
-        params.push(supervisorWards);
-      }
-    } else if (ward_id) {
+    if (ward_id) {
       if (!isValidUUID(ward_id)) {
         const err = new Error('Invalid ward_id format. Expected a valid UUID.');
         err.statusCode = 400;
@@ -130,8 +101,6 @@ export async function getBins(req, res, next) {
  */
 export async function getBinById(req, res, next) {
   try {
-    const actor = req.user;
-
     const { id } = req.params;
     if (!isValidUUID(id)) {
       const err = new Error('Invalid bin ID format. Expected a valid UUID.');
@@ -173,14 +142,6 @@ export async function getBinById(req, res, next) {
     const bin = result.rows[0];
 
     // Ward scoping for supervisors
-    if (actor && actor.role === 'supervisor') {
-      const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
-      if (!supervisorWards.includes(bin.ward_id)) {
-        const err = new Error('Forbidden. You are not authorized for this ward.');
-        err.statusCode = 403;
-        return next(err);
-      }
-    }
 
     res.status(200).json({
       status: 'success',
@@ -247,14 +208,6 @@ export async function createBin(req, res, next) {
     }
 
     // Ward authorization for supervisor
-    if (actor.role === 'supervisor') {
-      const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
-      if (!supervisorWards.includes(ward_id)) {
-        const err = new Error('Forbidden. You are not authorized for this ward.');
-        err.statusCode = 403;
-        return next(err);
-      }
-    }
 
     // Verify ward exists and is active
     const wardCheck = await query('SELECT id, is_active FROM wards WHERE id = $1', [ward_id]);
@@ -345,14 +298,6 @@ export async function updateBin(req, res, next) {
     const currentBin = currentResult.rows[0];
 
     // Supervisor ward authorization
-    if (actor.role === 'supervisor') {
-      const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
-      if (!supervisorWards.includes(currentBin.ward_id)) {
-        const err = new Error('Forbidden. You are not authorized for this ward.');
-        err.statusCode = 403;
-        return next(err);
-      }
-    }
 
     const { status, address_description, capacity_liters, category_id } = req.body || {};
 
@@ -505,18 +450,11 @@ export async function updateBinFillLevel(req, res, next) {
           [id]
         );
 
-        if (recentNotif.rows.length === 0 && bin.ward_id) {
-          const supResult = await client.query(
-            `SELECT supervisor_id FROM supervisor_ward_assignments WHERE ward_id = $1
-             UNION
-             SELECT id FROM profiles WHERE role = 'supervisor' AND ward_id = $1 AND is_active = TRUE`,
-            [bin.ward_id]
-          );
-          const supervisorIds = supResult.rows.map((r) => r.supervisor_id || r.id);
-
-          for (const supervisorId of supervisorIds) {
+        if (recentNotif.rows.length === 0) {
+          const admins = await client.query("SELECT id FROM profiles WHERE role = 'admin' AND is_active = TRUE");
+          for (const admin of admins.rows) {
             await createNotification(client, {
-              recipient_id: supervisorId,
+              recipient_id: admin.id,
               title: `Bin Alert: ${bin.bin_code} Full (${fillLevel}%)`,
               message: `Bin ${bin.bin_code} has reached ${fillLevel}% capacity and requires scheduled collection.`,
               type: 'bin_alert',

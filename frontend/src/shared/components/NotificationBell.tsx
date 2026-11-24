@@ -1,7 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getNotifications, markNotificationRead, markAllNotificationsRead } from '@/lib/api';
-import { Bell, Check, CheckCheck, Clock, ShieldAlert, Sparkles, X } from 'lucide-react';
+import React,{ useState,useRef,useEffect } from 'react';
+import { useQuery,useMutation,useQueryClient } from '@tanstack/react-query';
+import { getNotifications,markNotificationRead,markAllNotificationsRead } from '@/lib/api';
+import { Bell,Check,CheckCheck,Clock,Sparkles } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 import { SystemNotification } from '@/types';
 

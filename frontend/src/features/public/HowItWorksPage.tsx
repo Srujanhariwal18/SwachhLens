@@ -1,21 +1,17 @@
-import React, { useState } from 'react';
+import React,{ useState } from 'react';
 import { Card } from '@/shared/ui/Card';
 import { Button } from '@/shared/ui/Button';
 import { Link } from 'react-router-dom';
-import { 
-  Camera, 
-  MapPin, 
-  Truck, 
-  CheckCircle2, 
-  Scale, 
-  ShieldCheck, 
-  ArrowRight, 
-  Sparkles, 
-  Eye, 
-  Clock, 
-  Lock 
+import {
+Camera,
+MapPin,
+Truck,
+CheckCircle2,
+Scale,ArrowRight,
+Sparkles,Clock,
+Lock
 } from 'lucide-react';
-import { generateWastePhotoSvg, generateProofPhotoSvg } from '@/lib/placeholders';
+import { generateWastePhotoSvg,generateProofPhotoSvg } from '@/lib/placeholders';
 
 export const HowItWorksPage: React.FC = () => {
   const [proofView, setProofView] = useState<'side-by-side' | 'before' | 'after'>('side-by-side');

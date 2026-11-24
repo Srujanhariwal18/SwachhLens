@@ -1,28 +1,25 @@
-import React, { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import React,{ useState } from 'react';
+import { Link,useNavigate,useLocation } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
 import { DEMO_ACCOUNTS } from './demoAccounts';
+import { demoMode,requestedDemo } from './demoMode';
 import { Button } from '@/shared/ui/Button';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/shared/ui/Card';
+import { Card,CardHeader,CardTitle,CardDescription,CardContent } from '@/shared/ui/Card';
 import { Input } from '@/shared/ui/Input';
-import { 
-  Eye, 
-  EyeOff, 
-  Lock, 
-  Mail, 
-  AlertCircle, 
-  ChevronDown, 
-  ChevronUp,
+import {
+Eye,
+EyeOff,AlertCircle,
+ChevronDown,
+ChevronUp
 } from 'lucide-react';
 
 export const SignInPage: React.FC = () => {
-  const { signIn, isSignedIn, role } = useAuth();
+  const { signIn, isSignedIn, isLoaded, role } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const useMock = import.meta.env.VITE_USE_MOCK === 'true';
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState(requestedDemo?.email ?? '');
+  const [password, setPassword] = useState(requestedDemo?.password ?? '');
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -43,6 +40,14 @@ export const SignInPage: React.FC = () => {
 
     if (!email.trim() || !password) {
       setErrorMessage('Please enter both your email and password.');
+      return;
+    }
+
+    const demo = DEMO_ACCOUNTS.find((account) =>
+      account.email === email.trim().toLowerCase() && account.password === password
+    );
+    if (demo && !demoMode) {
+      window.location.replace(`/sign-in?demo=${demo.role}`);
       return;
     }
 
@@ -161,8 +166,8 @@ export const SignInPage: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Collapsible Demo Accounts Panel (ONLY shown when VITE_USE_MOCK=true) */}
-      {useMock && (
+      {/* Demo accounts use a separate browser session. */}
+      {(!requestedDemo || isLoaded) && (
         <Card className="border-dashed border-border bg-card/60">
           <button
             type="button"

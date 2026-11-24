@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React,{ useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getBins } from '@/lib/api';
 import { MapView } from '@/shared/components/MapView';
@@ -6,23 +6,17 @@ import { Card } from '@/shared/ui/Card';
 import { Button } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Input';
 import { Link } from 'react-router-dom';
-import { 
-  Trash2, 
-  MapPin, 
-  Clock, 
-  AlertTriangle, 
-  CheckCircle2, 
-  Search, 
-  RefreshCw, 
-  Cpu, 
-  ArrowRight,
-  Sparkles,
-  BarChart3,
-  Radio,
-  SlidersHorizontal,
-  Flame,
-  ShieldCheck,
-  Zap
+import {
+Trash2,
+MapPin,
+Clock,
+AlertTriangle,
+CheckCircle2,
+Search,
+RefreshCw,
+Cpu,
+ArrowRight,BarChart3,
+Radio,Zap
 } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 import { SmartBin } from '@/types';

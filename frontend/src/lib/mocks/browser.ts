@@ -1,16 +1,19 @@
 import { setupWorker } from 'msw/browser';
 import { handlers } from './handlers';
+import { demoMode } from '@/features/auth/demoMode';
 
 export const worker = setupWorker(...handlers);
 
 export async function initMocks() {
-  // BACKEND-SWAP: In production with real backend, VITE_USE_MOCK will be false
-  if (import.meta.env.VITE_USE_MOCK !== 'true') {
+  if (!demoMode) {
     return;
   }
 
   return worker.start({
-    onUnhandledRequest: 'bypass',
+    onUnhandledRequest(request, print) {
+      const url = new URL(request.url);
+      if (url.origin === window.location.origin && url.pathname.startsWith('/api/')) print.error();
+    },
     serviceWorker: {
       url: '/mockServiceWorker.js',
     },

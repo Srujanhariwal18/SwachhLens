@@ -1,22 +1,18 @@
 import { apiClient } from './client';
 import {
-  Ward,
-  WasteCategory,
-  WasteReport,
-  CollectionAssignment,
-  CollectionRecord,
-  Worker,
-  SupervisorWardAssignment,
-  ReportStatus,
-  PaginatedResponse,
-  UserProfile,
-  AuthResponse,
-  PublicStats,
-  PublicTrackedReport,
-  SmartBin,
-  CollectionVehicle,
-  SystemNotification,
-  OverviewAnalytics,
+Ward,
+WasteCategory,
+WasteReport,
+ReportStatus,
+PaginatedResponse,
+UserProfile,
+AuthResponse,
+PublicStats,
+PublicTrackedReport,
+SmartBin,
+CollectionVehicle,
+SystemNotification,
+OverviewAnalytics
 } from '@/types';
 
 // -------------------------------------------------------------
@@ -643,66 +639,6 @@ export async function updateReportStatus(
   return apiClient<WasteReport>(`/reports/${id}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ status, reason }),
-  });
-}
-
-export async function getAssignment(id: string): Promise<CollectionAssignment> {
-  return apiClient<CollectionAssignment>(`/assignments/${id}`);
-}
-
-export async function startAssignment(id: string): Promise<CollectionAssignment> {
-  return apiClient<CollectionAssignment>(`/assignments/${id}/start`, {
-    method: 'PATCH',
-  });
-}
-
-export async function completeAssignment(
-  id: string,
-  data: {
-    weight_collected_kg: number;
-    after_photo_url: string;
-    driver_notes?: string;
-  }
-): Promise<CollectionRecord> {
-  return apiClient<CollectionRecord>(`/assignments/${id}/complete`, {
-    method: 'PATCH',
-    body: JSON.stringify(data),
-  });
-}
-
-export async function reportAssignmentIssue(
-  id: string,
-  data: {
-    issue_type: string;
-    reason: string;
-    notes?: string;
-    photo_url?: string;
-  }
-): Promise<{ status: string; message: string; data: any }> {
-  return apiClient<{ status: string; message: string; data: any }>(`/assignments/${id}/issue`, {
-    method: 'POST',
-    body: JSON.stringify(data),
-  });
-}
-
-export async function resumeAssignment(id: string): Promise<{ status: string; message: string; data: any }> {
-  return apiClient<{ status: string; message: string; data: any }>(`/assignments/${id}/resume`, {
-    method: 'POST',
-  });
-}
-
-export async function retryAssignment(
-  id: string,
-  data: {
-    weight_collected_kg?: number;
-    after_photo_url: string;
-    before_photo_url?: string;
-    driver_notes?: string;
-  }
-): Promise<{ status: string; message: string; data: any }> {
-  return apiClient<{ status: string; message: string; data: any }>(`/assignments/${id}/retry`, {
-    method: 'POST',
-    body: JSON.stringify(data),
   });
 }
 

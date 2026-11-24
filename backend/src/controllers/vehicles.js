@@ -1,6 +1,5 @@
 import { query, withTransaction } from '../config/database.js';
 import { calculateDistanceMeters } from '../services/duplicateDetection.js';
-import { getSupervisorWardIds } from '../services/wardAuthorization.js';
 import { isValidUUID } from '../utils/validation.js';
 
 const ALLOWED_VEHICLE_TYPES = new Set(['compactor', 'tipper_truck', 'mini_truck', 'electric_cart']);
@@ -44,36 +43,7 @@ export async function getVehicles(req, res, next) {
     const params = [];
     let paramIdx = 1;
 
-    if (actor.role === 'driver') {
-      conditions.push(`v.assigned_driver_id = $${paramIdx++}`);
-      params.push(actor.id);
-    } else if (actor.role === 'supervisor') {
-      const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
-      if (supervisorWards.length === 0) {
-        return res.status(200).json({
-          status: 'success',
-          data: [],
-          pagination: { page, limit, total: 0, totalPages: 0 },
-        });
-      }
-      if (ward_id) {
-        if (!isValidUUID(ward_id)) {
-          const err = new Error('Invalid ward_id format. Expected a valid UUID.');
-          err.statusCode = 400;
-          return next(err);
-        }
-        if (!supervisorWards.includes(ward_id)) {
-          const err = new Error('Forbidden. You are not authorized for this ward.');
-          err.statusCode = 403;
-          return next(err);
-        }
-        conditions.push(`v.ward_id = $${paramIdx++}`);
-        params.push(ward_id);
-      } else {
-        conditions.push(`(v.ward_id = ANY($${paramIdx++}) OR v.ward_id IS NULL)`);
-        params.push(supervisorWards);
-      }
-    } else if (ward_id) {
+    if (ward_id) {
       if (!isValidUUID(ward_id)) {
         const err = new Error('Invalid ward_id format. Expected a valid UUID.');
         err.statusCode = 400;
@@ -198,20 +168,7 @@ export async function getVehicleById(req, res, next) {
 
     const vehicle = result.rows[0];
 
-    if (actor.role === 'driver' && vehicle.assigned_driver_id !== actor.id) {
-      const err = new Error('Forbidden. You can only view your assigned vehicle.');
-      err.statusCode = 403;
-      return next(err);
-    }
 
-    if (actor.role === 'supervisor' && vehicle.ward_id) {
-      const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
-      if (!supervisorWards.includes(vehicle.ward_id)) {
-        const err = new Error('Forbidden. You are not authorized for this ward.');
-        err.statusCode = 403;
-        return next(err);
-      }
-    }
 
     res.status(200).json({
       status: 'success',
@@ -285,8 +242,8 @@ export async function createVehicle(req, res, next) {
         'SELECT id, role, is_active FROM profiles WHERE id = $1',
         [assigned_driver_id]
       );
-      if (driverCheck.rows.length === 0 || driverCheck.rows[0].role !== 'driver' || !driverCheck.rows[0].is_active) {
-        const err = new Error('assigned_driver_id must refer to an active driver profile.');
+      if (driverCheck.rows.length === 0 || driverCheck.rows[0].role !== 'admin' || !driverCheck.rows[0].is_active) {
+        const err = new Error('assigned_driver_id must refer to an active administrator.');
         err.statusCode = 400;
         return next(err);
       }
@@ -466,16 +423,7 @@ export async function assignVehicleDriver(req, res, next) {
       err.statusCode = 404;
       return next(err);
     }
-    const vehicle = vehicleResult.rows[0];
 
-    if (actor.role === 'supervisor' && vehicle.ward_id) {
-      const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
-      if (!supervisorWards.includes(vehicle.ward_id)) {
-        const err = new Error('Forbidden. You are not authorized for this ward.');
-        err.statusCode = 403;
-        return next(err);
-      }
-    }
 
     const { driver_id } = req.body || {};
 
@@ -497,8 +445,8 @@ export async function assignVehicleDriver(req, res, next) {
         return next(err);
       }
 
-      if (driverCheck.rows[0].role !== 'driver') {
-        const err = new Error('Assigned user must have the driver role.');
+      if (driverCheck.rows[0].role !== 'admin') {
+        const err = new Error('The assigned operator must be an administrator.');
         err.statusCode = 400;
         return next(err);
       }
@@ -571,23 +519,6 @@ export async function getVehicleHistory(req, res, next) {
       err.statusCode = 404;
       return next(err);
     }
-    const vehicle = vehicleResult.rows[0];
-
-    if (actor.role === 'driver' && vehicle.assigned_driver_id !== actor.id) {
-      const err = new Error('Forbidden. You can only view history for your assigned vehicle.');
-      err.statusCode = 403;
-      return next(err);
-    }
-
-    if (actor.role === 'supervisor' && vehicle.ward_id) {
-      const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
-      if (!supervisorWards.includes(vehicle.ward_id)) {
-        const err = new Error('Forbidden. You are not authorized for this ward.');
-        err.statusCode = 403;
-        return next(err);
-      }
-    }
-
     let limit = parseInt(req.query.limit, 10);
     if (isNaN(limit) || limit < 1) limit = 50;
     if (limit > 200) limit = 200;
@@ -709,26 +640,6 @@ export async function updateVehicleLocation(req, res, next) {
         throw err;
       }
 
-      if (actor.role === 'driver') {
-        const driverCheck = await client.query(
-          'SELECT assigned_driver_id FROM collection_vehicles WHERE id = $1',
-          [id]
-        );
-        const assignedDriverId = driverCheck.rows[0]?.assigned_driver_id;
-        if (assignedDriverId && assignedDriverId !== actor.id) {
-          const assignmentCheck = await client.query(
-            `SELECT id FROM collection_assignments
-             WHERE vehicle_id = $1 AND driver_id = $2 AND status = 'in_progress'
-             LIMIT 1`,
-            [id, actor.id]
-          );
-          if (assignmentCheck.rows.length === 0) {
-            const err = new Error('Forbidden. You are not the assigned driver for this vehicle.');
-            err.statusCode = 403;
-            throw err;
-          }
-        }
-      }
 
       // 2. Update current coordinates on collection_vehicles
       const updateResult = await client.query(
@@ -783,17 +694,6 @@ export async function getVehicleLocations(req, res, next) {
     const conditions = [];
     const params = [];
 
-    if (actor.role === 'driver') {
-      conditions.push('assigned_driver_id = $1');
-      params.push(actor.id);
-    } else if (actor.role === 'supervisor') {
-      const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
-      if (supervisorWards.length === 0) {
-        return res.status(200).json({ status: 'success', data: [] });
-      }
-      conditions.push('ward_id = ANY($1)');
-      params.push(supervisorWards);
-    }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const sql = `

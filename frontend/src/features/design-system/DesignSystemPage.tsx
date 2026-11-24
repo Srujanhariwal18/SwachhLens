@@ -1,38 +1,21 @@
-import React, { useState } from 'react';
-import { 
-  Sun, 
-  Moon, 
-  Clock, 
-  ShieldCheck, 
-  UserCheck, 
-  Truck, 
-  CheckSquare, 
-  CheckCircle2, 
-  AlertCircle, 
-  Search,
-  Filter,
-  Download,
-  Plus,
-  ArrowRight,
-  Eye,
-  Trash2,
-  Inbox
+import React,{ useState } from 'react';
+import {
+Sun,
+Moon,Truck,Inbox
 } from 'lucide-react';
 import { Button } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Input';
 import { Select } from '@/shared/ui/Select';
 import { Textarea } from '@/shared/ui/Textarea';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/shared/ui/Card';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
 import { EvidencePhoto } from '@/shared/components/EvidencePhoto';
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/shared/ui/Table';
-import { generateWastePhotoSvg, generateProofPhotoSvg } from '@/lib/placeholders';
+import { Table,TableHeader,TableBody,TableRow,TableHead,TableCell } from '@/shared/ui/Table';
+import { generateWastePhotoSvg,generateProofPhotoSvg } from '@/lib/placeholders';
 
 export const DesignSystemPage: React.FC = () => {
   const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'));
-  const [dialogOpen, setDialogOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const toggleTheme = () => {

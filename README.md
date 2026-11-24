@@ -11,4 +11,4 @@ Open the Vite URL (normally http://localhost:5173). Vite forwards `/api/v1` to t
 
 Check http://localhost:5000/ready to confirm the backend can reach PostgreSQL. Accounts created before local authentication need a password set by an administrator using `backend/bin/set-password.js`.
 
-Citizen reporting, the public feed, and report tracking do not require an account. To try either demo sign-in, set `VITE_USE_MOCK=true` in `frontend/.env.local`, restart Vite, and choose a demo account on the sign-in page. These credentials use browser mock data and provide no access to the real backend.
+Citizen reporting, the public feed, and report tracking do not require an account. To try a demo, open `/sign-in`, choose a demo account, and submit the prefilled credentials. The demo runs in the current browser tab without changing your environment settings or using the real backend. Sign out or choose **Exit demo** to return to the live site.

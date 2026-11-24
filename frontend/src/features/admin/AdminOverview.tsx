@@ -1,38 +1,26 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getReports, getVehicles, exportReportsCsv } from '@/lib/api';
+import { getReports,getVehicles,exportReportsCsv } from '@/lib/api';
 import { StatCard } from '@/shared/components/StatCard';
 import { Button } from '@/shared/ui/Button';
-import { Card, CardHeader, CardTitle } from '@/shared/ui/Card';
+import { Card,CardHeader,CardTitle } from '@/shared/ui/Card';
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  AreaChart,
-  Area,
+XAxis,
+YAxis,
+Tooltip,
+ResponsiveContainer,
+PieChart,
+Pie,
+Cell,
+AreaChart,
+Area
 } from 'recharts';
-import { 
-  BarChart3, 
-  CheckCircle2, 
-  Clock, 
-  Truck, 
-  Users, 
-  MapPin, 
-  Scale,
-  ShieldAlert,
-  Sparkles,
-  ArrowRight,
-  Layers,
-  Download,
-  Cpu,
-  Loader2,
+import {
+BarChart3,
+CheckCircle2,Truck,
+Users,ShieldAlert,
+Sparkles,Download,Loader2
 } from 'lucide-react';
 import { CollectionVehicle } from '@/types';
 
@@ -81,19 +69,7 @@ export const AdminOverview: React.FC = () => {
     { name: 'Rejected', count: statusCounts.rejected, color: '#EF4444' },
   ];
 
-  // 2. Derive Reports by Waste Category
-  const categoryReportMap: Record<string, number> = {};
-  reports.forEach((r) => {
-    const key = r.category_name || 'General Waste';
-    categoryReportMap[key] = (categoryReportMap[key] || 0) + 1;
-  });
-
-  const categoryChartData = Object.entries(categoryReportMap).map(([name, count]) => ({
-    name,
-    count,
-  }));
-
-  // 3. Resolution Rate & Trend
+  // Resolution Rate & Trend
   const trendData = [
     { date: 'Nov 07', resolved: 14, submitted: 18 },
     { date: 'Nov 08', resolved: 19, submitted: 21 },

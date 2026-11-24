@@ -1,32 +1,28 @@
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React,{ useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getWards, getCategories, submitPublicReport, FALLBACK_WASTE_CATEGORIES, FALLBACK_WARDS } from '@/lib/api';
+import { getWards,getCategories,submitPublicReport,FALLBACK_WASTE_CATEGORIES,FALLBACK_WARDS } from '@/lib/api';
 import { Button } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Input';
 import { Textarea } from '@/shared/ui/Textarea';
 import { Card } from '@/shared/ui/Card';
 import { MapView } from '@/shared/components/MapView';
-import { 
-  Camera, 
-  MapPin, 
-  CheckCircle2, 
-  ArrowRight, 
-  ArrowLeft, 
-  Upload, 
-  Sparkles, 
-  BellRing, 
-  Copy, 
-  Check,
-  ShieldCheck, 
-  AlertTriangle, 
-  Loader2,
-  Trash2,
-  Clock,
-  Navigation,
-  Compass,
-  FileText,
-  AlertCircle
+import {
+Camera,
+MapPin,
+CheckCircle2,
+ArrowRight,
+ArrowLeft,
+Upload,
+Sparkles,
+BellRing,
+Copy,
+Check,
+ShieldCheck,
+AlertTriangle,
+Loader2,
+Trash2,Navigation,
+Compass
 } from 'lucide-react';
 
 export const PublicReportWizard: React.FC = () => {
@@ -59,8 +55,8 @@ export const PublicReportWizard: React.FC = () => {
   const [isCopied, setIsCopied] = useState<boolean>(false);
 
   // Queries with reliable fallback data
-  const { data: wards = [], isLoading: isWardsLoading } = useQuery({ queryKey: ['wards'], queryFn: getWards });
-  const { data: categories = [], isLoading: isCategoriesLoading } = useQuery({ queryKey: ['categories'], queryFn: getCategories });
+  const { data: wards = [] } = useQuery({ queryKey: ['wards'], queryFn: getWards });
+  const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: getCategories });
 
   const availableCategories = categories && categories.length > 0 ? categories : FALLBACK_WASTE_CATEGORIES;
   const availableWards = wards && wards.length > 0 ? wards : FALLBACK_WARDS;

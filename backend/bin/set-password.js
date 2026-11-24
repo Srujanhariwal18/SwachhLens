@@ -2,13 +2,13 @@
 // node bin/set-password.js existing-account@example.com
 import 'dotenv/config';
 import { randomBytes, scryptSync } from 'node:crypto';
-import pg from 'pg';
+import { createPool } from '../src/config/database.js';
 const email = process.argv[2]?.trim().toLowerCase();
 const password = process.env.LOCAL_AUTH_PASSWORD;
 if (!email || !password || password.length < 8 || password.length > 128) {
   throw new Error('Supply an existing account email and LOCAL_AUTH_PASSWORD (8–128 characters).');
 }
-const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const pool = createPool();
 try {
   const salt = randomBytes(16).toString('hex');
   const hash = `${salt}:${scryptSync(password, salt, 64).toString('hex')}`;

@@ -1,32 +1,20 @@
-import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React,{ useState,useEffect,useMemo,lazy,Suspense } from 'react';
+import { Link,useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getCategories, getPublicStats, getPublicReportsFeed } from '@/lib/api';
+import { getCategories,getPublicStats,getPublicReportsFeed } from '@/lib/api';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { MapMarker } from '@/shared/components/MapView';
 import { Button } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Input';
-import { 
-  Camera, 
-  ArrowRight, 
-  CheckCircle2, 
-  Clock, 
-  ShieldCheck, 
-  Truck, 
-  Scale, 
-  Search, 
-  MapPin, 
-  Phone, 
-  HelpCircle, 
-  FileText,
-  AlertCircle,
-  ExternalLink,
-  ChevronRight,
-  Filter,
-  Info,
-  Check
+import {
+Camera,
+ArrowRight,
+CheckCircle2,
+Clock,
+ShieldCheck,
+Truck,Search,
+MapPin,ChevronRight,Check
 } from 'lucide-react';
-import { WasteCategory } from '@/types';
 
 // Lazy-load MapView to optimize LCP and initial bundle delivery
 const MapView = lazy(() =>
@@ -137,7 +125,6 @@ export const LandingPage: React.FC = () => {
   };
 
   const resolvedCount = (publicStats?.resolved_reports_count || (publicStats as any)?.resolved_reports) || 1248;
-  const inProgressCount = (publicStats?.in_progress_count || (publicStats as any)?.in_progress_reports) || 16;
   const cleanRate = (publicStats?.clean_rate_percent || (publicStats as any)?.clean_rate_percentage) || 94.2;
 
   return (

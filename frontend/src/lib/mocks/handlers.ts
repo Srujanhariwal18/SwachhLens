@@ -148,6 +148,9 @@ export const handlers = [
 
   http.post('/api/v1/auth/sign-out', () => HttpResponse.json({ status: 'success' })),
 
+  http.get('/api/v1/notifications', () => HttpResponse.json({ status: 'success', data: [] })),
+  http.get('/api/v1/vehicles', () => HttpResponse.json({ status: 'success', data: [] })),
+
   http.post('/api/v1/auth/forgot-password', async ({ request }) => {
     await networkDelay();
     const body = (await request.json()) as any;
@@ -220,7 +223,7 @@ export const handlers = [
   }),
 
   // -------------------------------------------------------------
-  // Waste Reports Endpoints (Citizen / Supervisor / Admin)
+  // Waste reports
   // -------------------------------------------------------------
   http.get('/api/v1/reports', async ({ request }) => {
     await networkDelay();
@@ -317,246 +320,8 @@ export const handlers = [
     }
   }),
 
-  // Dispatch action: Verified -> Assigned (with driver selection)
-  http.post('/api/v1/assignments', async ({ request }) => {
-    await networkDelay();
-    try {
-      const body = (await request.json()) as any;
-      if (!body.report_id || !body.driver_id) {
-        return HttpResponse.json(
-          { status: 'error', message: 'report_id and driver_id are required for dispatch.' },
-          { status: 400 }
-        );
-      }
-
-      const result = MockDB.dispatchReport(
-        body.report_id,
-        body.driver_id,
-        body.scheduled_date,
-        body.notes
-      );
-
-      return HttpResponse.json({
-        status: 'success',
-        data: result,
-      });
-    } catch (err: any) {
-      return HttpResponse.json(
-        { status: 'error', message: err.message || 'Dispatch failed' },
-        { status: 400 }
-      );
-    }
-  }),
-
-  // -------------------------------------------------------------
-  // Driver Dashboard & Route APIs
-  // -------------------------------------------------------------
-  http.get('/api/v1/driver/dashboard', async ({ request }) => {
-    await networkDelay();
-    const url = new URL(request.url);
-    const driverId = url.searchParams.get('driverId') || '0ebceab7-63da-40d1-a3ee-d72e3b7c07d3'; // Default to Ravi Kumar in demo
-
-    const data = MockDB.getDriverDashboard(driverId);
-    return HttpResponse.json({
-      status: 'success',
-      data,
-    });
-  }),
-
-  http.get('/api/v1/driver/assignments/:id', async ({ params, request }) => {
-    await networkDelay();
-    const url = new URL(request.url);
-    const driverId = url.searchParams.get('driverId') || undefined;
-
-    try {
-      const asg = MockDB.getDriverAssignmentById(params.id as string, driverId);
-      if (!asg) {
-        return HttpResponse.json(
-          { status: 'error', message: `Assignment ${params.id} not found` },
-          { status: 404 }
-        );
-      }
-      return HttpResponse.json({
-        status: 'success',
-        data: asg,
-      });
-    } catch (err: any) {
-      return HttpResponse.json(
-        { status: 'error', message: err.message },
-        { status: 403 }
-      );
-    }
-  }),
-
-  // Driver starts collection stop
-  http.patch('/api/v1/assignments/:id/start', async ({ params, request }) => {
-    await networkDelay();
-    try {
-      const body = (await request.json()) as any;
-      const driverId = body.driver_id || '0ebceab7-63da-40d1-a3ee-d72e3b7c07d3';
-      const updated = MockDB.startAssignment(params.id as string, driverId);
-      return HttpResponse.json({
-        status: 'success',
-        data: updated,
-      });
-    } catch (err: any) {
-      return HttpResponse.json(
-        { status: 'error', message: err.message },
-        { status: 400 }
-      );
-    }
-  }),
-
-  // Driver submits proof of collection (transitions assignment to completed, report stays in_progress)
-  http.patch('/api/v1/assignments/:id/complete', async ({ params, request }) => {
-    await networkDelay();
-    try {
-      const body = (await request.json()) as any;
-      const driverId = body.driver_id || '0ebceab7-63da-40d1-a3ee-d72e3b7c07d3';
-      const result = MockDB.completeAssignment(params.id as string, driverId, {
-        after_photo_url: body.after_photo_url,
-        notes: body.notes,
-        collected_weight_kg: body.collected_weight_kg ? Number(body.collected_weight_kg) : undefined,
-      });
-      return HttpResponse.json({
-        status: 'success',
-        data: result,
-      });
-    } catch (err: any) {
-      return HttpResponse.json(
-        { status: 'error', message: err.message },
-        { status: 400 }
-      );
-    }
-  }),
-
-  // -------------------------------------------------------------
-  // Supervisor Verification APIs (Ward Scoped)
-  // -------------------------------------------------------------
-  http.get('/api/v1/verification/pending', async ({ request }) => {
-    await networkDelay();
-    const url = new URL(request.url);
-    const wardIds = url.searchParams.getAll('ward_id');
-
-    const pending = MockDB.getPendingVerifications(wardIds.length > 0 ? wardIds : undefined);
-    return HttpResponse.json({
-      status: 'success',
-      data: pending,
-    });
-  }),
-
-  http.patch('/api/v1/verification/:id/approve', async ({ params, request }) => {
-    await networkDelay();
-    try {
-      const body = (await request.json().catch(() => ({}))) as any;
-      const approved = MockDB.approveVerification(params.id as string, body?.notes);
-      return HttpResponse.json({
-        status: 'success',
-        data: approved,
-      });
-    } catch (err: any) {
-      return HttpResponse.json(
-        { status: 'error', message: err.message },
-        { status: 400 }
-      );
-    }
-  }),
-
-  http.patch('/api/v1/verification/:id/reject', async ({ params, request }) => {
-    await networkDelay();
-    try {
-      const body = (await request.json()) as any;
-      if (!body.rejection_reason) {
-        return HttpResponse.json(
-          { status: 'error', message: 'Mandatory rejection reason required.' },
-          { status: 400 }
-        );
-      }
-      const rejected = MockDB.rejectVerification(params.id as string, body.rejection_reason);
-      return HttpResponse.json({
-        status: 'success',
-        data: rejected,
-      });
-    } catch (err: any) {
-      return HttpResponse.json(
-        { status: 'error', message: err.message },
-        { status: 400 }
-      );
-    }
-  }),
-
-  // -------------------------------------------------------------
-  // Admin Endpoints
-  // -------------------------------------------------------------
-  // Read-only workers list
-  http.get('/api/v1/admin/workers', async () => {
-    await networkDelay();
-    return HttpResponse.json({
-      status: 'success',
-      data: MockDB.getWorkers(),
-    });
-  }),
-
-  // Supervisor ward assignments
-  http.get('/api/v1/admin/supervisors/:id/wards', async ({ params }) => {
-    await networkDelay();
-    const wards = MockDB.getSupervisorWards(params.id as string);
-    return HttpResponse.json({
-      status: 'success',
-      data: wards,
-    });
-  }),
-
-  http.post('/api/v1/admin/supervisors/:id/wards', async ({ params, request }) => {
-    await networkDelay();
-    try {
-      const body = (await request.json()) as any;
-      if (!body.ward_id) {
-        return HttpResponse.json(
-          { status: 'error', message: 'ward_id is required' },
-          { status: 400 }
-        );
-      }
-      const created = MockDB.assignWardToSupervisor(params.id as string, body.ward_id, body.reason);
-      return HttpResponse.json({
-        status: 'success',
-        data: created,
-      });
-    } catch (err: any) {
-      return HttpResponse.json(
-        { status: 'error', message: err.message },
-        { status: 400 }
-      );
-    }
-  }),
-
-  http.delete('/api/v1/admin/supervisors/:id/wards/:wardId', async ({ params }) => {
-    await networkDelay();
-    try {
-      MockDB.removeWardFromSupervisor(params.id as string, params.wardId as string);
-      return HttpResponse.json({
-        status: 'success',
-        data: { removed: true },
-      });
-    } catch (err: any) {
-      return HttpResponse.json(
-        { status: 'error', message: err.message },
-        { status: 400 }
-      );
-    }
-  }),
-
-  // Supervisor audit history
-  http.get('/api/v1/admin/audit/supervisors', async () => {
-    await networkDelay();
-    return HttpResponse.json({
-      status: 'success',
-      data: MockDB.getSupervisorAssignmentAudit(),
-    });
-  }),
-
   // CSV Export endpoint
-  http.get('/api/v1/reports/export/csv', async ({ request }) => {
+  http.get('/api/v1/reports/export/csv', async () => {
     await networkDelay();
     const reports = MockDB.getReports();
     const headers = [

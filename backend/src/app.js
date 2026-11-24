@@ -1,9 +1,6 @@
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
-import path from 'node:path';
-import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { extractAuth } from './middlewares/auth.js';
 import { createRateLimiter } from './middlewares/rateLimiter.js';
 import wardsRouter from './routes/wards.js';
@@ -24,7 +21,6 @@ import metricsRouter from './routes/metrics.js';
 import authRouter from './routes/auth.js';
 import publicRouter from './routes/public.js';
 import usersRouter from './routes/users.js';
-import webhooksRouter from './routes/webhooks.js';
 
 const app = express();
 
@@ -56,9 +52,6 @@ const allowedOrigins =
 const baseAllowedHeaders = [
   'Content-Type',
   'Authorization',
-  'svix-id',
-  'svix-timestamp',
-  'svix-signature',
 ];
 
 if (process.env.NODE_ENV === 'test') {
@@ -100,16 +93,7 @@ app.use(
   })
 );
 
-// JSON body parser with reasonable size limit
-// JSON body parser with reasonable size limit, preserving raw body for webhook verification
-app.use(
-  express.json({
-    limit: '1mb',
-    verify: (req, res, buf) => {
-      req.rawBody = buf.toString('utf8');
-    },
-  })
-);
+app.use(express.json({ limit: '1mb' }));
 
 // Authentication context extraction middleware
 app.use(extractAuth);
@@ -163,22 +147,6 @@ const apiLimiter = createRateLimiter({
   message: 'Too many requests to API. Please slow down.',
 });
 
-// Stricter rate limiter for report creation and public mutations (30 req/min)
-const _reportMutationLimiter = createRateLimiter({
-  windowMs: 60000,
-  max: 30,
-  keyPrefix: 'rep_post',
-  message: 'Too many reports submitted. Please wait before submitting more.',
-});
-
-// Stricter rate limiter for webhooks (120 req/min)
-const webhookLimiter = createRateLimiter({
-  windowMs: 60000,
-  max: 120,
-  keyPrefix: 'webhook',
-  message: 'Too many webhook requests.',
-});
-
 // Enforce Cache-Control: no-store on sensitive authenticated API routes
 app.use('/api/v1', (req, res, next) => {
   // Allow caching only on GET for public reference data
@@ -209,7 +177,6 @@ app.use('/api/v1/bins', binsRouter);
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/public', publicRouter);
 app.use('/api/v1/users', usersRouter);
-app.use('/api/v1/webhooks', webhookLimiter, webhooksRouter);
 
 // 404 Not Found handler for unmatched routes
 app.use((req, res) => {

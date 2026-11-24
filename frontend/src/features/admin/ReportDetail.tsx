@@ -1,32 +1,27 @@
 import React from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams,useNavigate,Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getReport } from '@/lib/api';
-import { useAuth } from '@/features/auth/AuthProvider';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { StatusTimeline } from '@/shared/components/StatusTimeline';
 import { MapView } from '@/shared/components/MapView';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { formatDate } from '@/lib/utils';
-import { generateWastePhotoSvg, generateProofPhotoSvg } from '@/lib/placeholders';
-import { 
-  ArrowLeft, 
-  MapPin, 
-  Truck, 
-  AlertTriangle, 
-  CheckCircle2, 
-  ExternalLink,
-  Clock,
-  ShieldCheck,
-  Send,
-  Loader2
+import { generateWastePhotoSvg,generateProofPhotoSvg } from '@/lib/placeholders';
+import {
+ArrowLeft,
+MapPin,
+Truck,
+AlertTriangle,
+CheckCircle2,
+ExternalLink,Send,
+Loader2
 } from 'lucide-react';
 
 export const ReportDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { role } = useAuth();
 
   const handleBack = () => {
     if (window.history.length > 2) {

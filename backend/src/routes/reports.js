@@ -29,14 +29,6 @@ const reportMutationLimiter = createRateLimiter({
   message: 'Too many reports submitted. Please wait before submitting more.',
 });
 
-// Stricter rate limiter on auth profile sync (20 req/min)
-const authSyncLimiter = createRateLimiter({
-  windowMs: 60000,
-  max: 20,
-  keyPrefix: 'auth_sync',
-  message: 'Too many profile sync attempts. Please slow down.',
-});
-
 // Centralized authentication on all standard report endpoints
 router.use(requireAuth);
 

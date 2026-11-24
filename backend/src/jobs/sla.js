@@ -73,21 +73,10 @@ export async function processSlaBreaches(db = { query, withTransaction }) {
           [report.id, report.status]
         );
 
-        // 3. Notify ward supervisors
-        let supervisorIds = [];
-        if (report.ward_id) {
-          const supResult = await client.query(
-            `SELECT supervisor_id FROM supervisor_ward_assignments WHERE ward_id = $1
-             UNION
-             SELECT id FROM profiles WHERE role = 'supervisor' AND ward_id = $1 AND is_active = TRUE`,
-            [report.ward_id]
-          );
-          supervisorIds = supResult.rows.map((r) => r.supervisor_id || r.id);
-        }
-
-        for (const supervisorId of supervisorIds) {
+        const admins = await client.query("SELECT id FROM profiles WHERE role = 'admin' AND is_active = TRUE");
+        for (const admin of admins.rows) {
           await createNotification(client, {
-            recipient_id: supervisorId,
+            recipient_id: admin.id,
             title: `SLA Breach: Report #${report.report_number}`,
             message: `Report ${report.report_number} has breached its SLA deadline and has been automatically escalated.`,
             type: 'system',
@@ -133,7 +122,7 @@ export async function detectStaleGps(db = { query, withTransaction }) {
   const result = await selectQuery(`
     SELECT
       v.id,
-      v.registration_number,
+      v.vehicle_number,
       v.ward_id,
       v.assigned_driver_id,
       v.current_latitude,
@@ -178,29 +167,18 @@ export async function detectStaleGps(db = { query, withTransaction }) {
           [
             vehicle.id,
             vehicle.assigned_driver_id || null,
-            `Vehicle ${vehicle.registration_number} is on_route but has not updated GPS in over 10 minutes.`,
+            `Vehicle ${vehicle.vehicle_number} is on_route but has not updated GPS in over 10 minutes.`,
             vehicle.current_latitude || null,
             vehicle.current_longitude || null,
           ]
         );
 
-        // Notify ward supervisors
-        let supervisorIds = [];
-        if (vehicle.ward_id) {
-          const supResult = await client.query(
-            `SELECT supervisor_id FROM supervisor_ward_assignments WHERE ward_id = $1
-             UNION
-             SELECT id FROM profiles WHERE role = 'supervisor' AND ward_id = $1 AND is_active = TRUE`,
-            [vehicle.ward_id]
-          );
-          supervisorIds = supResult.rows.map((r) => r.supervisor_id || r.id);
-        }
-
-        for (const supervisorId of supervisorIds) {
+        const admins = await client.query("SELECT id FROM profiles WHERE role = 'admin' AND is_active = TRUE");
+        for (const admin of admins.rows) {
           await createNotification(client, {
-            recipient_id: supervisorId,
-            title: `Stale GPS Alert: ${vehicle.registration_number}`,
-            message: `Vehicle ${vehicle.registration_number} is on_route with stale GPS signal (>10 mins).`,
+            recipient_id: admin.id,
+            title: `Stale GPS Alert: ${vehicle.vehicle_number}`,
+            message: `Vehicle ${vehicle.vehicle_number} is on_route with stale GPS signal (>10 mins).`,
             type: 'system',
             entity_type: 'collection_vehicle',
             entity_id: vehicle.id,

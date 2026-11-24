@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto';
 import { query, withTransaction } from '../config/database.js';
-import { getSupervisorWardIds } from '../services/wardAuthorization.js';
 import { createNotification } from '../services/notifications.js';
 import { isValidUUID, isValidPhotoUrl } from '../utils/validation.js';
 
@@ -185,8 +184,8 @@ export async function createAssignment(req, res, next) {
         throw err;
       }
 
-      if (driverProfile.role !== 'driver') {
-        const err = new Error('The specified profile does not have the driver role.');
+      if (driverProfile.role !== 'admin') {
+        const err = new Error('The assigned operator must be an administrator.');
         err.statusCode = 400;
         throw err;
       }
@@ -489,21 +488,6 @@ export async function getAssignments(req, res, next) {
     let paramIdx = 1;
 
     // Role-based scoping
-    if (actor.role === 'driver') {
-      conditions.push(`a.driver_id = $${paramIdx++}`);
-      params.push(actor.id);
-    } else if (actor.role === 'supervisor') {
-      const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
-      if (supervisorWards.length === 0) {
-        return res.status(200).json({
-          status: 'success',
-          data: [],
-          pagination: { page, limit, total: 0, totalPages: 0 },
-        });
-      }
-      conditions.push(`COALESCE(r.ward_id, b.ward_id) = ANY($${paramIdx++})`);
-      params.push(supervisorWards);
-    }
 
     if (status) {
       const normalizedStatus = status.trim().toLowerCase();
@@ -643,7 +627,7 @@ export async function getAssignments(req, res, next) {
     const totalPages = Math.ceil(total / limit);
 
     // Exclude driver_phone for non-staff
-    const isNonStaff = actor.role === 'citizen' || actor.role === 'driver';
+    const isNonStaff = actor.role === 'citizen';
     const rows = dataResult.rows.map((r) => {
       const copy = { ...r };
       if (isNonStaff) {
@@ -760,20 +744,7 @@ export async function getAssignmentById(req, res, next) {
     const assignment = result.rows[0];
 
     // Authorization checks
-    if (actor.role === 'driver' && assignment.driver_id !== actor.id) {
-      const err = new Error('Forbidden. You can only view assignments assigned to you.');
-      err.statusCode = 403;
-      return next(err);
-    }
 
-    if (actor.role === 'supervisor' && assignment.ward_id && actor.id !== assignment.assigned_by) {
-      const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
-      if (!supervisorWards.includes(assignment.ward_id)) {
-        const err = new Error('Forbidden. You are not authorized for this ward.');
-        err.statusCode = 403;
-        return next(err);
-      }
-    }
 
     const isApproved = assignment.verification_status === 'approved' || assignment.report_status === 'resolved';
     const isRejected = !isApproved && assignment.verification_status === 'rejected';
@@ -803,7 +774,7 @@ export async function getAssignmentById(req, res, next) {
         supervisor_notes: assignment.supervisor_notes,
       } : null,
     };
-    if (actor.role === 'citizen' || actor.role === 'driver') {
+    if (actor.role === 'citizen') {
       delete responseData.driver_phone;
     }
 
@@ -861,7 +832,7 @@ export async function startAssignment(req, res, next) {
       }
 
       const isAssignedDriver = actor.id === assignment.driver_id;
-      let isStaff = actor.role === 'supervisor' || actor.role === 'admin';
+      let isStaff = actor.role === 'admin';
 
       if (!isAssignedDriver) {
         const profileResult = await client.query(
@@ -870,7 +841,7 @@ export async function startAssignment(req, res, next) {
         );
         if (profileResult.rows.length > 0 && profileResult.rows[0].is_active) {
           const role = profileResult.rows[0].role;
-          isStaff = role === 'supervisor' || role === 'admin';
+          isStaff = role === 'admin';
         } else {
           isStaff = false;
         }
@@ -1120,7 +1091,7 @@ export async function completeAssignment(req, res, next) {
       }
 
       const isAssignedDriver = actor.id === assignment.driver_id;
-      let isStaff = actor.role === 'supervisor' || actor.role === 'admin';
+      let isStaff = actor.role === 'admin';
 
       if (!isAssignedDriver) {
         const profileResult = await client.query(
@@ -1129,7 +1100,7 @@ export async function completeAssignment(req, res, next) {
         );
         if (profileResult.rows.length > 0 && profileResult.rows[0].is_active) {
           const role = profileResult.rows[0].role;
-          isStaff = role === 'supervisor' || role === 'admin';
+          isStaff = role === 'admin';
         } else {
           isStaff = false;
         }
@@ -1222,31 +1193,16 @@ export async function completeAssignment(req, res, next) {
 
       const completedAssignment = updateResult.rows[0];
 
-      // Notify ward supervisors of pending verification
-      let targetWard = null;
-      if (assignment.report_id) {
-        const rCheck = await client.query('SELECT ward_id FROM waste_reports WHERE id = $1', [assignment.report_id]);
-        targetWard = rCheck.rows[0]?.ward_id;
-      } else if (assignment.bin_id) {
-        const bCheck = await client.query('SELECT ward_id FROM bins WHERE id = $1', [assignment.bin_id]);
-        targetWard = bCheck.rows[0]?.ward_id;
-      }
-
-      if (targetWard) {
-        const sups = await client.query(
-          'SELECT supervisor_id FROM supervisor_ward_assignments WHERE ward_id = $1',
-          [targetWard]
-        );
-        for (const s of sups.rows) {
-          await createNotification(client, {
-            recipient_id: s.supervisor_id,
-            title: 'Collection Verification Required',
-            message: `Assignment ${assignment.assignment_code} completed by driver. Verification pending.`,
-            type: 'verification_required',
-            entity_type: 'collection_record',
-            entity_id: record.id,
-          });
-        }
+      const admins = await client.query("SELECT id FROM profiles WHERE role = 'admin' AND is_active = TRUE");
+      for (const admin of admins.rows) {
+        await createNotification(client, {
+          recipient_id: admin.id,
+          title: 'Collection Verification Required',
+          message: `Assignment ${assignment.assignment_code} completed. Verification pending.`,
+          type: 'verification_required',
+          entity_type: 'collection_record',
+          entity_id: record.id,
+        });
       }
 
       return {
@@ -1338,25 +1294,6 @@ export async function cancelAssignment(req, res, next) {
         );
         err.statusCode = 409;
         throw err;
-      }
-
-      // Ward check for supervisor
-      let targetWard = null;
-      if (assignment.report_id) {
-        const rRes = await client.query('SELECT ward_id FROM waste_reports WHERE id = $1', [assignment.report_id]);
-        targetWard = rRes.rows[0]?.ward_id;
-      } else if (assignment.bin_id) {
-        const bRes = await client.query('SELECT ward_id FROM bins WHERE id = $1', [assignment.bin_id]);
-        targetWard = bRes.rows[0]?.ward_id;
-      }
-
-      if (dbActor.role === 'supervisor' && targetWard) {
-        const supervisorWards = await getSupervisorWardIds(client, actor.id);
-        if (supervisorWards && !supervisorWards.includes(targetWard)) {
-          const err = new Error('Forbidden. You are not authorized for this ward.');
-          err.statusCode = 403;
-          throw err;
-        }
       }
 
       // Cancel assignment
@@ -1502,14 +1439,6 @@ export async function reassignAssignment(req, res, next) {
         targetWard = bRes.rows[0]?.ward_id;
       }
 
-      if (dbActor.role === 'supervisor' && targetWard) {
-        const supervisorWards = await getSupervisorWardIds(client, actor.id);
-        if (supervisorWards && !supervisorWards.includes(targetWard)) {
-          const err = new Error('Forbidden. You are not authorized for this ward.');
-          err.statusCode = 403;
-          throw err;
-        }
-      }
 
       const newDriverId = driver_id || assignment.driver_id;
       const newVehicleId = vehicle_id || assignment.vehicle_id;
@@ -1519,8 +1448,8 @@ export async function reassignAssignment(req, res, next) {
           'SELECT id, role, is_active, ward_id FROM profiles WHERE id = $1',
           [driver_id]
         );
-        if (driverCheck.rows.length === 0 || !driverCheck.rows[0].is_active || driverCheck.rows[0].role !== 'driver') {
-          const err = new Error('Specified driver profile is invalid or inactive.');
+        if (driverCheck.rows.length === 0 || !driverCheck.rows[0].is_active || driverCheck.rows[0].role !== 'admin') {
+          const err = new Error('The assigned operator must be an active administrator.');
           err.statusCode = 400;
           throw err;
         }
@@ -1637,11 +1566,6 @@ export async function reportAssignmentIssue(req, res, next) {
       const assignment = asnResult.rows[0];
 
       // 2. Authorization: driver assigned or supervisor/admin
-      if (actor.role === 'driver' && actor.id !== assignment.driver_id) {
-        const err = new Error('Forbidden. You can only report issues on assignments assigned to you.');
-        err.statusCode = 403;
-        throw err;
-      }
 
       if (!['assigned', 'in_progress'].includes(assignment.status)) {
         const err = new Error(`Cannot report issue on assignment with status '${assignment.status}'. Only assigned or in-progress assignments can report blockers.`);
@@ -1768,11 +1692,6 @@ export async function resumeAssignment(req, res, next) {
 
       if (actor.role === 'citizen' || actor.is_active === false) {
         const err = new Error('Forbidden. You are not authorized to resume this assignment.');
-        err.statusCode = 403;
-        throw err;
-      }
-      if (actor.role === 'driver' && actor.id !== assignment.driver_id) {
-        const err = new Error('Forbidden. You are not authorized to resume an assignment assigned to another driver.');
         err.statusCode = 403;
         throw err;
       }
@@ -1944,11 +1863,6 @@ export async function retryAssignment(req, res, next) {
 
       if (actor.role === 'citizen' || actor.is_active === false) {
         const err = new Error('Forbidden. You are not authorized to retry this assignment.');
-        err.statusCode = 403;
-        throw err;
-      }
-      if (actor.role === 'driver' && actor.id !== assignment.driver_id) {
-        const err = new Error('Forbidden. You are not authorized to retry an assignment assigned to another driver.');
         err.statusCode = 403;
         throw err;
       }

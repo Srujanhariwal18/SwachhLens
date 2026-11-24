@@ -1,7 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { query, withTransaction } from '../config/database.js';
 import { createNotification } from '../services/notifications.js';
-import { getSupervisorWardIds } from '../services/wardAuthorization.js';
 import { findNearbyActiveReports } from '../services/duplicateDetection.js';
 import { getAdminEmails } from '../config/admin.js';
 
@@ -100,7 +99,7 @@ export async function createReport(req, res, next) {
       if (existing.rows.length > 0) {
         if (existing.rows[0].reporter_id === reporterId) {
           const row = { ...existing.rows[0] };
-          if (req.user?.role === 'citizen' || req.user?.role === 'driver') {
+          if (req.user?.role === 'citizen') {
             delete row.reporter_id;
           }
           return res.status(200).json({
@@ -355,7 +354,7 @@ export async function createReport(req, res, next) {
     });
 
     const responseData = { ...createdReport };
-    if (req.user?.role === 'citizen' || req.user?.role === 'driver') {
+    if (req.user?.role === 'citizen') {
       delete responseData.reporter_id;
     }
 
@@ -378,7 +377,7 @@ export async function createReport(req, res, next) {
         if (existing.rows.length > 0) {
           if (existing.rows[0].reporter_id === req.user?.id) {
             const data = { ...existing.rows[0] };
-            if (req.user?.role === 'citizen' || req.user?.role === 'driver') {
+            if (req.user?.role === 'citizen') {
               delete data.reporter_id;
             }
             return res.status(200).json({ status: 'success', data });
@@ -590,7 +589,7 @@ export async function getReports(req, res, next) {
     const totalPages = Math.ceil(total / limit);
 
     // Scrub reporter_id for non-staff
-    const isNonStaff = actor.role === 'citizen' || actor.role === 'driver';
+    const isNonStaff = actor.role === 'citizen';
     const rows = dataResult.rows.map((row) => {
       const copy = { ...row };
       if (isNonStaff) {
@@ -706,27 +705,10 @@ export async function getReportById(req, res, next) {
         err.statusCode = 403;
         return next(err);
       }
-    } else if (actor && actor.role === 'driver') {
-      const assignmentCheck = await query(
-        'SELECT id FROM collection_assignments WHERE report_id = $1 AND driver_id = $2',
-        [id, actor.id]
-      );
-      if (assignmentCheck.rows.length === 0) {
-        const err = new Error('Forbidden. You can only view reports assigned to you.');
-        err.statusCode = 403;
-        return next(err);
-      }
-    } else if (actor && actor.role === 'supervisor') {
-      const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
-      if (!supervisorWards.includes(report.ward_id)) {
-        const err = new Error('Forbidden. You are not authorized for this ward.');
-        err.statusCode = 403;
-        return next(err);
-      }
     }
 
     const responseData = { ...report };
-    if (!actor || actor.role === 'citizen' || actor.role === 'driver') {
+    if (!actor || actor.role === 'citizen') {
       delete responseData.reporter_id;
     }
 
@@ -765,7 +747,7 @@ export async function updateReportStatus(req, res, next) {
     }
 
     const currentDbRole = profileCheck.rows[0].role;
-    if (!['supervisor', 'admin'].includes(currentDbRole)) {
+    if (currentDbRole !== 'admin') {
       const err = new Error('Forbidden. Requires supervisor or admin permissions.');
       err.statusCode = 403;
       return next(err);
@@ -821,14 +803,6 @@ export async function updateReportStatus(req, res, next) {
       const currentReport = selectResult.rows[0];
 
       // Ward scoping for supervisors
-      if (currentDbRole === 'supervisor') {
-        const supervisorWards = await getSupervisorWardIds(client, actorId);
-        if (!supervisorWards.includes(currentReport.ward_id)) {
-          const err = new Error('Forbidden. You are not authorized for this ward.');
-          err.statusCode = 403;
-          throw err;
-        }
-      }
 
       const currentStatus = currentReport.status;
       const allowedNextStatuses = ALLOWED_STATUS_TRANSITIONS[currentStatus];
@@ -1177,13 +1151,6 @@ export async function reopenReport(req, res, next) {
           err.statusCode = 403;
           throw err;
         }
-      } else if (actor.role === 'supervisor') {
-        const supervisorWards = await getSupervisorWardIds(client, actor.id);
-        if (!supervisorWards.includes(report.ward_id)) {
-          const err = new Error('Forbidden. You are not authorized for this ward.');
-          err.statusCode = 403;
-          throw err;
-        }
       } else if (actor.role !== 'admin') {
         const err = new Error('Forbidden. You do not have permission to reopen this report.');
         err.statusCode = 403;
@@ -1279,14 +1246,6 @@ export async function escalateReport(req, res, next) {
 
       const report = selectResult.rows[0];
 
-      if (actor.role === 'supervisor') {
-        const supervisorWards = await getSupervisorWardIds(client, actor.id);
-        if (!supervisorWards.includes(report.ward_id)) {
-          const err = new Error('Forbidden. You are not authorized for this ward.');
-          err.statusCode = 403;
-          throw err;
-        }
-      }
 
       const updateResult = await client.query(
         `UPDATE waste_reports
@@ -1362,14 +1321,6 @@ export async function updateReportPriority(req, res, next) {
 
       const report = selectResult.rows[0];
 
-      if (actor.role === 'supervisor') {
-        const supervisorWards = await getSupervisorWardIds(client, actor.id);
-        if (!supervisorWards.includes(report.ward_id)) {
-          const err = new Error('Forbidden. You are not authorized for this ward.');
-          err.statusCode = 403;
-          throw err;
-        }
-      }
 
       const slaHours = normalizedPriority === 'urgent' ? 12 : (normalizedPriority === 'high' ? 24 : (normalizedPriority === 'medium' ? 48 : 72));
       const slaDeadline = new Date(new Date(report.created_at).getTime() + slaHours * 3600 * 1000).toISOString();
@@ -1443,7 +1394,7 @@ export async function checkDuplicateReport(req, res, next) {
       radiusMeters: Math.min(Math.max(parseInt(radius_meters, 10) || 50, 10), 500),
     });
 
-    const isNonStaff = actor.role === 'citizen' || actor.role === 'driver';
+    const isNonStaff = actor.role === 'citizen';
     const outputReports = isNonStaff
       ? duplicates.map((d) => ({
           report_number: d.report_number,
@@ -1482,19 +1433,6 @@ export async function getEscalatedReports(req, res, next) {
       return next(err);
     }
 
-    let scopedWardIds = null;
-    if (actor.role === 'supervisor') {
-      scopedWardIds = await getSupervisorWardIds({ query }, actor.id);
-      if (scopedWardIds.length === 0) {
-        return res.status(200).json({
-          status: 'success',
-          data: {
-            count: 0,
-            escalated_reports: [],
-          },
-        });
-      }
-    }
 
     let sql = `
       SELECT
@@ -1524,10 +1462,6 @@ export async function getEscalatedReports(req, res, next) {
     `;
     const params = [];
 
-    if (scopedWardIds) {
-      sql += ' AND wr.ward_id = ANY($1)';
-      params.push(scopedWardIds);
-    }
 
     sql += ' ORDER BY wr.sla_deadline ASC NULLS LAST, wr.created_at ASC LIMIT 100';
 
@@ -1581,23 +1515,6 @@ export async function getReportHistory(req, res, next) {
     if (actor.role === 'citizen') {
       if (report.reporter_id !== actor.id) {
         const err = new Error('Forbidden. You can only view history for your own reports.');
-        err.statusCode = 403;
-        return next(err);
-      }
-    } else if (actor.role === 'driver') {
-      const assignmentCheck = await query(
-        'SELECT id FROM collection_assignments WHERE report_id = $1 AND driver_id = $2',
-        [id, actor.id]
-      );
-      if (assignmentCheck.rows.length === 0) {
-        const err = new Error('Forbidden. You can only view history for reports assigned to you.');
-        err.statusCode = 403;
-        return next(err);
-      }
-    } else if (actor.role === 'supervisor') {
-      const supervisorWards = await getSupervisorWardIds({ query }, actor.id);
-      if (!supervisorWards.includes(report.ward_id)) {
-        const err = new Error('Forbidden. You are not authorized for this ward.');
         err.statusCode = 403;
         return next(err);
       }
@@ -1701,32 +1618,13 @@ export async function exportReportsCsv(req, res, next) {
       }
     }
 
-    let scopedWardIds = null;
-    if (actor.role === 'supervisor') {
-      scopedWardIds = await getSupervisorWardIds({ query }, actor.id);
-      if (scopedWardIds.length === 0) {
-        const emptyCsv = 'Report Number,Status,Priority,Ward Number,Ward Name,Category,Latitude,Longitude,Address,Submitted At,Resolved At\r\n';
-        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-        res.setHeader('Content-Disposition', 'attachment; filename="waste_reports.csv"');
-        return res.status(200).send(emptyCsv);
-      }
-    }
 
     const conditions = ['wr.deleted_at IS NULL'];
     const params = [];
     let paramIndex = 1;
 
-    if (scopedWardIds) {
-      conditions.push(`wr.ward_id = ANY($${paramIndex++})`);
-      params.push(scopedWardIds);
-    }
 
     if (ward_id && isValidUUID(ward_id)) {
-      if (scopedWardIds && !scopedWardIds.includes(ward_id)) {
-        const err = new Error('Forbidden. You are not authorized for this ward.');
-        err.statusCode = 403;
-        return next(err);
-      }
       conditions.push(`wr.ward_id = $${paramIndex++}`);
       params.push(ward_id);
     }
@@ -1926,12 +1824,4 @@ export async function updateProfile(req, res, next) {
     next(err);
   }
 }
-
-/**
- * POST /api/v1/reports/sync-profile
- * Hardened profile synchronization preventing account takeover.
- * Takes email ONLY from verified token or Clerk backend API.
- * Never relinks an existing profile to a new clerk_user_id by email.
- * If a profile exists with this email under a different clerk_user_id, returns 409.
- */
 

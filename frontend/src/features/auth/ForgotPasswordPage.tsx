@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React,{ useState } from 'react';
 import { Link } from 'react-router-dom';
 import { forgotPasswordApi } from '@/lib/api';
 import { Button } from '@/shared/ui/Button';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/shared/ui/Card';
+import { Card,CardHeader,CardTitle,CardDescription,CardContent } from '@/shared/ui/Card';
 import { Input } from '@/shared/ui/Input';
-import { ArrowLeft, CheckCircle2, Mail } from 'lucide-react';
+import { ArrowLeft,CheckCircle2 } from 'lucide-react';
 
 export const ForgotPasswordPage: React.FC = () => {
   const [email, setEmail] = useState<string>('');

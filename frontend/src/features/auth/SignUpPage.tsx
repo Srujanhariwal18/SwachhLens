@@ -1,13 +1,10 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { getWards } from '@/lib/api';
+import React,{ useState } from 'react';
+import { Link,useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
 import { Button } from '@/shared/ui/Button';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/shared/ui/Card';
+import { Card,CardHeader,CardTitle,CardDescription,CardContent } from '@/shared/ui/Card';
 import { Input } from '@/shared/ui/Input';
-import { Select } from '@/shared/ui/Select';
-import { AlertCircle, Info, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
+import { AlertCircle,Info,Eye,EyeOff } from 'lucide-react';
 
 export const SignUpPage: React.FC = () => {
   const { signUp, isSignedIn, role } = useAuth();
@@ -16,7 +13,6 @@ export const SignUpPage: React.FC = () => {
   const [name, setName] = useState<string>('');
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
-  const [wardId, setWardId] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -28,7 +24,6 @@ export const SignUpPage: React.FC = () => {
     }
   }, [isSignedIn, role, navigate]);
 
-  const { data: wards = [] } = useQuery({ queryKey: ['wards'], queryFn: getWards });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,7 +45,6 @@ export const SignUpPage: React.FC = () => {
         name: name.trim(),
         email: email.trim(),
         password,
-        ward_id: wardId || null,
       });
       // Citizens always redirect to /citizen
       navigate('/citizen', { replace: true });
@@ -155,7 +149,7 @@ export const SignUpPage: React.FC = () => {
       <div className="p-4 rounded-xl bg-secondary/60 border border-border flex items-start gap-3">
         <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
         <p className="text-xs text-muted-foreground leading-relaxed">
-          <strong className="text-foreground">Municipal Staff Notice:</strong> Field driver, supervisor, and municipal admin accounts are provisioned exclusively by your municipal zone office and cannot be registered publicly.
+          <strong className="text-foreground">Municipal staff:</strong> Contact your municipal office for an admin account.
         </p>
       </div>
     </div>

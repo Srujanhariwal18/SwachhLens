@@ -1,5 +1,4 @@
 import { query } from '../config/database.js';
-import { getSupervisorWardIds } from '../services/wardAuthorization.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,39 +25,6 @@ export async function getOverviewAnalytics(req, res, next) {
       return next(err);
     }
 
-    let scopedWardIds = null;
-    if (actor.role === 'supervisor') {
-      scopedWardIds = await getSupervisorWardIds({ query }, actor.id);
-      if (scopedWardIds.length === 0) {
-        return res.status(200).json({
-          status: 'success',
-          data: {
-            reports_summary: {
-              total: 0,
-              submitted: 0,
-              verified: 0,
-              assigned: 0,
-              in_progress: 0,
-              resolved: 0,
-              rejected: 0,
-              resolution_rate_percent: 0,
-            },
-            collections_summary: {
-              total_records: 0,
-              approved_records: 0,
-              rejected_records: 0,
-              pending_records: 0,
-              total_weight_kg: 0,
-            },
-            ward_breakdown: [],
-            active_personnel: {
-              active_drivers: 0,
-              active_supervisors: 0,
-            },
-          },
-        });
-      }
-    }
 
     // 1. Report Status Summary
     let reportSql = `
@@ -69,10 +35,6 @@ export async function getOverviewAnalytics(req, res, next) {
       WHERE deleted_at IS NULL
     `;
     const reportParams = [];
-    if (scopedWardIds) {
-      reportSql += ' AND ward_id = ANY($1)';
-      reportParams.push(scopedWardIds);
-    }
     reportSql += ' GROUP BY status';
 
     const reportResult = await query(reportSql, reportParams);
@@ -110,10 +72,6 @@ export async function getOverviewAnalytics(req, res, next) {
       LEFT JOIN bins b ON ca.bin_id = b.id
     `;
     const collectionParams = [];
-    if (scopedWardIds) {
-      collectionSql += ' WHERE (wr.ward_id = ANY($1) OR b.ward_id = ANY($1))';
-      collectionParams.push(scopedWardIds);
-    }
     collectionSql += ' GROUP BY cr.verification_status';
 
     const collectionResult = await query(collectionSql, collectionParams);
@@ -147,28 +105,11 @@ export async function getOverviewAnalytics(req, res, next) {
       LEFT JOIN waste_reports wr ON w.id = wr.ward_id AND wr.deleted_at IS NULL
     `;
     const wardParams = [];
-    if (scopedWardIds) {
-      wardSql += ' WHERE w.id = ANY($1)';
-      wardParams.push(scopedWardIds);
-    }
     wardSql += ' GROUP BY w.id, w.ward_number, w.name ORDER BY w.ward_number ASC';
 
     const wardResult = await query(wardSql, wardParams);
 
-    // 4. Active Personnel Count (Drivers and Supervisors)
     const personnel = { active_drivers: 0, active_supervisors: 0 };
-    if (actor.role === 'admin') {
-      const pResult = await query(`
-        SELECT role, COUNT(*)::int AS count
-        FROM profiles
-        WHERE is_active = TRUE AND role IN ('driver', 'supervisor')
-        GROUP BY role
-      `);
-      for (const r of pResult.rows) {
-        if (r.role === 'driver') personnel.active_drivers = r.count;
-        if (r.role === 'supervisor') personnel.active_supervisors = r.count;
-      }
-    }
 
     res.status(200).json({
       status: 'success',
@@ -220,27 +161,10 @@ export async function getHotspotAnalytics(req, res, next) {
     if (isNaN(days) || days < 1) days = 30;
     if (days > 180) days = 180;
 
-    let scopedWardIds = null;
-    if (actor.role === 'supervisor') {
-      scopedWardIds = await getSupervisorWardIds({ query }, actor.id);
-      if (scopedWardIds.length === 0) {
-        return res.status(200).json({
-          status: 'success',
-          data: {
-            lookback_days: days,
-            hotspots: [],
-          },
-        });
-      }
-    }
 
     let whereClause = `WHERE deleted_at IS NULL AND created_at >= NOW() - ($1 || ' days')::interval`;
     const params = [days];
 
-    if (scopedWardIds) {
-      whereClause += ` AND ward_id = ANY($2)`;
-      params.push(scopedWardIds);
-    }
 
     const sql = `
       SELECT
@@ -295,16 +219,6 @@ export async function getWardCleanliness(req, res, next) {
       return next(err);
     }
 
-    let scopedWardIds = null;
-    if (actor.role === 'supervisor') {
-      scopedWardIds = await getSupervisorWardIds({ query }, actor.id);
-      if (scopedWardIds.length === 0) {
-        return res.status(200).json({
-          status: 'success',
-          data: { wards: [] },
-        });
-      }
-    }
 
     let sql = `
       SELECT
@@ -321,10 +235,6 @@ export async function getWardCleanliness(req, res, next) {
       LEFT JOIN report_feedback rf ON wr.id = rf.report_id
     `;
     const params = [];
-    if (scopedWardIds) {
-      sql += ' WHERE w.id = ANY($1)';
-      params.push(scopedWardIds);
-    }
     sql += ' GROUP BY w.id, w.ward_number, w.name ORDER BY w.ward_number ASC';
 
     const result = await query(sql, params);
@@ -397,25 +307,6 @@ export async function getPerformanceInsights(req, res, next) {
       return next(err);
     }
 
-    let scopedWardIds = null;
-    if (actor.role === 'supervisor') {
-      scopedWardIds = await getSupervisorWardIds({ query }, actor.id);
-      if (scopedWardIds.length === 0) {
-        return res.status(200).json({
-          status: 'success',
-          data: {
-            total_reports: 0,
-            total_resolved_reports: 0,
-            average_resolution_hours: 0,
-            escalation_rate_percent: 0,
-            reopened_reports_count: 0,
-            total_collections_approved: 0,
-            total_weight_collected_kg: 0,
-            average_satisfaction_rating: 0,
-          },
-        });
-      }
-    }
 
     // 1. Report resolution duration and SLA escalation stats
     let reportSql = `
@@ -429,10 +320,6 @@ export async function getPerformanceInsights(req, res, next) {
       WHERE deleted_at IS NULL
     `;
     const reportParams = [];
-    if (scopedWardIds) {
-      reportSql += ' AND ward_id = ANY($1)';
-      reportParams.push(scopedWardIds);
-    }
 
     const reportRes = await query(reportSql, reportParams);
     const repStats = reportRes.rows[0] || {};
@@ -454,10 +341,6 @@ export async function getPerformanceInsights(req, res, next) {
       WHERE cr.verification_status = 'approved'
     `;
     const collParams = [];
-    if (scopedWardIds) {
-      collSql += ' AND (wr.ward_id = ANY($1) OR b.ward_id = ANY($1))';
-      collParams.push(scopedWardIds);
-    }
     const collRes = await query(collSql, collParams);
     const collStats = collRes.rows[0] || {};
 
@@ -468,10 +351,6 @@ export async function getPerformanceInsights(req, res, next) {
       JOIN waste_reports wr ON rf.report_id = wr.id
     `;
     const fbParams = [];
-    if (scopedWardIds) {
-      fbSql += ' WHERE wr.ward_id = ANY($1)';
-      fbParams.push(scopedWardIds);
-    }
     const fbRes = await query(fbSql, fbParams);
     const avgSatisfaction = parseFloat(fbRes.rows[0]?.avg_rating || 0);
 

@@ -1,8 +1,5 @@
 import { query, withTransaction } from '../config/database.js';
-import {
-  resolveCollectionWard,
-  assertActorAuthorizedForWard,
-} from '../services/wardAuthorization.js';
+import { resolveCollectionWard } from '../services/wardAuthorization.js';
 import { createNotification } from '../services/notifications.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -77,22 +74,6 @@ export async function getPendingVerifications(req, res, next) {
     const params = [];
     let paramIdx = 1;
 
-    if (dbActor.role === 'supervisor') {
-      conditions.push(`(
-        EXISTS (
-          SELECT 1 FROM supervisor_wards sw
-          WHERE sw.supervisor_id = $${paramIdx}
-            AND sw.ward_id = COALESCE(r.ward_id, b.ward_id)
-        )
-        OR EXISTS (
-          SELECT 1 FROM supervisor_ward_assignments swa
-          WHERE swa.supervisor_id = $${paramIdx}
-            AND swa.ward_id = COALESCE(r.ward_id, b.ward_id)
-        )
-      )`);
-      params.push(dbActor.id);
-      paramIdx++;
-    }
 
     if (ward_id && ward_id !== 'all' && ward_id !== 'undefined' && ward_id !== 'null' && ward_id !== '') {
       const rawWardIds = Array.isArray(ward_id)
@@ -309,8 +290,7 @@ export async function approveVerification(req, res, next) {
 
       const record = recordResult.rows[0];
 
-      const { wardId } = await resolveCollectionWard(client, record);
-      await assertActorAuthorizedForWard(client, dbActor, wardId);
+      await resolveCollectionWard(client, record);
 
       if (record.verification_status !== 'pending') {
         const err = new Error(
@@ -569,8 +549,7 @@ export async function rejectVerification(req, res, next) {
 
       const record = recordResult.rows[0];
 
-      const { wardId } = await resolveCollectionWard(client, record);
-      await assertActorAuthorizedForWard(client, dbActor, wardId);
+      await resolveCollectionWard(client, record);
 
       if (record.verification_status !== 'pending') {
         const err = new Error(

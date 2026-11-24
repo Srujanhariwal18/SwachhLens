@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { demoMode } from '@/features/auth/demoMode';
 import { Button } from '@/shared/ui/Button';
 import { NotificationBell } from '@/shared/components/NotificationBell';
 import { 
@@ -21,7 +22,7 @@ import {
 } from 'lucide-react';
 
 export const PublicNavbar: React.FC = () => {
-  const { isSignedIn, role } = useAuth();
+  const { isSignedIn, role, signOut } = useAuth();
   const location = useLocation();
   const isLanding = location.pathname === '/';
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -167,6 +168,9 @@ export const PublicNavbar: React.FC = () => {
             </button>
 
             {/* Auth or Dashboard CTA */}
+            {demoMode && isSignedIn && (
+              <Button variant="ghost" size="sm" onClick={() => void signOut()}>Exit demo</Button>
+            )}
             {isSignedIn ? (
               <Link to={role === 'admin' ? '/admin' : '/feed'} className="hidden sm:inline-block">
                 <Button size="sm" variant="outline" className="font-bold border-emerald-600/50 text-emerald-700 dark:text-emerald-300 gap-1.5">

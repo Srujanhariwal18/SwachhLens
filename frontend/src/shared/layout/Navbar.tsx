@@ -1,16 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import React,{ useState,useEffect,useRef } from 'react';
+import { Link,useNavigate,useLocation } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { StatusBadge } from '@/shared/components/StatusBadge';
-import { 
-  Trash2, 
-  Sun, 
-  Moon, 
-  Bell, 
-  LogOut, 
-  User, 
-  ChevronDown, 
-  ShieldCheck 
+import {
+Trash2,
+Sun,
+Moon,
+Bell,
+LogOut,
+User,
+ChevronDown
 } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
