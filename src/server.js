@@ -1,33 +1,13 @@
 import 'dotenv/config';
-import { existsSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { execSync } from 'node:child_process';
 import app, { mountReadiness } from './app.js';
 import { closePool, checkConnection } from './config/database.js';
 import { createShutdownHandler } from './shutdown.js';
+import { getAdminEmails } from './config/admin.js';
 
 const PORT = Number(process.env.PORT) || 5000;
 const HOST = process.env.HOST || '0.0.0.0';
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const SHUTDOWN_TIMEOUT_MS = Number(process.env.SHUTDOWN_TIMEOUT_MS) || 10000;
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-const distIndex = resolve(__dirname, '../frontend/dist/index.html');
-
-// Automatically ensure frontend build exists before running in non-test mode
-if (!existsSync(distIndex) && NODE_ENV !== 'test') {
-  console.log('⚡ Frontend build bundle not detected. Building frontend bundle...');
-  try {
-    execSync('npm run frontend:build', { stdio: 'inherit' });
-    console.log('✓ Frontend build completed successfully.\n');
-  } catch (buildErr) {
-    console.warn('⚠️ Frontend auto-build warning:', buildErr.message);
-  }
-}
-
-import { getAdminEmails } from './config/admin.js';
 
 // Validate admin emails at startup (fails fast in production)
 try {

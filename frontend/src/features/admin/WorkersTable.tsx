@@ -7,6 +7,7 @@ import { Select } from '@/shared/ui/Select';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
 import { EmptyState } from '@/shared/components/EmptyState';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { 
   Users, 
   Search, 
@@ -25,6 +26,8 @@ import { Worker } from '@/types';
 
 export const WorkersTable: React.FC = () => {
   const queryClient = useQueryClient();
+  const { role } = useAuth();
+  const isAdmin = role === 'admin';
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -122,13 +125,19 @@ export const WorkersTable: React.FC = () => {
             Authoritative registry of active drivers, fleet vehicles, and supervisors from PostgreSQL. Admin can register new personnel or decommission active workers.
           </p>
         </div>
-        <Button
-          onClick={handleOpenAdd}
-          className="gap-2 bg-emerald-700 hover:bg-emerald-800 font-bold self-start sm:self-center"
-        >
-          <UserPlus className="w-4 h-4" />
-          Add Worker / Driver
-        </Button>
+        {isAdmin ? (
+          <Button
+            onClick={handleOpenAdd}
+            className="gap-2 bg-emerald-700 hover:bg-emerald-800 font-bold self-start sm:self-center"
+          >
+            <UserPlus className="w-4 h-4" />
+            Add Worker / Driver
+          </Button>
+        ) : (
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-secondary text-muted-foreground text-xs font-mono self-start sm:self-center">
+            Supervisory Roster (View Only)
+          </div>
+        )}
       </div>
 
       {/* Search & Filter Toolbar */}
@@ -253,17 +262,21 @@ export const WorkersTable: React.FC = () => {
                     </td>
 
                     <td className="py-3.5 px-4 text-right">
-                      {w.is_active ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setWorkerToDelete(w)}
-                          className="h-8 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 gap-1"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" /> Remove
-                        </Button>
+                      {isAdmin ? (
+                        w.is_active ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setWorkerToDelete(w)}
+                            className="h-8 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 gap-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Remove
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-muted-foreground italic">Inactive</span>
+                        )
                       ) : (
-                        <span className="text-xs text-muted-foreground italic">Inactive</span>
+                        <span className="text-[11px] text-muted-foreground font-mono">Verified</span>
                       )}
                     </td>
                   </tr>

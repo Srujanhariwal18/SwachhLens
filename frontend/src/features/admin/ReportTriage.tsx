@@ -251,16 +251,29 @@ export const ReportTriage: React.FC = () => {
               <label className="text-xs font-bold text-foreground block mb-1">
                 Select Sanitation Driver & Compactor *
               </label>
-              <Select
-                value={selectedDriverId}
-                onChange={(e) => setSelectedDriverId(e.target.value)}
-              >
-                {activeDrivers.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.full_name} ({d.vehicle_registration || 'Fleet Compactor'})
+              {activeDrivers.length === 0 ? (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 dark:bg-amber-950/40 dark:border-amber-900 text-amber-900 dark:text-amber-200 text-xs">
+                  No active drivers registered in the fleet. Please visit{' '}
+                  <a href="/admin/workers" className="underline font-bold">
+                    Workforce & Fleet
+                  </a>{' '}
+                  to register or activate a sanitation driver.
+                </div>
+              ) : (
+                <Select
+                  value={selectedDriverId}
+                  onChange={(e) => setSelectedDriverId(e.target.value)}
+                >
+                  <option value="" disabled>
+                    -- Select a driver --
                   </option>
-                ))}
-              </Select>
+                  {activeDrivers.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.full_name} ({d.vehicle_registration || 'Fleet Compactor'})
+                    </option>
+                  ))}
+                </Select>
+              )}
             </div>
 
             <div>
@@ -287,6 +300,7 @@ export const ReportTriage: React.FC = () => {
               <Button
                 size="sm"
                 onClick={() => dispatchMutation.mutate()}
+                disabled={!selectedDriverId || dispatchMutation.isPending}
                 isLoading={dispatchMutation.isPending}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-1.5 shadow-md"
               >

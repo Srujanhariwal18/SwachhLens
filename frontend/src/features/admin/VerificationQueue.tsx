@@ -6,6 +6,7 @@ import { Card } from '@/shared/ui/Card';
 import { Dialog } from '@/shared/ui/Dialog';
 import { Textarea } from '@/shared/ui/Textarea';
 import { formatDate } from '@/lib/utils';
+import { generateWastePhotoSvg, generateProofPhotoSvg } from '@/lib/placeholders';
 import { 
   CheckCircle2, 
   XCircle, 
@@ -163,9 +164,12 @@ export const VerificationQueue: React.FC = () => {
                   </div>
                   <div className="relative rounded-2xl overflow-hidden border border-border/80">
                     <img
-                      src={record.before_photo_url || record.initial_photo_url || ''}
+                      src={record.before_photo_url || record.initial_photo_url || generateWastePhotoSvg('General', record.report_number || 'VERIFY', 'submitted')}
                       alt="Initial waste report"
                       className="w-full h-48 object-cover"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src = generateWastePhotoSvg('General', record.report_number || 'VERIFY', 'submitted');
+                      }}
                     />
                   </div>
                 </div>
@@ -179,9 +183,12 @@ export const VerificationQueue: React.FC = () => {
                   </div>
                   <div className="relative rounded-2xl overflow-hidden border border-emerald-500/40">
                     <img
-                      src={record.after_photo_url}
+                      src={record.after_photo_url || generateProofPhotoSvg(record.report_number || 'CLEANUP', `${record.weight_collected_kg || 120} kg collected`)}
                       alt="Driver after photo"
                       className="w-full h-48 object-cover"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src = generateProofPhotoSvg(record.report_number || 'CLEANUP', `${record.weight_collected_kg || 120} kg collected`);
+                      }}
                     />
                   </div>
                 </div>

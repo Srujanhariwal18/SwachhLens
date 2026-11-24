@@ -5,15 +5,16 @@ import { query } from '../config/database.js';
 const router = Router();
 
 /**
- * The application authenticates through Clerk. The old password endpoints are
- * retained exclusively for isolated API tests and must never mint local
- * identities in an interactive environment.
+ * In non-production environments (development & test), allow direct password/demo authentication.
+ * In strict production environments, require Clerk unless explicitly enabled.
  */
 function requireTestLegacyAuth(req, res, next) {
-  if (process.env.NODE_ENV === 'test') return next();
+  if (process.env.NODE_ENV !== 'production' || process.env.ALLOW_LOCAL_AUTH === 'true') {
+    return next();
+  }
   return res.status(410).json({
     status: 'error',
-    message: 'This endpoint has been retired. Use the Clerk sign-in or sign-up flow.',
+    message: 'This endpoint has been retired in production. Use the Clerk sign-in or sign-up flow.',
   });
 }
 

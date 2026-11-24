@@ -62,14 +62,43 @@ VALUES
    'citizen.rahul@example.com',
    'Dev Citizen Rahul',
    'citizen',
+   NULL),
+
+  ('mock_clerk_demo_admin',
+   'admin@demo.in',
+   'System Administrator',
+   'admin',
+   NULL),
+
+  ('mock_clerk_demo_supervisor',
+   'supervisor@demo.in',
+   'Dev Supervisor Ward 101',
+   'supervisor',
+   (SELECT id FROM wards WHERE ward_number = 101)),
+
+  ('mock_clerk_demo_driver',
+   'driver@demo.in',
+   'Dev Driver Ravi',
+   'driver',
+   (SELECT id FROM wards WHERE ward_number = 101)),
+
+  ('mock_clerk_demo_citizen',
+   'citizen@demo.in',
+   'Dev Citizen Priya',
+   'citizen',
    NULL)
-ON CONFLICT (clerk_user_id) DO NOTHING;
+ON CONFLICT ((LOWER(TRIM(email)))) DO UPDATE
+SET full_name = EXCLUDED.full_name,
+    role = EXCLUDED.role,
+    ward_id = COALESCE(EXCLUDED.ward_id, profiles.ward_id);
 
 -- Assign supervisor to Ward 101
-UPDATE wards
-SET supervisor_id = (SELECT id FROM profiles WHERE clerk_user_id = 'mock_clerk_sup_01')
-WHERE ward_number = 101
-  AND supervisor_id IS NULL;
+INSERT INTO supervisor_ward_assignments (supervisor_id, ward_id, assigned_by)
+SELECT p.id, w.id, p.id
+FROM profiles p, wards w
+WHERE p.email IN ('supervisor.w101@example.com', 'supervisor@demo.in')
+  AND w.ward_number = 101
+ON CONFLICT (supervisor_id, ward_id) DO NOTHING;
 
 -- ─── COLLECTION VEHICLES ────────────────────────────────────────────────────
 INSERT INTO collection_vehicles (vehicle_number, vehicle_type, capacity_kg, ward_id, assigned_driver_id, status)

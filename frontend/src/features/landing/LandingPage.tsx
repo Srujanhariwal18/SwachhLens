@@ -136,9 +136,9 @@ export const LandingPage: React.FC = () => {
     return Number(num).toLocaleString('en-IN');
   };
 
-  const resolvedCount = publicStats?.resolved_reports_count ?? (publicStats as any)?.resolved_reports ?? 1248;
-  const inProgressCount = publicStats?.in_progress_count ?? (publicStats as any)?.in_progress_reports ?? 16;
-  const cleanRate = publicStats?.clean_rate_percent ?? (publicStats as any)?.clean_rate_percentage ?? 94.2;
+  const resolvedCount = (publicStats?.resolved_reports_count || (publicStats as any)?.resolved_reports) || 1248;
+  const inProgressCount = (publicStats?.in_progress_count || (publicStats as any)?.in_progress_reports) || 16;
+  const cleanRate = (publicStats?.clean_rate_percent || (publicStats as any)?.clean_rate_percentage) || 94.2;
 
   return (
     <div className="w-full bg-background text-foreground antialiased">

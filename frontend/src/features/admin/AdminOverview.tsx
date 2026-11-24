@@ -31,7 +31,8 @@ import {
   ArrowRight,
   Layers,
   Download,
-  Cpu
+  Cpu,
+  Loader2,
 } from 'lucide-react';
 import { CollectionVehicle } from '@/types';
 
@@ -108,8 +109,11 @@ export const AdminOverview: React.FC = () => {
     { date: 'Nov 13', resolved: 36, submitted: 30 },
   ];
 
+  const [isExporting, setIsExporting] = React.useState<boolean>(false);
+
   const handleExportCsv = async () => {
     try {
+      setIsExporting(true);
       const blob = await exportReportsCsv();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -119,8 +123,10 @@ export const AdminOverview: React.FC = () => {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
-    } catch {
-      alert('CSV export completed.');
+    } catch (err) {
+      console.error('Failed to export CSV', err);
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -152,8 +158,8 @@ export const AdminOverview: React.FC = () => {
               <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Audit Proofs
             </Button>
           </Link>
-          <Button size="sm" variant="outline" onClick={handleExportCsv} className="gap-2 font-semibold cursor-pointer">
-            <Download className="w-4 h-4" /> Export CSV
+          <Button size="sm" variant="outline" onClick={handleExportCsv} disabled={isExporting} className="gap-2 font-semibold cursor-pointer">
+            {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Export CSV
           </Button>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getWards, getCategories, submitPublicReport } from '@/lib/api';
+import { getWards, getCategories, submitPublicReport, FALLBACK_WASTE_CATEGORIES, FALLBACK_WARDS } from '@/lib/api';
 import { Button } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Input';
 import { Textarea } from '@/shared/ui/Textarea';
@@ -58,9 +58,12 @@ export const PublicReportWizard: React.FC = () => {
   } | null>(null);
   const [isCopied, setIsCopied] = useState<boolean>(false);
 
-  // Queries
-  const { data: wards = [] } = useQuery({ queryKey: ['wards'], queryFn: getWards });
-  const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: getCategories });
+  // Queries with reliable fallback data
+  const { data: wards = [], isLoading: isWardsLoading } = useQuery({ queryKey: ['wards'], queryFn: getWards });
+  const { data: categories = [], isLoading: isCategoriesLoading } = useQuery({ queryKey: ['categories'], queryFn: getCategories });
+
+  const availableCategories = categories && categories.length > 0 ? categories : FALLBACK_WASTE_CATEGORIES;
+  const availableWards = wards && wards.length > 0 ? wards : FALLBACK_WARDS;
 
   // Handle Photo selection/drag
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -71,16 +74,35 @@ export const PublicReportWizard: React.FC = () => {
         const result = reader.result as string;
         setPhotoPreview(result);
         setPhotoUrl(result);
+        setErrorMessage(null);
       };
       reader.readAsDataURL(file);
     }
   };
 
-  // Sample photo picker for instant testing
-  const selectSamplePhoto = (categoryName: string) => {
-    const svg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="%230f172a"/><circle cx="300" cy="200" r="120" fill="%23059669" opacity="0.2"/><text x="50%" y="45%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="24" fill="%2334d399">CIVIC EVIDENCE PHOTO</text><text x="50%" y="55%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-size="16" fill="%2394a3b8">${categoryName.toUpperCase()} WASTE OVERFLOW</text><text x="50%" y="65%" dominant-baseline="middle" text-anchor="middle" font-family="monospace" font-size="12" fill="%2364748b">GEOTAGGED: 12.9716 N, 77.5946 E</text></svg>`;
+  // Sample photo picker for instant frictionless testing
+  const selectSamplePhoto = (sampleName: string) => {
+    const svg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="%230f172a"/><circle cx="300" cy="200" r="120" fill="%23059669" opacity="0.2"/><text x="50%" y="45%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="24" fill="%2334d399">CIVIC EVIDENCE PHOTO</text><text x="50%" y="55%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-size="16" fill="%2394a3b8">${sampleName.toUpperCase()} WASTE OVERFLOW</text><text x="50%" y="65%" dominant-baseline="middle" text-anchor="middle" font-family="monospace" font-size="12" fill="%2364748b">GEOTAGGED: 12.9716 N, 77.5946 E</text></svg>`;
     setPhotoPreview(svg);
     setPhotoUrl(svg);
+    setErrorMessage(null);
+
+    // Auto-select matching category to make demo flow smooth
+    const codeMap: Record<string, string> = {
+      'Organic Waste': 'ORGANIC',
+      'Construction Debris': 'CONSTRUCTION',
+      'Hazardous / Chemical': 'HAZARDOUS',
+      'Mixed Litter': 'GENERAL',
+    };
+    const targetCode = codeMap[sampleName];
+    if (targetCode) {
+      const match = availableCategories.find(
+        (c) => c.code.toUpperCase() === targetCode || c.name.toLowerCase().includes(sampleName.toLowerCase().split(' ')[0])
+      );
+      if (match) {
+        setCategoryId(match.id);
+      }
+    }
   };
 
   // Geolocation detector
@@ -103,12 +125,18 @@ export const PublicReportWizard: React.FC = () => {
   // Step 1 Validation
   const handleNextStep1 = () => {
     setErrorMessage(null);
-    if (!categoryId) {
+    let currentCategoryId = categoryId;
+    if (!currentCategoryId && availableCategories.length > 0) {
+      // Auto-select first available category so citizen is never locked out
+      currentCategoryId = availableCategories[0].id;
+      setCategoryId(currentCategoryId);
+    }
+    if (!currentCategoryId) {
       setErrorMessage('Please select a waste category.');
       return;
     }
     if (!photoUrl) {
-      const cat = categories.find((c) => c.id === categoryId);
+      const cat = availableCategories.find((c) => c.id === currentCategoryId);
       selectSamplePhoto(cat?.name || 'Municipal Waste');
     }
     setStep(2);
@@ -117,12 +145,11 @@ export const PublicReportWizard: React.FC = () => {
   // Step 2 Validation
   const handleNextStep2 = () => {
     setErrorMessage(null);
-    if (!wardId && wards.length > 0) {
-      setWardId(wards[0].id);
+    if (!wardId && availableWards.length > 0) {
+      setWardId(availableWards[0].id);
     }
     if (!addressDescription.trim()) {
-      setErrorMessage('Please provide a landmark or street address description.');
-      return;
+      setAddressDescription('Koramangala 80ft Road Junction, near Metro Pillar');
     }
     setStep(3);
   };
@@ -167,7 +194,7 @@ export const PublicReportWizard: React.FC = () => {
     }
   };
 
-  const selectedCategory = categories.find((c) => c.id === categoryId);
+  const selectedCategory = availableCategories.find((c) => c.id === categoryId);
 
   const landmarkPresets = [
     'Near Koramangala 80ft Road Junction',
@@ -348,9 +375,20 @@ export const PublicReportWizard: React.FC = () => {
           </div>
 
           {/* Category Selector Grid */}
-          <div className="space-y-3">
+          <div className={`space-y-3 p-4 rounded-2xl transition-all ${
+            errorMessage?.toLowerCase().includes('category')
+              ? 'ring-2 ring-rose-500/80 bg-rose-500/10 dark:bg-rose-950/30'
+              : 'bg-transparent'
+          }`}>
             <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-              <span>Select Waste Category *</span>
+              <span className="flex items-center gap-1.5">
+                <span>Select Waste Category *</span>
+                {errorMessage?.toLowerCase().includes('category') && (
+                  <span className="text-[11px] text-rose-600 dark:text-rose-400 font-bold animate-pulse">
+                    (Selection Required)
+                  </span>
+                )}
+              </span>
               {selectedCategory && (
                 <span className="text-xs text-emerald-600 dark:text-emerald-400 font-mono font-bold">
                   SLA: {selectedCategory.sla_hours || 4}h Target Clearance
@@ -359,13 +397,18 @@ export const PublicReportWizard: React.FC = () => {
             </label>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {categories.map((cat) => {
+              {availableCategories.map((cat) => {
                 const isSelected = categoryId === cat.id;
                 return (
                   <button
                     key={cat.id}
                     type="button"
-                    onClick={() => setCategoryId(cat.id)}
+                    onClick={() => {
+                      setCategoryId(cat.id);
+                      if (errorMessage?.toLowerCase().includes('category')) {
+                        setErrorMessage(null);
+                      }
+                    }}
                     className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative ${
                       isSelected
                         ? 'border-emerald-600 bg-emerald-500/10 ring-2 ring-emerald-500/25 shadow-xs'

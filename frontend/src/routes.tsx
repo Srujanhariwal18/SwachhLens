@@ -68,6 +68,9 @@ const WorkersTable = lazy(() =>
 const ReportsExplorer = lazy(() =>
   import('@/features/admin/ReportsExplorer').then((m) => ({ default: m.ReportsExplorer }))
 );
+const ReportDetail = lazy(() =>
+  import('@/features/admin/ReportDetail').then((m) => ({ default: m.ReportDetail }))
+);
 
 const PageFallback = () => (
   <div className="flex h-[60vh] w-full items-center justify-center">
@@ -126,17 +129,24 @@ export const AppRoutes: React.FC = () => {
             }
           />
 
-          {/* Supervisor Legacy Redirects to Admin Operations Head */}
+          {/* Supervisor Legacy Redirects to Operations Command */}
           <Route path="/supervisor" element={<Navigate to="/admin" replace />} />
           <Route path="/supervisor/reports" element={<Navigate to="/admin/triage" replace />} />
           <Route path="/supervisor/verification" element={<Navigate to="/admin/verification" replace />} />
-          <Route path="/supervisor/reports/:id" element={<Navigate to="/admin/reports" replace />} />
+          <Route
+            path="/supervisor/reports/:id"
+            element={
+              <RouteGuard allowedRoles={['admin', 'supervisor']}>
+                <ReportDetail />
+              </RouteGuard>
+            }
+          />
 
-          {/* Admin Operations Command Center */}
+          {/* Admin & Operations Command Center */}
           <Route
             path="/admin"
             element={
-              <RouteGuard allowedRoles={['admin']}>
+              <RouteGuard allowedRoles={['admin', 'supervisor']}>
                 <AdminOverview />
               </RouteGuard>
             }
@@ -144,7 +154,7 @@ export const AppRoutes: React.FC = () => {
           <Route
             path="/admin/triage"
             element={
-              <RouteGuard allowedRoles={['admin']}>
+              <RouteGuard allowedRoles={['admin', 'supervisor']}>
                 <ReportTriage />
               </RouteGuard>
             }
@@ -152,7 +162,7 @@ export const AppRoutes: React.FC = () => {
           <Route
             path="/admin/verification"
             element={
-              <RouteGuard allowedRoles={['admin']}>
+              <RouteGuard allowedRoles={['admin', 'supervisor']}>
                 <VerificationQueue />
               </RouteGuard>
             }
@@ -160,7 +170,7 @@ export const AppRoutes: React.FC = () => {
           <Route
             path="/admin/workers"
             element={
-              <RouteGuard allowedRoles={['admin']}>
+              <RouteGuard allowedRoles={['admin', 'supervisor']}>
                 <WorkersTable />
               </RouteGuard>
             }
@@ -169,8 +179,16 @@ export const AppRoutes: React.FC = () => {
           <Route
             path="/admin/reports"
             element={
-              <RouteGuard allowedRoles={['admin']}>
+              <RouteGuard allowedRoles={['admin', 'supervisor']}>
                 <ReportsExplorer />
+              </RouteGuard>
+            }
+          />
+          <Route
+            path="/admin/reports/:id"
+            element={
+              <RouteGuard allowedRoles={['admin', 'supervisor']}>
+                <ReportDetail />
               </RouteGuard>
             }
           />

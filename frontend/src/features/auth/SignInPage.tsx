@@ -75,14 +75,25 @@ export const SignInPage: React.FC = () => {
     setErrorMessage(null);
   };
 
-  const isMockMode = import.meta.env.VITE_USE_MOCK === 'true';
+  const [authMode, setAuthMode] = useState<'demo' | 'clerk'>(() => {
+    return import.meta.env.VITE_USE_MOCK === 'true' ? 'demo' : 'demo'; // Default to demo/password for frictionless access
+  });
 
-  if (!isMockMode) {
+  if (authMode === 'clerk') {
     return (
       <main className="mx-auto grid min-h-[calc(100vh-8rem)] max-w-6xl items-center gap-10 px-4 py-10 lg:grid-cols-[1.05fr_0.95fr] lg:px-8" aria-label="Secure staff sign in">
         <section className="space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-700/20 bg-emerald-700/10 px-3 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-300">
-            <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Secure municipal access
+          <div className="flex items-center gap-2">
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-700/20 bg-emerald-700/10 px-3 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Secure municipal access
+            </div>
+            <button
+              type="button"
+              onClick={() => setAuthMode('demo')}
+              className="text-xs text-primary font-bold hover:underline cursor-pointer ml-auto"
+            >
+              ← Switch to Password / Demo Sign In
+            </button>
           </div>
           <h1 className="max-w-xl font-display text-4xl font-extrabold leading-tight tracking-tight text-foreground sm:text-5xl">
             Operations access, protected by your verified identity.
@@ -103,7 +114,7 @@ export const SignInPage: React.FC = () => {
             ))}
           </div>
         </section>
-        <section className="flex justify-center rounded-3xl border border-border bg-card p-3 shadow-xl shadow-slate-950/5 dark:shadow-black/30">
+        <section className="flex flex-col items-center justify-center rounded-3xl border border-border bg-card p-4 shadow-xl shadow-slate-950/5 dark:shadow-black/30">
           <SignIn routing="hash" signUpUrl="/sign-up" fallbackRedirectUrl="/" />
         </section>
       </main>
@@ -185,11 +196,22 @@ export const SignInPage: React.FC = () => {
               Sign In
             </Button>
 
-            <div className="text-center pt-2">
-              <span className="text-xs text-muted-foreground">New resident? </span>
-              <Link to="/sign-up" className="text-xs text-primary font-bold hover:underline">
-                Create a Citizen Account
-              </Link>
+            <div className="text-center pt-2 space-y-2">
+              <div>
+                <span className="text-xs text-muted-foreground">New resident? </span>
+                <Link to="/sign-up" className="text-xs text-primary font-bold hover:underline">
+                  Create a Citizen Account
+                </Link>
+              </div>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setAuthMode('clerk')}
+                  className="text-xs text-muted-foreground hover:text-foreground underline transition-colors cursor-pointer"
+                >
+                  Or sign in with Clerk SSO →
+                </button>
+              </div>
             </div>
           </form>
         </CardContent>

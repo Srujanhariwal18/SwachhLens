@@ -29,7 +29,7 @@ export function verifyClerkWebhook(rawBody, headers, secret = process.env.CLERK_
 
   if (!secret) {
     const err = new Error('Webhook processing disabled: CLERK_WEBHOOK_SECRET is not configured.');
-    err.statusCode = 503;
+    err.statusCode = 500;
     throw err;
   }
 

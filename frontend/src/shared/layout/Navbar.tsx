@@ -71,6 +71,8 @@ export const Navbar: React.FC = () => {
     if (path === '/admin/triage') return 'Operations Triage & Dispatch';
     if (path === '/admin/verification') return 'Driver Proof Verification Queue';
     if (path === '/admin/workers') return 'Workforce & Fleet Roster';
+    if (path.startsWith('/admin/reports/')) return 'Incident Audit & Verification Details';
+    if (path.startsWith('/supervisor/reports/')) return 'Incident Audit & Verification Details';
     if (path === '/admin/reports') return 'System Reports & Audit Explorer';
     return 'Municipal Civic Operations';
   };
