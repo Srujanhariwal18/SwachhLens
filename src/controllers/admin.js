@@ -719,7 +719,7 @@ export async function updateUserRole(req, res, next) {
     }
 
     const { role } = req.body || {};
-    const validRoles = ['citizen', 'driver', 'supervisor', 'admin'];
+    const validRoles = ['citizen', 'admin'];
     if (!role || !validRoles.includes(role.toLowerCase().trim())) {
       const err = new Error(`Invalid role. Permitted roles: ${validRoles.join(', ')}.`);
       err.statusCode = 400;
@@ -1190,8 +1190,8 @@ export async function inviteStaff(req, res, next) {
     const cleanEmail = email.trim().toLowerCase();
     const cleanRole = typeof role === 'string' ? role.trim().toLowerCase() : '';
 
-    if (!['citizen', 'driver', 'supervisor', 'admin'].includes(cleanRole)) {
-      const err = new Error('role must be one of: citizen, driver, supervisor, admin.');
+    if (!['citizen', 'admin'].includes(cleanRole)) {
+      const err = new Error('role must be one of: citizen, admin.');
       err.statusCode = 400;
       return next(err);
     }

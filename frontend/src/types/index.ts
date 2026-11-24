@@ -1,4 +1,4 @@
-export type UserRole = 'citizen' | 'driver' | 'supervisor' | 'admin';
+export type UserRole = 'citizen' | 'admin';
 
 export type ReportStatus =
   | 'submitted'

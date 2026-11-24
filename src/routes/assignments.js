@@ -18,17 +18,18 @@ const router = Router();
 // Authentication required for all assignment routes
 router.use(requireAuth);
 
-router.post('/', requireRole('supervisor', 'admin'), createAssignment);
-router.get('/', requireRole('driver', 'supervisor', 'admin'), getAssignments);
-router.get('/:id', requireRole('driver', 'supervisor', 'admin'), getAssignmentById);
-router.patch('/:id/start', requireRole('driver', 'supervisor', 'admin'), startAssignment);
-router.patch('/:id/complete', requireRole('driver', 'supervisor', 'admin'), completeAssignment);
-router.post('/:id/issue', requireRole('driver', 'supervisor', 'admin'), reportAssignmentIssue);
-router.post('/:id/resume', requireRole('driver', 'supervisor', 'admin'), resumeAssignment);
-router.patch('/:id/resume', requireRole('driver', 'supervisor', 'admin'), resumeAssignment);
-router.post('/:id/retry', requireRole('driver', 'supervisor', 'admin'), retryAssignment);
-router.patch('/:id/retry', requireRole('driver', 'supervisor', 'admin'), retryAssignment);
-router.patch('/:id/cancel', requireRole('supervisor', 'admin'), cancelAssignment);
-router.patch('/:id/reassign', requireRole('supervisor', 'admin'), reassignAssignment);
+router.use(requireRole('admin'));
+router.post('/', createAssignment);
+router.get('/', getAssignments);
+router.get('/:id', getAssignmentById);
+router.patch('/:id/start', startAssignment);
+router.patch('/:id/complete', completeAssignment);
+router.post('/:id/issue', reportAssignmentIssue);
+router.post('/:id/resume', resumeAssignment);
+router.patch('/:id/resume', resumeAssignment);
+router.post('/:id/retry', retryAssignment);
+router.patch('/:id/retry', retryAssignment);
+router.patch('/:id/cancel', cancelAssignment);
+router.patch('/:id/reassign', reassignAssignment);
 
 export default router;

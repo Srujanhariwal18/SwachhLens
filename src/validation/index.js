@@ -65,6 +65,6 @@ export const vehicleLocationSchema = z.object({
 
 export const staffInviteSchema = z.object({
   email: z.string().email('Valid email address is required'),
-  role: z.enum(['citizen', 'driver', 'supervisor', 'admin']),
+  role: z.enum(['citizen', 'admin']),
   ward_id: uuidSchema.optional().nullable(),
 });

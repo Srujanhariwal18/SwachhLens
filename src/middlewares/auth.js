@@ -138,7 +138,7 @@ export async function extractAuth(req, res, next) {
           profileResult &&
           profileResult.rows.length > 0 &&
           typeof profileResult.rows[0].role === 'string' &&
-          ['citizen', 'driver', 'supervisor', 'admin'].includes(profileResult.rows[0].role)
+          ['citizen', 'admin'].includes(profileResult.rows[0].role)
         ) {
           const profile = profileResult.rows[0];
           if (!profile.is_active) {
@@ -164,26 +164,6 @@ export async function extractAuth(req, res, next) {
 
       // Check test and demo users catalog when DB query fails or in test suite
       const testMockUsers = {
-        '33333333-3333-3333-3333-333333333333': {
-          id: '33333333-3333-3333-3333-333333333333',
-          email: 'supervisor@example.com',
-          full_name: 'Dev Supervisor Ward 101',
-          name: 'Dev Supervisor Ward 101',
-          role: 'supervisor',
-          ward_id: null,
-          assigned_ward_ids: ['11111111-1111-1111-1111-111111111111'],
-          is_active: true,
-        },
-        '22222222-2222-2222-2222-222222222222': {
-          id: '22222222-2222-2222-2222-222222222222',
-          email: 'driver@example.com',
-          full_name: 'Dev Driver Ravi',
-          name: 'Dev Driver Ravi',
-          role: 'driver',
-          ward_id: '11111111-1111-1111-1111-111111111111',
-          assigned_ward_ids: ['11111111-1111-1111-1111-111111111111'],
-          is_active: true,
-        },
         '11111111-1111-1111-1111-111111111111': {
           id: '11111111-1111-1111-1111-111111111111',
           email: 'citizen@example.com',
@@ -207,9 +187,9 @@ export async function extractAuth(req, res, next) {
         '99999999-9999-9999-9999-999999999999': {
           id: '99999999-9999-9999-9999-999999999999',
           email: 'inactive@example.com',
-          full_name: 'Inactive Staff Member',
-          name: 'Inactive Staff Member',
-          role: 'driver',
+          full_name: 'Inactive Citizen',
+          name: 'Inactive Citizen',
+          role: 'citizen',
           ward_id: null,
           assigned_ward_ids: [],
           is_active: false,
@@ -335,7 +315,7 @@ export function requireRole(...allowedRoles) {
 
     if (!allowedRoles.includes(req.user.role)) {
       const err = new Error(
-        `Forbidden. Requires one of roles: ${allowedRoles.join(', ')}. Only authorized supervisors and admins (administrators) can access this resource.`
+        `Forbidden. Requires one of roles: ${allowedRoles.join(', ')}.`
       );
       err.statusCode = 403;
       return next(err);

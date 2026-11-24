@@ -168,10 +168,10 @@ export const PublicNavbar: React.FC = () => {
 
             {/* Auth or Dashboard CTA */}
             {isSignedIn ? (
-              <Link to={role === 'driver' ? '/driver' : '/admin'} className="hidden sm:inline-block">
+              <Link to={role === 'admin' ? '/admin' : '/feed'} className="hidden sm:inline-block">
                 <Button size="sm" variant="outline" className="font-bold border-emerald-600/50 text-emerald-700 dark:text-emerald-300 gap-1.5">
                   <Shield className="w-3.5 h-3.5" />
-                  {role === 'driver' ? 'Driver Cockpit' : 'Command Center'}
+                  {role === 'admin' ? 'Command Center' : 'My Reports'}
                 </Button>
               </Link>
             ) : (
@@ -228,12 +228,12 @@ export const PublicNavbar: React.FC = () => {
               <div className="pt-3 border-t border-border/60 flex flex-col gap-2">
                 {isSignedIn ? (
                   <Link 
-                    to={role === 'driver' ? '/driver' : '/admin'}
+                    to={role === 'admin' ? '/admin' : '/feed'}
                     onClick={() => setIsMobileMenuOpen(false)}
                   >
                     <Button variant="outline" className="w-full justify-center gap-2 text-xs font-bold border-emerald-600/50">
                       <Shield className="w-4 h-4 text-emerald-600" />
-                      {role === 'driver' ? 'Open Driver Cockpit' : 'Open Command Center'}
+                      {role === 'admin' ? 'Open Command Center' : 'View My Reports'}
                     </Button>
                   </Link>
                 ) : (

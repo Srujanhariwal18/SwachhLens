@@ -4,11 +4,11 @@ import { requireAuth, requireRole } from '../middlewares/auth.js';
 
 const router = Router();
 
-// Route optimization requires authenticated staff (driver, supervisor, admin)
+// Route optimization is an administrator operation.
 router.post(
   '/optimize',
   requireAuth,
-  requireRole('driver', 'supervisor', 'admin'),
+  requireRole('admin'),
   optimizeRoute
 );
 

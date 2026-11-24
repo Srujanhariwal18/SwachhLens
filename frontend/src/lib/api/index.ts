@@ -646,48 +646,6 @@ export async function updateReportStatus(
   });
 }
 
-export async function assignDriver(
-  report_id: string,
-  driver_id: string,
-  scheduled_date?: string,
-  notes?: string
-): Promise<CollectionAssignment> {
-  return apiClient<CollectionAssignment>('/assignments', {
-    method: 'POST',
-    body: JSON.stringify({
-      report_id,
-      driver_id,
-      scheduled_date,
-      notes,
-    }),
-  });
-}
-
-// -------------------------------------------------------------
-// Driver Mobile Cockpit APIs
-// -------------------------------------------------------------
-export async function getDriverDashboard(): Promise<{
-  active_assignment: CollectionAssignment | null;
-  assigned_stops: CollectionAssignment[];
-  assignments?: CollectionAssignment[];
-  completed_today_count: number;
-  driver_name: string;
-  vehicle_registration: string | null;
-  summary?: {
-    assigned?: number;
-    in_progress?: number;
-    completed?: number;
-    cancelled?: number;
-  };
-  driver?: {
-    id?: string;
-    full_name?: string;
-    vehicle_registration?: string | null;
-  };
-}> {
-  return apiClient<any>('/driver/dashboard');
-}
-
 export async function getAssignment(id: string): Promise<CollectionAssignment> {
   return apiClient<CollectionAssignment>(`/assignments/${id}`);
 }
@@ -745,60 +703,6 @@ export async function retryAssignment(
   return apiClient<{ status: string; message: string; data: any }>(`/assignments/${id}/retry`, {
     method: 'POST',
     body: JSON.stringify(data),
-  });
-}
-
-// -------------------------------------------------------------
-// Photographic Verification Audit Desk APIs (Head of Operations)
-// -------------------------------------------------------------
-export async function getPendingVerifications(): Promise<CollectionRecord[]> {
-  return apiClient<CollectionRecord[]>('/verification/pending');
-}
-
-export async function approveVerification(
-  recordId: string,
-  notes?: string
-): Promise<{ status: string; record: CollectionRecord }> {
-  return apiClient<any>(`/verification/${recordId}/approve`, {
-    method: 'PATCH',
-    body: JSON.stringify({ supervisor_notes: notes, notes }),
-  });
-}
-
-export async function rejectVerification(
-  recordId: string,
-  rejection_reason: string
-): Promise<{ status: string; record: CollectionRecord }> {
-  return apiClient<any>(`/verification/${recordId}/reject`, {
-    method: 'PATCH',
-    body: JSON.stringify({ rejection_reason }),
-  });
-}
-
-// -------------------------------------------------------------
-// Admin Fleet & Workforce Management APIs
-// -------------------------------------------------------------
-export async function getAdminWorkers(): Promise<Worker[]> {
-  return apiClient<Worker[]>('/admin/workers');
-}
-
-export async function createAdminWorker(data: {
-  full_name: string;
-  email: string;
-  role?: string;
-  phone_number?: string;
-  vehicle_registration?: string;
-  vehicle_type?: string;
-}): Promise<Worker> {
-  return apiClient<Worker>('/admin/workers', {
-    method: 'POST',
-    body: JSON.stringify(data),
-  });
-}
-
-export async function deleteAdminWorker(workerId: string): Promise<{ success: boolean; message: string }> {
-  return apiClient<{ success: boolean; message: string }>(`/admin/workers/${workerId}`, {
-    method: 'DELETE',
   });
 }
 

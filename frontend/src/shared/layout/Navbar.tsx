@@ -62,17 +62,9 @@ export const Navbar: React.FC = () => {
     if (path === '/citizen/reports') return 'Public Complaints Feed';
     if (path.startsWith('/citizen/reports/')) return 'Complaint Live Tracker';
     if (path === '/citizen/profile') return 'Resident Profile';
-    if (path === '/driver') return 'Driver Route Dashboard';
-    if (path.startsWith('/driver/assignments/')) return 'Stop Assignment';
-    if (path === '/supervisor') return 'Operations Command Center';
-    if (path === '/supervisor/reports') return 'Report Triage & Dispatch';
-    if (path === '/supervisor/verification') return 'Proof Verification Queue';
     if (path === '/admin') return 'Head of Operations Command Center';
     if (path === '/admin/triage') return 'Operations Triage & Dispatch';
-    if (path === '/admin/verification') return 'Driver Proof Verification Queue';
-    if (path === '/admin/workers') return 'Workforce & Fleet Roster';
     if (path.startsWith('/admin/reports/')) return 'Incident Audit & Verification Details';
-    if (path.startsWith('/supervisor/reports/')) return 'Incident Audit & Verification Details';
     if (path === '/admin/reports') return 'System Reports & Audit Explorer';
     return 'Municipal Civic Operations';
   };

@@ -20,7 +20,7 @@ router.get('/:id', getBinById);
 // Staff-only write endpoints require authentication
 router.use(requireAuth);
 
-router.post('/', requireRole('supervisor', 'admin'), createBin);
-router.patch('/:id', requireRole('supervisor', 'admin'), updateBin);
+router.post('/', requireRole('admin'), createBin);
+router.patch('/:id', requireRole('admin'), updateBin);
 
 export default router;

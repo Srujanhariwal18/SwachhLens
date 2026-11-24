@@ -5,12 +5,8 @@ import {
   Home, 
   PlusCircle, 
   FileText, 
-  Truck, 
   ShieldAlert, 
-  CheckCircle, 
   BarChart3, 
-  Users, 
-  Map, 
   Layers 
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -27,21 +23,9 @@ export const MobileBottomNav: React.FC = () => {
       { to: '/report', label: 'Report', icon: <PlusCircle className="w-5 h-5" /> },
       { to: '/bins', label: 'Smart Bins', icon: <Home className="w-5 h-5" /> },
     ],
-    driver: [
-      { to: '/driver', label: 'Route', icon: <Truck className="w-5 h-5" />, end: true },
-    ],
-    supervisor: [
-      { to: '/admin', label: 'Command', icon: <BarChart3 className="w-5 h-5" />, end: true },
-      { to: '/admin/triage', label: 'Triage', icon: <ShieldAlert className="w-5 h-5" /> },
-      { to: '/admin/verification', label: 'Verify', icon: <CheckCircle className="w-5 h-5" /> },
-      { to: '/admin/workers', label: 'Fleet', icon: <Users className="w-5 h-5" /> },
-      { to: '/admin/reports', label: 'Reports', icon: <Layers className="w-5 h-5" /> },
-    ],
     admin: [
       { to: '/admin', label: 'Command', icon: <BarChart3 className="w-5 h-5" />, end: true },
       { to: '/admin/triage', label: 'Triage', icon: <ShieldAlert className="w-5 h-5" /> },
-      { to: '/admin/verification', label: 'Audit', icon: <CheckCircle className="w-5 h-5" /> },
-      { to: '/admin/workers', label: 'Fleet', icon: <Users className="w-5 h-5" /> },
       { to: '/admin/reports', label: 'Reports', icon: <Layers className="w-5 h-5" /> },
     ],
   };

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getReports, getAdminWorkers, getVehicles, exportReportsCsv } from '@/lib/api';
+import { getReports, getVehicles, exportReportsCsv } from '@/lib/api';
 import { StatCard } from '@/shared/components/StatCard';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardHeader, CardTitle } from '@/shared/ui/Card';
@@ -42,11 +42,6 @@ export const AdminOverview: React.FC = () => {
     queryFn: () => getReports({ limit: 100 }),
   });
 
-  const { data: workers = [] } = useQuery({
-    queryKey: ['workers'],
-    queryFn: getAdminWorkers,
-  });
-
   const { data: vehicles = [] } = useQuery<CollectionVehicle[]>({
     queryKey: ['vehicles-overview'],
     queryFn: getVehicles,
@@ -59,7 +54,7 @@ export const AdminOverview: React.FC = () => {
     (r) => r.status === 'in_progress' || r.status === 'assigned'
   ).length;
   const submittedReports = reports.filter((r) => r.status === 'submitted').length;
-  const activeWorkers = workers.filter((w) => w.is_active).length;
+  const activeWorkers = vehicles.filter((v) => v.status === 'on_route').length;
 
   // 1. Derive Reports by Status (Client-side)
   const statusCounts: Record<string, number> = {
@@ -143,19 +138,14 @@ export const AdminOverview: React.FC = () => {
             Municipal Operational Governance
           </h1>
           <p className="text-xs text-muted-foreground mt-1 max-w-xl">
-            Authoritative municipal command: Triage citizen complaints, dispatch drivers directly, and audit photographic collection proofs.
+            Authoritative municipal command for triaging citizen complaints, monitoring fleet status, and auditing operational outcomes.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Link to="/admin/triage">
             <Button size="sm" className="gap-2 font-bold shadow-md shadow-emerald-600/20 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">
-              <ShieldAlert className="w-4 h-4" /> Triage & Dispatch ({submittedReports})
-            </Button>
-          </Link>
-          <Link to="/admin/verification">
-            <Button size="sm" variant="outline" className="gap-2 font-semibold cursor-pointer">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Audit Proofs
+              <ShieldAlert className="w-4 h-4" /> Triage reports ({submittedReports})
             </Button>
           </Link>
           <Button size="sm" variant="outline" onClick={handleExportCsv} disabled={isExporting} className="gap-2 font-semibold cursor-pointer">
@@ -188,7 +178,7 @@ export const AdminOverview: React.FC = () => {
         <StatCard
           title="Active Field Fleet"
           value={activeWorkers}
-          subtitle="Drivers & compactors"
+          subtitle="Vehicles on route"
           icon={<Users className="w-5 h-5 text-purple-600" />}
         />
       </div>
@@ -318,11 +308,6 @@ export const AdminOverview: React.FC = () => {
               Real-time compactor and tipper vehicles registered in municipal operations
             </p>
           </div>
-          <Link to="/admin/workers">
-            <Button size="sm" variant="outline" className="text-xs font-bold gap-1 rounded-xl">
-              Manage Fleet <ArrowRight className="w-3.5 h-3.5" />
-            </Button>
-          </Link>
         </div>
 
         <div className="overflow-x-auto mt-3">
@@ -333,7 +318,7 @@ export const AdminOverview: React.FC = () => {
                 <th className="py-2.5 px-3">Type</th>
                 <th className="py-2.5 px-3">Capacity</th>
                 <th className="py-2.5 px-3">Status</th>
-                <th className="py-2.5 px-3">Assigned Driver</th>
+                <th className="py-2.5 px-3">Operational assignment</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/40">
@@ -369,7 +354,7 @@ export const AdminOverview: React.FC = () => {
                       </span>
                     </td>
                     <td className="py-3 px-3 text-muted-foreground">
-                      {v.driver_name || 'Unassigned'}
+                      {v.status === 'on_route' ? 'In service' : 'Available'}
                     </td>
                   </tr>
                 ))

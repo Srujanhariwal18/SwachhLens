@@ -5,12 +5,8 @@ import {
   Home, 
   PlusCircle, 
   FileText, 
-  Truck, 
   ShieldAlert, 
-  CheckCircle, 
   BarChart3, 
-  Users, 
-  Map, 
   Layers
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -28,21 +24,9 @@ export const DesktopSidebar: React.FC = () => {
       { to: '/report', label: 'Report Waste', icon: <PlusCircle className="w-4 h-4" /> },
       { to: '/bins', label: 'Smart IoT Bins', icon: <Home className="w-4 h-4" /> },
     ],
-    driver: [
-      { to: '/driver', label: 'Route Dashboard', icon: <Truck className="w-4 h-4" />, end: true },
-    ],
-    supervisor: [
-      { to: '/admin', label: 'Operations Center', icon: <BarChart3 className="w-4 h-4" />, end: true },
-      { to: '/admin/triage', label: 'Triage & Dispatch', icon: <ShieldAlert className="w-4 h-4" /> },
-      { to: '/admin/verification', label: 'Driver Proof Audit', icon: <CheckCircle className="w-4 h-4" /> },
-      { to: '/admin/workers', label: 'Workforce & Fleet', icon: <Users className="w-4 h-4" /> },
-      { to: '/admin/reports', label: 'Reports Explorer', icon: <Layers className="w-4 h-4" /> },
-    ],
     admin: [
       { to: '/admin', label: 'Operations Command', icon: <BarChart3 className="w-4 h-4" />, end: true },
-      { to: '/admin/triage', label: 'Triage & Dispatch', icon: <ShieldAlert className="w-4 h-4" /> },
-      { to: '/admin/verification', label: 'Driver Proof Audit', icon: <CheckCircle className="w-4 h-4" /> },
-      { to: '/admin/workers', label: 'Workforce & Fleet', icon: <Users className="w-4 h-4" /> },
+      { to: '/admin/triage', label: 'Report Triage', icon: <ShieldAlert className="w-4 h-4" /> },
       { to: '/admin/reports', label: 'Reports Explorer', icon: <Layers className="w-4 h-4" /> },
     ],
   };

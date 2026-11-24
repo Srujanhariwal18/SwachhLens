@@ -30,26 +30,6 @@ export const DEMO_USERS = {
     assigned_ward_ids: ['af3f21c1-da81-46c1-9eb4-0634ef660b3c'],
     is_active: true,
   },
-  'driver@demo.in': {
-    id: '0ebceab7-63da-40d1-a3ee-d72e3b7c07d3',
-    email: 'driver@demo.in',
-    full_name: 'Dev Driver Ravi',
-    name: 'Dev Driver Ravi',
-    role: 'driver',
-    ward_id: 'af3f21c1-da81-46c1-9eb4-0634ef660b3c',
-    assigned_ward_ids: ['af3f21c1-da81-46c1-9eb4-0634ef660b3c'],
-    is_active: true,
-  },
-  'supervisor@demo.in': {
-    id: '8d39b3ee-39f7-4de9-8ae6-b5728c914532',
-    email: 'supervisor@demo.in',
-    full_name: 'Dev Supervisor Ward 101',
-    name: 'Dev Supervisor Ward 101',
-    role: 'supervisor',
-    ward_id: 'af3f21c1-da81-46c1-9eb4-0634ef660b3c',
-    assigned_ward_ids: ['af3f21c1-da81-46c1-9eb4-0634ef660b3c'],
-    is_active: true,
-  },
   'admin@demo.in': {
     id: '26a9dfdc-bc63-4ade-af4f-763efdfaf8d9',
     email: 'admin@demo.in',
@@ -65,7 +45,7 @@ export const DEMO_USERS = {
     email: 'inactive@demo.in',
     full_name: 'Inactive Staff Member',
     name: 'Inactive Staff Member',
-    role: 'driver',
+    role: 'citizen',
     ward_id: null,
     assigned_ward_ids: [],
     is_active: false,
@@ -103,19 +83,7 @@ router.post('/sign-in', requireTestLegacyAuth, async (req, res, next) => {
           });
         }
 
-        // Query assigned ward IDs for supervisor
         let assignedWards = u.ward_id ? [u.ward_id] : [];
-        if (u.role === 'supervisor') {
-          try {
-            const wardRes = await query(
-              'SELECT ward_id FROM supervisor_ward_assignments WHERE supervisor_id = $1',
-              [u.id]
-            );
-            if (wardRes && wardRes.rows.length > 0) {
-              assignedWards = wardRes.rows.map((r) => r.ward_id);
-            }
-          } catch {}
-        }
 
         return res.status(200).json({
           status: 'success',
@@ -138,8 +106,6 @@ router.post('/sign-in', requireTestLegacyAuth, async (req, res, next) => {
     if (process.env.NODE_ENV === 'development') {
       let role = 'citizen';
       if (cleanEmail.includes('admin')) role = 'admin';
-      else if (cleanEmail.includes('supervisor')) role = 'supervisor';
-      else if (cleanEmail.includes('driver')) role = 'driver';
 
       try {
         const wardRes = await query('SELECT id FROM wards WHERE is_active = true LIMIT 1');
@@ -154,15 +120,6 @@ router.post('/sign-in', requireTestLegacyAuth, async (req, res, next) => {
         );
         if (insertRes && insertRes.rows.length > 0) {
           const u = insertRes.rows[0];
-
-          if (u.role === 'supervisor' && defaultWardId) {
-            await query(
-              `INSERT INTO supervisor_ward_assignments (supervisor_id, ward_id, assigned_by)
-               VALUES ($1, $2, $1)
-               ON CONFLICT (supervisor_id, ward_id) DO NOTHING`,
-              [u.id, defaultWardId]
-            );
-          }
 
           return res.status(200).json({
             status: 'success',
@@ -220,7 +177,7 @@ router.post('/sign-up', requireTestLegacyAuth, async (req, res, next) => {
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const assignedRole = ['admin', 'supervisor', 'driver', 'citizen'].includes(role) ? role : 'citizen';
+    const assignedRole = role === 'admin' ? 'admin' : 'citizen';
 
     // Persist to DB if connected
     try {
@@ -312,30 +269,6 @@ router.get('/me', async (req, res, next) => {
         assigned_ward_ids: actor.ward_id ? [actor.ward_id] : [],
         is_active: actor.is_active ?? true,
       };
-    }
-
-    if (profile.role === 'supervisor') {
-      try {
-        const wardRes = await query(
-          'SELECT ward_id FROM supervisor_ward_assignments WHERE supervisor_id = $1',
-          [profile.id]
-        );
-        if (wardRes && wardRes.rows.length > 0) {
-          profile.assigned_ward_ids = wardRes.rows.map((r) => r.ward_id);
-        }
-      } catch {}
-    }
-
-    if (profile.role === 'driver') {
-      try {
-        const vehRes = await query(
-          'SELECT vehicle_number FROM collection_vehicles WHERE assigned_driver_id = $1 LIMIT 1',
-          [profile.id]
-        );
-        if (vehRes && vehRes.rows.length > 0) {
-          profile.vehicle_registration = vehRes.rows[0].vehicle_number;
-        }
-      } catch {}
     }
 
     return res.status(200).json({
