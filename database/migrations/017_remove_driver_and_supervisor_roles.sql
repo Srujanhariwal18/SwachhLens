@@ -21,5 +21,6 @@ ALTER TABLE invitations
 -- Ward-supervisor mappings have no meaning once supervisors are retired.
 ALTER TABLE wards DROP CONSTRAINT IF EXISTS wards_supervisor_id_fkey;
 ALTER TABLE wards DROP COLUMN IF EXISTS supervisor_id;
-DROP TABLE IF EXISTS supervisor_ward_assignment_history;
-DROP TABLE IF EXISTS supervisor_ward_assignments;
+-- Keep historical records and avoid breaking objects that depend on these tables.
+ALTER TABLE IF EXISTS supervisor_ward_assignment_history RENAME TO archived_supervisor_ward_assignment_history;
+ALTER TABLE IF EXISTS supervisor_ward_assignments RENAME TO archived_supervisor_ward_assignments;

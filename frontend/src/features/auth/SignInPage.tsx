@@ -24,8 +24,9 @@ export const SignInPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [email, setEmail] = useState<string>('citizen@demo.in');
-  const [password, setPassword] = useState<string>('Demo@1234');
+  const useMock = import.meta.env.VITE_USE_MOCK === 'true';
+  const [email, setEmail] = useState(useMock ? 'citizen@demo.in' : '');
+  const [password, setPassword] = useState(useMock ? 'Demo@1234' : '');
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -165,7 +166,7 @@ export const SignInPage: React.FC = () => {
       </Card>
 
       {/* Collapsible Demo Accounts Panel (ONLY shown when VITE_USE_MOCK=true) */}
-      {true && (
+      {useMock && (
         <Card className="border-dashed border-border bg-card/60">
           <button
             type="button"

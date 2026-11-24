@@ -41,15 +41,9 @@ try {
 const server = app.listen(PORT, HOST, () => {
   console.log('\x1b[32m%s\x1b[0m', '=====================================================');
   console.log('\x1b[32m%s\x1b[0m', '  CleanCity - Public Waste Monitoring System');
-  console.log('\x1b[32m%s\x1b[0m', '  Unified Full-Stack Application Running');
+  console.log('\x1b[32m%s\x1b[0m', '  Backend API Running');
   console.log('\x1b[32m%s\x1b[0m', '=====================================================');
-  console.log(`  → Complete Application: http://localhost:${PORT}`);
-  console.log(`  → Public Civic Portal:  http://localhost:${PORT}/`);
-  console.log(`  → Report Waste Issue:   http://localhost:${PORT}/report`);
-  console.log(`  → Track Complaint:      http://localhost:${PORT}/track`);
-  console.log(`  → Smart IoT Waste Bins: http://localhost:${PORT}/bins`);
-  console.log(`  → Live Incident Feed:   http://localhost:${PORT}/feed`);
-  console.log(`  → Waste Categories:     http://localhost:${PORT}/categories`);
+  console.log(`  → Readiness:           http://localhost:${PORT}/ready`);
   console.log(`  → REST API Base:        http://localhost:${PORT}/api/v1\n`);
 });
 

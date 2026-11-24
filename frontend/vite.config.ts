@@ -1,9 +1,12 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, __dirname, 'VITE_');
+  const backendUrl = process.env.VITE_BACKEND_URL || env.VITE_BACKEND_URL || 'http://127.0.0.1:5000';
+  return {
   plugins: [react()],
   resolve: {
     alias: {
@@ -15,7 +18,7 @@ export default defineConfig({
     host: true,
     proxy: {
       '/api': {
-        target: process.env.VITE_BACKEND_URL || 'http://127.0.0.1:5000',
+        target: backendUrl,
         changeOrigin: true,
         secure: false,
         timeout: 60000,
@@ -25,7 +28,7 @@ export default defineConfig({
             const isRefused = err?.code === 'ECONNREFUSED';
             if (isRefused) {
               console.warn(
-                `\x1b[33m[CleanCity Proxy Notice]\x1b[0m Backend API is offline on port 5000. Start backend with: npm run dev (or run both with npm run dev:all)`
+                `[CleanCity] Backend API is unreachable at ${backendUrl}. Start it with npm --prefix backend run dev.`
               );
             } else {
               console.warn(`[vite proxy warn] ${req.method} ${req.url} issue:`, err.message);
@@ -37,7 +40,7 @@ export default defineConfig({
                   status: 'error',
                   code: isRefused ? 'BACKEND_OFFLINE' : 'PROXY_ERROR',
                   message: isRefused
-                    ? 'Backend API server is not running on port 5000. Start backend using "npm run dev" or "npm run dev:all".'
+                    ? 'Backend API is unreachable. Start the backend and check VITE_BACKEND_URL.'
                     : 'Backend service temporarily unavailable. Please retry.',
                 })
               );
@@ -47,5 +50,6 @@ export default defineConfig({
       },
     },
   },
+  };
 });
 

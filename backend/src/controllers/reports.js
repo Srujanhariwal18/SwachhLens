@@ -339,17 +339,13 @@ export async function createReport(req, res, next) {
         [report.id, null, 'submitted', reporterId, 'Initial report submission']
       );
 
-      // Create notification for ward supervisors inside the same transaction
-      const supervisors = await client.query(
-        'SELECT supervisor_id FROM supervisor_ward_assignments WHERE ward_id = $1',
-        [ward_id]
-      );
-      for (const sup of supervisors.rows) {
+      const admins = await client.query("SELECT id FROM profiles WHERE role = 'admin' AND is_active = TRUE");
+      for (const admin of admins.rows) {
         await createNotification(client, {
-          recipient_id: sup.supervisor_id,
+          recipient_id: admin.id,
           title: 'New Waste Report Submitted',
-          message: `New report ${report.report_number} submitted in your ward.`,
-          type: 'report_created',
+          message: `New report ${report.report_number} submitted for municipal review.`,
+          type: 'report_update',
           entity_type: 'waste_report',
           entity_id: report.id,
         });

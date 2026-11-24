@@ -11,14 +11,14 @@ export async function getWards(req, res, next) {
     let result;
     try {
       result = await query(
-        `SELECT id, ward_number, name, zone_name, description, supervisor_id, boundary_geojson, created_at, updated_at
+        `SELECT id, ward_number, name, zone_name, description, boundary_geojson, created_at, updated_at
          FROM wards
          ORDER BY ward_number ASC`
       );
     } catch (colErr) {
       if (colErr.message && colErr.message.includes('boundary_geojson')) {
         result = await query(
-          `SELECT id, ward_number, name, zone_name, description, supervisor_id, NULL as boundary_geojson, created_at, updated_at
+          `SELECT id, ward_number, name, zone_name, description, NULL as boundary_geojson, created_at, updated_at
            FROM wards
            ORDER BY ward_number ASC`
         );
@@ -52,7 +52,7 @@ export async function getWardById(req, res, next) {
     let result;
     try {
       result = await query(
-        `SELECT id, ward_number, name, zone_name, description, supervisor_id, boundary_geojson, created_at, updated_at
+        `SELECT id, ward_number, name, zone_name, description, boundary_geojson, created_at, updated_at
          FROM wards
          WHERE id = $1`,
         [id]
@@ -60,7 +60,7 @@ export async function getWardById(req, res, next) {
     } catch (colErr) {
       if (colErr.message && colErr.message.includes('boundary_geojson')) {
         result = await query(
-          `SELECT id, ward_number, name, zone_name, description, supervisor_id, NULL as boundary_geojson, created_at, updated_at
+          `SELECT id, ward_number, name, zone_name, description, NULL as boundary_geojson, created_at, updated_at
            FROM wards
            WHERE id = $1`,
           [id]

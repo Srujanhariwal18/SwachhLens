@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS profiles (
   full_name     VARCHAR(100) NOT NULL,
   phone_number  VARCHAR(20),
   role          VARCHAR(20)  NOT NULL DEFAULT 'citizen'
-                             CHECK (role IN ('citizen', 'admin')),
+                             CHECK (role IN ('citizen', 'driver', 'supervisor', 'admin')),
   ward_id       UUID         REFERENCES wards(id) ON DELETE SET NULL,
   is_active     BOOLEAN      NOT NULL DEFAULT TRUE,
   created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
