@@ -11,7 +11,6 @@ import categoriesRouter from './routes/categories.js';
 import reportsRouter from './routes/reports.js';
 import assignmentsRouter from './routes/assignments.js';
 import verificationRouter from './routes/verification.js';
-import webhooksRouter from './routes/webhooks.js';
 import adminRouter from './routes/admin.js';
 import notificationsRouter from './routes/notifications.js';
 import analyticsRouter from './routes/analytics.js';
@@ -198,7 +197,6 @@ app.use('/api/v1/categories', categoriesRouter);
 app.use('/api/v1/reports', reportsRouter);
 app.use('/api/v1/assignments', assignmentsRouter);
 app.use('/api/v1/verification', verificationRouter);
-app.use('/api/v1/webhooks', webhookLimiter, webhooksRouter);
 app.use('/api/v1/admin', adminRouter);
 app.use('/api/v1/notifications', notificationsRouter);
 app.use('/api/v1/analytics', analyticsRouter);
@@ -260,3 +258,4 @@ export function errorHandler(err, req, res, next) {
 app.use(errorHandler);
 
 export default app;
+

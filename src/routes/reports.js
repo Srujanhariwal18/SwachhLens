@@ -7,7 +7,6 @@ import {
   getReportById,
   updateReportStatus,
   getCurrentProfile,
-  syncProfile,
   getReportHistory,
   updateProfile,
   exportReportsCsv,
@@ -43,7 +42,6 @@ router.use(requireAuth);
 
 router.get('/me', getCurrentProfile);
 router.patch('/me', updateProfile);
-router.post('/sync-profile', authSyncLimiter, syncProfile);
 router.get('/export/csv', requireRole('admin'), exportReportsCsv);
 router.post('/check-duplicate', reportMutationLimiter, checkDuplicateReport);
 router.get('/escalations', requireRole('admin'), getEscalatedReports);
@@ -59,3 +57,4 @@ router.post('/:id/escalate', requireRole('admin'), escalateReport);
 router.patch('/:id/priority', requireRole('admin'), updateReportPriority);
 
 export default router;
+
