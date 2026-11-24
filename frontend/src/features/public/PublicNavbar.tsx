@@ -242,7 +242,7 @@ export const PublicNavbar: React.FC = () => {
                     onClick={() => setIsMobileMenuOpen(false)}
                   >
                     <Button variant="outline" className="w-full justify-center text-xs font-semibold">
-                      Staff Sign In
+                      Sign in
                     </Button>
                   </Link>
                 )}

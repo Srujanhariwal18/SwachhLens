@@ -43,9 +43,14 @@ function loadDatabase(): MockDatabaseState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (!parsed.users || parsed.users.length === 0) {
-        parsed.users = [...SEED_AUTH_USERS];
-      }
+      // Refresh seeded accounts without clearing saved reports or citizen registrations.
+      const seededIds = new Set(SEED_AUTH_USERS.map((user) => user.id));
+      const seededEmails = new Set(SEED_AUTH_USERS.map((user) => user.email));
+      const users: SeedAuthUser[] = Array.isArray(parsed.users) ? parsed.users : [];
+      parsed.users = [
+        ...SEED_AUTH_USERS,
+        ...users.filter((user) => user.role === 'citizen' && !seededIds.has(user.id) && !seededEmails.has(user.email)),
+      ];
       return parsed;
     }
   } catch (err) {

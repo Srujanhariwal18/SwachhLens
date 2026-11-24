@@ -1,5 +1,6 @@
 import { http, HttpResponse, delay } from 'msw';
 import { MockDB } from './db';
+import type { PublicReportSubmission } from '@/lib/api';
 
 // Simulate realistic municipal network latency between 300ms and 650ms
 const networkDelay = () => delay(Math.floor(300 + Math.random() * 350));
@@ -14,6 +15,46 @@ export const handlers = [
       status: 'success',
       data: MockDB.getPublicStats(),
     });
+  }),
+
+  http.get('/api/v1/public/reports', ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const page = Number(params.get('page')) || 1;
+    const limit = Number(params.get('limit')) || 10;
+    const category = params.get('category_id');
+    const search = params.get('search')?.toLowerCase();
+    const reports = MockDB.getReports({ status: params.get('status') || undefined })
+      .filter((report) => !category || report.category_id === category)
+      .filter((report) => !search || [report.report_number, report.address_description, report.description]
+        .some((text) => text.toLowerCase().includes(search)));
+    return HttpResponse.json({ status: 'success', data: {
+      items: reports.slice((page - 1) * limit, page * limit),
+      pagination: { page, limit, total: reports.length, total_pages: Math.ceil(reports.length / limit) },
+    } });
+  }),
+
+  http.post('/api/v1/public/reports', async ({ request }) => {
+    const input = await request.json() as PublicReportSubmission;
+    const report = MockDB.createReport({
+      ...input,
+      ward_id: input.ward_id || '',
+      category_id: input.category_id || '',
+      reporter_id: 'public-demo',
+      reporter_name: input.reporter_name || 'Public reporter',
+    });
+    return HttpResponse.json({ status: 'success', data: {
+      data: report,
+      ticket_number: report.report_number,
+      tracking_url: `/track/${report.report_number}`,
+    } }, { status: 201 });
+  }),
+
+  http.get('/api/v1/public/reports/track/:identifier', ({ params }) => {
+    const identifier = String(params.identifier).toLowerCase();
+    const report = MockDB.getReports().find((item) =>
+      item.id.toLowerCase() === identifier || item.report_number.toLowerCase() === identifier);
+    if (!report) return HttpResponse.json({ status: 'error', message: 'Report not found.' }, { status: 404 });
+    return HttpResponse.json({ status: 'success', data: { ...report, history: [], notifications: [] } });
   }),
 
   // -------------------------------------------------------------
@@ -104,6 +145,8 @@ export const handlers = [
       data: user,
     });
   }),
+
+  http.post('/api/v1/auth/sign-out', () => HttpResponse.json({ status: 'success' })),
 
   http.post('/api/v1/auth/forgot-password', async ({ request }) => {
     await networkDelay();

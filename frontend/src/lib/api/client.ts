@@ -5,7 +5,9 @@
  */
 
 // BACKEND-SWAP: In production, points to Express or Supabase Edge Functions URL
-export const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
+export const API_BASE_URL = import.meta.env.VITE_USE_MOCK === 'true'
+  ? '/api/v1'
+  : import.meta.env.VITE_API_URL || '/api/v1';
 
 export class ApiError extends Error {
   status: number;

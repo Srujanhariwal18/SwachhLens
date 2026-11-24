@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
+import { DEMO_ACCOUNTS } from './demoAccounts';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/shared/ui/Card';
 import { Input } from '@/shared/ui/Input';
@@ -11,12 +12,7 @@ import {
   Mail, 
   AlertCircle, 
   ChevronDown, 
-  ChevronUp, 
-  UserCheck, 
-  Truck, 
-  ShieldAlert, 
-  ShieldCheck,
-  UserX 
+  ChevronUp,
 } from 'lucide-react';
 
 export const SignInPage: React.FC = () => {
@@ -25,8 +21,8 @@ export const SignInPage: React.FC = () => {
   const location = useLocation();
 
   const useMock = import.meta.env.VITE_USE_MOCK === 'true';
-  const [email, setEmail] = useState(useMock ? 'citizen@demo.in' : '');
-  const [password, setPassword] = useState(useMock ? 'Demo@1234' : '');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -69,9 +65,9 @@ export const SignInPage: React.FC = () => {
     }
   };
 
-  const handleAutofill = (demoEmail: string) => {
+  const handleAutofill = (demoEmail: string, demoPassword: string) => {
     setEmail(demoEmail);
-    setPassword('Demo@1234');
+    setPassword(demoPassword);
     setErrorMessage(null);
   };
 
@@ -176,7 +172,7 @@ export const SignInPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
               <span className="text-xs font-bold text-foreground uppercase tracking-wider font-mono">
-                Authorized Role Credentials
+                Demo accounts
               </span>
             </div>
             {isDemoPanelOpen ? (
@@ -188,75 +184,19 @@ export const SignInPage: React.FC = () => {
 
           {isDemoPanelOpen && (
             <div className="p-4 pt-0 border-t border-border/60 space-y-2">
-              <p className="text-[11px] text-muted-foreground mb-3">
-                Click any account to autofill credentials (default password: <code className="bg-secondary px-1 py-0.5 rounded text-foreground font-mono">Demo@1234</code>):
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => handleAutofill('citizen.rahul@example.com')}
-                  className="p-2.5 rounded-lg border border-border bg-card hover:border-emerald-500 text-left transition-all flex items-center gap-2"
-                >
-                  <UserCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <div>
-                    <div className="font-bold text-foreground">Citizen</div>
-                    <div className="text-[10px] text-muted-foreground">citizen.rahul@example.com</div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleAutofill('driver.ravi@example.com')}
-                  className="p-2.5 rounded-lg border border-border bg-card hover:border-blue-500 text-left transition-all flex items-center gap-2"
-                >
-                  <Truck className="w-4 h-4 text-blue-600 shrink-0" />
-                  <div>
-                    <div className="font-bold text-foreground">Driver</div>
-                    <div className="text-[10px] text-muted-foreground">driver.ravi@example.com</div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleAutofill('supervisor.w101@example.com')}
-                  className="p-2.5 rounded-lg border border-border bg-card hover:border-sky-500 text-left transition-all flex items-center gap-2"
-                >
-                  <ShieldAlert className="w-4 h-4 text-sky-600 shrink-0" />
-                  <div>
-                    <div className="font-bold text-foreground">Supervisor</div>
-                    <div className="text-[10px] text-muted-foreground">supervisor.w101@example.com</div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleAutofill('srujanhariwal464@gmail.com')}
-                  className="p-2.5 rounded-lg border border-border bg-card hover:border-purple-500 text-left transition-all flex items-center gap-2"
-                >
-                  <ShieldCheck className="w-4 h-4 text-purple-600 shrink-0" />
-                  <div>
-                    <div className="font-bold text-foreground">Admin</div>
-                    <div className="text-[10px] text-muted-foreground">srujanhariwal464@gmail.com</div>
-                  </div>
-                </button>
-              </div>
-
-              {/* Inactive Account demo button */}
-              <div className="pt-2 border-t border-border/40">
-                <button
-                  type="button"
-                  onClick={() => handleAutofill('inactive@demo.in')}
-                  className="w-full p-2 rounded-lg border border-rose-300/40 bg-rose-50/20 dark:bg-rose-950/20 hover:border-rose-400 text-left transition-all flex items-center gap-2 text-xs"
-                >
-                  <UserX className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                  <div>
-                    <span className="font-semibold text-rose-700 dark:text-rose-300">
-                      Test Inactive Account State
-                    </span>
-                    <span className="text-[10px] text-muted-foreground ml-1.5">(inactive@demo.in)</span>
-                  </div>
-                </button>
+              <p className="text-xs text-muted-foreground">Choose a demo account to fill in its email and password.</p>
+              <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                {DEMO_ACCOUNTS.map((account) => (
+                  <button
+                    key={account.email}
+                    type="button"
+                    onClick={() => handleAutofill(account.email, account.password)}
+                    className="rounded-lg border border-border bg-card p-2.5 text-left hover:border-primary"
+                  >
+                    <span className="block font-bold text-foreground">{account.label}</span>
+                    <span className="block text-muted-foreground">{account.email}</span>
+                  </button>
+                ))}
               </div>
             </div>
           )}
@@ -265,5 +205,3 @@ export const SignInPage: React.FC = () => {
     </div>
   );
 };
-
-
