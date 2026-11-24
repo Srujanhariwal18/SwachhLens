@@ -24,6 +24,7 @@ import metricsRouter from './routes/metrics.js';
 import authRouter from './routes/auth.js';
 import publicRouter from './routes/public.js';
 import usersRouter from './routes/users.js';
+import webhooksRouter from './routes/webhooks.js';
 
 const app = express();
 
@@ -208,6 +209,7 @@ app.use('/api/v1/bins', binsRouter);
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/public', publicRouter);
 app.use('/api/v1/users', usersRouter);
+app.use('/api/v1/webhooks', webhookLimiter, webhooksRouter);
 
 // 404 Not Found handler for unmatched routes
 app.use((req, res) => {
