@@ -24,7 +24,6 @@ import {
   AlertTriangle,
   RefreshCw,
   Bell,
-  Sparkles,
   ArrowRight,
   PlusCircle,
   FileText
@@ -79,61 +78,57 @@ export const PublicTracker: React.FC = () => {
 
   const mapMarker = report
     ? [
-        {
-          id: report.id,
-          latitude: lat,
-          longitude: lng,
-          title: report.address_description || 'Waste Incident Location',
-          category: report.category_name,
-          color: report.category_color,
-          status: report.status,
-        },
-      ]
+      {
+        id: report.id,
+        latitude: lat,
+        longitude: lng,
+        title: report.address_description || 'Waste Incident Location',
+        category: report.category_name,
+        color: report.category_color,
+        status: report.status,
+      },
+    ]
     : [];
 
   return (
-    <div className="max-w-5xl mx-auto py-6 sm:py-8 space-y-8 animate-in fade-in duration-300">
-      {/* Header Banner & Live Tracker Search */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-primary/15 via-primary/5 to-transparent border border-primary/20 p-6 sm:p-8 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-primary/20 text-primary shadow-xs">
-              <Sparkles className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground font-display">
-                Track a waste report
-              </h1>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Check verified status updates and clearance evidence using your private ticket ID.
-              </p>
-            </div>
+    <div className="max-w-5xl mx-auto py-4 sm:py-6 space-y-8 animate-in fade-in duration-200">
+      {/* Clean Header & Search */}
+      <div className="space-y-5 pb-6 border-b border-border/60">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+              Ticket Lookup
+            </p>
+            <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-display">
+              Track a Waste Report
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Enter your private ticket ID to check live status and resolution history.
+            </p>
           </div>
 
-          <Link to="/report">
-            <Button size="sm" className="gap-2 font-bold shadow-md shadow-emerald-600/20 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">
-              <PlusCircle className="w-4 h-4" /> File New Complaint
+          <Link to="/report" className="shrink-0">
+            <Button size="sm" className="gap-1.5">
+              <PlusCircle className="w-4 h-4" />
+              Report Issue
             </Button>
           </Link>
         </div>
 
-        {/* Search Bar */}
-        <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-2 max-w-2xl">
+        <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-2.5 max-w-2xl">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <Input
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Paste the private ticket ID you received"
-              className="pl-10 font-mono text-xs sm:text-sm bg-card/90 border-primary/30 focus:border-primary rounded-xl h-11"
+              placeholder="Paste your private ticket ID..."
+              className="pl-10 font-mono text-sm h-11"
             />
           </div>
-          <Button type="submit" className="font-bold shrink-0 gap-1.5 h-11 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shadow-xs">
-            Track Incident <ArrowRight className="w-4 h-4" />
+          <Button type="submit" size="lg" className="shrink-0 gap-1.5 h-11 px-5">
+            Track <ArrowRight className="w-4 h-4" />
           </Button>
         </form>
-
-        <p className="mt-3.5 text-xs leading-relaxed text-muted-foreground">For privacy, ticket IDs are intentionally long and cannot be looked up by an internal report number.</p>
       </div>
 
       {/* When no identifier is provided */}
@@ -366,23 +361,21 @@ export const PublicTracker: React.FC = () => {
               ].map((stage) => (
                 <div
                   key={stage.id}
-                  className={`p-3.5 rounded-2xl border transition-all flex flex-col justify-between ${
-                    stage.isActive
+                  className={`p-3.5 rounded-2xl border transition-all flex flex-col justify-between ${stage.isActive
                       ? 'border-primary bg-primary/10 shadow-sm ring-2 ring-primary/20'
                       : stage.isCompleted
-                      ? 'border-emerald-500/40 bg-emerald-500/5 text-foreground'
-                      : 'border-border bg-card/40 opacity-60'
-                  }`}
+                        ? 'border-emerald-500/40 bg-emerald-500/5 text-foreground'
+                        : 'border-border bg-card/40 opacity-60'
+                    }`}
                 >
                   <div className="flex items-center justify-between mb-2">
                     <span
-                      className={`w-6 h-6 rounded-full text-xs font-black flex items-center justify-center font-mono ${
-                        stage.isActive
+                      className={`w-6 h-6 rounded-full text-xs font-black flex items-center justify-center font-mono ${stage.isActive
                           ? 'bg-primary text-primary-foreground'
                           : stage.isCompleted
-                          ? 'bg-emerald-500 text-white'
-                          : 'bg-muted text-muted-foreground'
-                      }`}
+                            ? 'bg-emerald-500 text-white'
+                            : 'bg-muted text-muted-foreground'
+                        }`}
                     >
                       {stage.isCompleted && !stage.isActive ? (
                         <Check className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -391,13 +384,12 @@ export const PublicTracker: React.FC = () => {
                       )}
                     </span>
                     <div
-                      className={`${
-                        stage.isActive
+                      className={`${stage.isActive
                           ? 'text-primary'
                           : stage.isCompleted
-                          ? 'text-emerald-500'
-                          : 'text-muted-foreground'
-                      }`}
+                            ? 'text-emerald-500'
+                            : 'text-muted-foreground'
+                        }`}
                     >
                       {stage.icon}
                     </div>
@@ -436,11 +428,10 @@ export const PublicTracker: React.FC = () => {
                     report.notifications.map((n, idx) => (
                       <div
                         key={idx}
-                        className={`p-3 rounded-xl border transition-all text-xs ${
-                          n.completed
+                        className={`p-3 rounded-xl border transition-all text-xs ${n.completed
                             ? 'border-emerald-500/30 bg-emerald-500/5'
                             : 'border-border/60 bg-muted/20 opacity-60'
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center justify-between font-semibold mb-1">
                           <span className="flex items-center gap-1.5 text-foreground">

@@ -1,0 +1,22 @@
+{
+  "name": "public-waste-collection-monitoring-system-root",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm --prefix backend run dev",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "start": "npm --prefix backend start",
+    "test": "npm --prefix backend test",
+    "test:backend": "npm --prefix backend test",
+    "test:frontend": "npm --prefix frontend test",
+    "build": "npm --prefix frontend run build",
+    "seed": "npm --prefix backend run seed",
+    "migrate": "npm --prefix backend run migrate",
+    "job:sla": "npm --prefix backend run job:sla",
+    "job:retention": "npm --prefix backend run job:retention",
+    "user:list": "npm --prefix backend run user:list",
+    "user:set": "npm --prefix backend run user:set"
+  }
+}

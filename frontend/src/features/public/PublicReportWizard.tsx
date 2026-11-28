@@ -14,7 +14,6 @@ CheckCircle2,
 ArrowRight,
 ArrowLeft,
 Upload,
-Sparkles,
 BellRing,
 Copy,
 Check,
@@ -202,18 +201,17 @@ export const PublicReportWizard: React.FC = () => {
   ];
 
   return (
-    <div className="max-w-3xl mx-auto py-6 sm:py-8 space-y-8 animate-in fade-in duration-300">
-      {/* Header Banner */}
-      <div className="text-center space-y-3">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold border border-emerald-500/20 shadow-xs">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>Public Civic Reporting • Zero Login Required</span>
-        </div>
-        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground font-display">
-          Report Municipal Waste Issue
+    <div className="max-w-3xl mx-auto py-4 sm:py-6 space-y-8 animate-in fade-in duration-200">
+      {/* Clean Header */}
+      <div className="text-center space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+          Anonymous Public Reporting
+        </p>
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground font-display">
+          Report a Waste Issue
         </h1>
-        <p className="text-xs sm:text-sm text-muted-foreground max-w-lg mx-auto leading-relaxed">
-          Submit geotagged photographic evidence. Your complaint will be directly triaged by the Head of Operations and dispatched to a field compactor unit.
+        <p className="text-sm text-muted-foreground max-w-lg mx-auto leading-relaxed">
+          Upload a quick photo and pin the location. No account required.
         </p>
       </div>
 

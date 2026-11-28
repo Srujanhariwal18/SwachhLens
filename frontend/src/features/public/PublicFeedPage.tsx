@@ -1,7 +1,7 @@
-import React,{ useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getPublicReportsFeed,getCategories } from '@/lib/api';
+import { getPublicReportsFeed, getCategories } from '@/lib/api';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { Button } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Input';
@@ -10,13 +10,14 @@ import { Card } from '@/shared/ui/Card';
 import { formatDate } from '@/lib/utils';
 import { generateWastePhotoSvg } from '@/lib/placeholders';
 import {
-Search,CheckCircle2,ArrowRight,
-PlusCircle,
-MapPin,
-Scale,
-Sparkles,
-RefreshCw,
-SlidersHorizontal
+  Search,
+  CheckCircle2,
+  ArrowRight,
+  PlusCircle,
+  MapPin,
+  Scale,
+  RefreshCw,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 export const PublicFeedPage: React.FC = () => {
@@ -48,45 +49,45 @@ export const PublicFeedPage: React.FC = () => {
   const pagination = feedData?.pagination;
 
   return (
-    <div className="max-w-6xl mx-auto py-6 sm:py-8 space-y-8 animate-in fade-in duration-300">
-      {/* Top Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-linear-to-b from-primary/15 via-primary/5 to-transparent border border-primary/20 p-6 sm:p-8 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold mb-2.5">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Transparent Bengaluru Civic Operations</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground font-display">
-              Public Live Complaints & Cleanups Feed
-            </h1>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-2xl leading-relaxed">
-              Inspect all municipal waste complaints, active collection dispatches, and photographic
-              cleanliness proofs verified by the Head of Operations.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => refetch()}
-              className="gap-1.5 text-xs font-bold rounded-xl cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} /> Refresh Feed
-            </Button>
-            <Link to="/report">
-              <Button size="sm" className="gap-2 font-bold shadow-md shadow-emerald-600/20 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl px-4 py-2 cursor-pointer">
-                <PlusCircle className="w-4 h-4" /> Report Waste
-              </Button>
-            </Link>
-          </div>
+    <div className="max-w-6xl mx-auto py-4 sm:py-6 space-y-6 animate-in fade-in duration-200">
+      {/* Clean Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-border/60">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+            Public Transparency
+          </p>
+          <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-display">
+            Live Complaints Feed
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground max-w-xl">
+            Browse active municipal waste reports, ongoing cleanups, and verified resolutions.
+          </p>
         </div>
 
-        {/* Filter Controls Bar */}
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            className="gap-1.5"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+          <Link to="/report">
+            <Button size="sm" className="gap-1.5">
+              <PlusCircle className="w-4 h-4" />
+              Report Issue
+            </Button>
+          </Link>
+        </div>
+      </div>
+
+      {/* Filters Toolbar */}
+      <div className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="relative">
-            <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <Input
               value={search}
               onChange={(e) => {
@@ -94,7 +95,7 @@ export const PublicFeedPage: React.FC = () => {
                 setPage(1);
               }}
               placeholder="Search ticket, landmark, or street..."
-              className="pl-10 text-xs bg-card rounded-xl h-10 border-border/80"
+              className="pl-10"
             />
           </div>
 
@@ -104,14 +105,13 @@ export const PublicFeedPage: React.FC = () => {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="text-xs bg-card rounded-xl h-10 border-border/80"
           >
-            <option value="all">All Operational Statuses</option>
+            <option value="all">All Statuses</option>
             <option value="submitted">Submitted</option>
-            <option value="verified">Verified by Operations</option>
-            <option value="assigned">Driver Dispatched</option>
-            <option value="in_progress">Collection In Progress</option>
-            <option value="resolved">Cleaned & Resolved</option>
+            <option value="verified">Verified</option>
+            <option value="assigned">Assigned</option>
+            <option value="in_progress">In Progress</option>
+            <option value="resolved">Resolved</option>
             <option value="rejected">Rejected</option>
           </Select>
 
@@ -121,9 +121,8 @@ export const PublicFeedPage: React.FC = () => {
               setCategoryFilter(e.target.value);
               setPage(1);
             }}
-            className="text-xs bg-card rounded-xl h-10 border-border/80"
           >
-            <option value="all">All Waste Categories</option>
+            <option value="all">All Categories</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -132,14 +131,14 @@ export const PublicFeedPage: React.FC = () => {
           </Select>
         </div>
 
-        {/* Quick Status Chips */}
-        <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-[11px] text-muted-foreground font-medium mr-1">Quick Filters:</span>
+        {/* Quick Status Pills */}
+        <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { id: 'all', label: 'All Items' },
-            { id: 'resolved', label: 'Cleaned & Proof Verified' },
+            { id: 'all', label: 'All' },
+            { id: 'resolved', label: 'Resolved' },
             { id: 'in_progress', label: 'In Progress' },
-            { id: 'assigned', label: 'Driver Dispatched' },
+            { id: 'verified', label: 'Verified' },
+            { id: 'submitted', label: 'Submitted' },
           ].map((chip) => (
             <button
               key={chip.id}
@@ -148,10 +147,10 @@ export const PublicFeedPage: React.FC = () => {
                 setStatusFilter(chip.id);
                 setPage(1);
               }}
-              className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                 statusFilter === chip.id
-                  ? 'bg-emerald-600 text-white font-bold shadow-xs'
-                  : 'bg-secondary/80 text-muted-foreground hover:text-foreground hover:bg-secondary'
+                  ? 'bg-primary text-primary-foreground font-semibold'
+                  : 'bg-secondary/70 text-muted-foreground hover:text-foreground hover:bg-secondary'
               }`}
             >
               {chip.label}
@@ -160,7 +159,7 @@ export const PublicFeedPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Grid of Complaints */}
+      {/* Reports Grid */}
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {[...Array(6)].map((_, i) => (
@@ -168,13 +167,13 @@ export const PublicFeedPage: React.FC = () => {
           ))}
         </div>
       ) : reports.length === 0 ? (
-        <Card className="p-12 text-center border-dashed border-border/80">
-          <div className="w-14 h-14 rounded-2xl bg-secondary mx-auto flex items-center justify-center mb-3 text-muted-foreground">
-            <SlidersHorizontal className="w-7 h-7" />
+        <Card className="p-12 text-center border-dashed">
+          <div className="w-12 h-12 rounded-2xl bg-secondary mx-auto flex items-center justify-center mb-3 text-muted-foreground">
+            <SlidersHorizontal className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-bold text-foreground">No Complaints Found</h3>
+          <h3 className="text-base font-bold text-foreground">No complaints found</h3>
           <p className="text-xs text-muted-foreground mt-1 mb-5">
-            Try adjusting your search criteria or filter selections to view complaints.
+            Try adjusting your search or clearing the active filters.
           </p>
           <Button
             variant="outline"
@@ -185,7 +184,7 @@ export const PublicFeedPage: React.FC = () => {
               setSearch('');
             }}
           >
-            Clear All Filters
+            Clear Filters
           </Button>
         </Card>
       ) : (
@@ -193,11 +192,10 @@ export const PublicFeedPage: React.FC = () => {
           {reports.map((report) => (
             <Card
               key={report.id}
-              className="overflow-hidden flex flex-col justify-between hover:border-primary/50 transition-all duration-200 group"
+              className="overflow-hidden flex flex-col justify-between hover:border-primary/40 hover:shadow-md transition-all duration-200 group"
             >
               <div>
-                {/* Photo Header */}
-                <div className="relative h-44 w-full bg-muted overflow-hidden">
+                <div className="relative h-44 w-full bg-secondary overflow-hidden">
                   <img
                     src={
                       report.photo_url ||
@@ -208,22 +206,28 @@ export const PublicFeedPage: React.FC = () => {
                       )
                     }
                     alt={report.address_description || 'Waste issue'}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).src = generateWastePhotoSvg(
+                        report.category_name || 'GENERAL',
+                        report.report_number || 'CIVIC',
+                        report.status || 'submitted'
+                      );
+                    }}
                   />
-                  <div className="absolute top-2.5 left-2.5">
-                    <StatusBadge status={report.status} />
+                  <div className="absolute top-3 left-3">
+                    <StatusBadge status={report.status} size="sm" />
                   </div>
                   {report.status === 'resolved' && (
-                    <div className="absolute bottom-2.5 right-2.5 px-2 py-1 rounded-md bg-emerald-600/90 text-white font-mono text-[10px] font-bold flex items-center gap-1 shadow-sm backdrop-blur-xs">
-                      <CheckCircle2 className="w-3 h-3" /> Proof Verified
+                    <div className="absolute bottom-2.5 right-2.5 px-2 py-1 rounded-lg bg-emerald-600/90 text-white font-mono text-[10px] font-semibold flex items-center gap-1 backdrop-blur-xs">
+                      <CheckCircle2 className="w-3 h-3" /> Resolved
                     </div>
                   )}
                 </div>
 
-                {/* Card Content */}
                 <div className="p-4 space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-mono font-bold text-foreground">
+                    <span className="font-mono font-semibold text-foreground">
                       {report.report_number}
                     </span>
                     <span className="text-[11px] text-muted-foreground">
@@ -235,35 +239,32 @@ export const PublicFeedPage: React.FC = () => {
                     {report.address_description || 'Civic Incident'}
                   </h3>
 
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1 truncate">
-                      <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
-                      {report.address_description || 'Bengaluru Municipal Operational Sector'}
-                    </span>
+                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground truncate">
+                    <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
+                    <span className="truncate">{report.address_description || 'Bengaluru'}</span>
                   </div>
 
-                  <div className="flex items-center gap-2 pt-1 text-xs">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: report.category_color }}
-                    />
-                    <span className="text-muted-foreground font-medium truncate">
+                  <div className="flex items-center justify-between pt-1 text-xs">
+                    <span className="flex items-center gap-1.5 text-muted-foreground font-medium truncate">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: report.category_color || '#059669' }}
+                      />
                       {report.category_name}
                     </span>
-                  </div>
 
-                  {report.proof_weight_kg && (
-                    <div className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">
-                      <Scale className="w-3 h-3" /> {report.proof_weight_kg} kg collected
-                    </div>
-                  )}
+                    {report.proof_weight_kg && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
+                        <Scale className="w-3 h-3" /> {report.proof_weight_kg} kg
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              {/* Card Footer */}
               <div className="p-4 pt-0">
-                <Link to={`/track/${report.report_number}`}>
-                  <Button variant="outline" size="sm" className="w-full gap-1.5 text-xs font-semibold group-hover:border-primary/60">
+                <Link to={`/track/${encodeURIComponent(report.report_number)}`}>
+                  <Button variant="outline" size="sm" className="w-full gap-1.5">
                     Track Progress <ArrowRight className="w-3.5 h-3.5" />
                   </Button>
                 </Link>
@@ -273,15 +274,14 @@ export const PublicFeedPage: React.FC = () => {
         </div>
       )}
 
-      {/* Pagination Controls */}
+      {/* Pagination */}
       {pagination && pagination.total_pages > 1 && (
-        <div className="flex items-center justify-center gap-3 pt-4">
+        <div className="flex items-center justify-center gap-3 pt-2">
           <Button
             variant="outline"
             size="sm"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page <= 1}
-            className="text-xs"
           >
             Previous
           </Button>
@@ -294,7 +294,6 @@ export const PublicFeedPage: React.FC = () => {
             size="sm"
             onClick={() => setPage((p) => Math.min(pagination.total_pages, p + 1))}
             disabled={page >= pagination.total_pages}
-            className="text-xs"
           >
             Next
           </Button>

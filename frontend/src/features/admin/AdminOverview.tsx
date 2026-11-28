@@ -1,16 +1,20 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getReports,getVehicles,exportReportsCsv } from '@/lib/api';
+import { getReports, getVehicles, exportReportsCsv } from '@/lib/api';
 import { StatCard } from '@/shared/components/StatCard';
 import { Button } from '@/shared/ui/Button';
-import { Card,CardHeader,CardTitle } from '@/shared/ui/Card';
+import { Card, CardHeader, CardTitle } from '@/shared/ui/Card';
 import { Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import {
-BarChart3,
-CheckCircle2,Truck,
-Users,ShieldAlert,
-Sparkles,Download,Loader2
+  BarChart3,
+  CheckCircle2,
+  Truck,
+  Users,
+  ShieldAlert,
+  Download,
+  Loader2,
+  ArrowRight,
 } from 'lucide-react';
 import { CollectionVehicle } from '@/types';
 
@@ -32,9 +36,8 @@ export const AdminOverview: React.FC = () => {
     (r) => r.status === 'in_progress' || r.status === 'assigned'
   ).length;
   const submittedReports = reports.filter((r) => r.status === 'submitted').length;
-  const activeWorkers = vehicles.filter((v) => v.status === 'on_route').length;
+  const activeVehicles = vehicles.filter((v) => v.status === 'on_route').length;
 
-  // 1. Derive Reports by Status (Client-side)
   const statusCounts: Record<string, number> = {
     submitted: 0,
     verified: 0,
@@ -82,81 +85,88 @@ export const AdminOverview: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      {/* Overview Header & Operations Quick Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:p-8 rounded-3xl bg-linear-to-r from-emerald-600/10 via-emerald-600/5 to-transparent border border-emerald-600/20">
+      {/* Clean Workspace Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-border/60">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold mb-2">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Head of Operations Command Center</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-            Municipal Operational Governance
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+            Operations Command
+          </p>
+          <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-display">
+            Municipal Overview
           </h1>
-          <p className="text-xs text-muted-foreground mt-1 max-w-xl">
-            Authoritative municipal command for triaging citizen complaints, monitoring fleet status, and auditing operational outcomes.
+          <p className="mt-1 text-sm text-muted-foreground">
+            Monitor incoming reports, triage status, and fleet availability.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Link to="/admin/triage">
-            <Button size="sm" className="gap-2 font-bold shadow-md shadow-emerald-600/20 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">
-              <ShieldAlert className="w-4 h-4" /> Triage reports ({submittedReports})
+            <Button size="sm" className="gap-1.5">
+              <ShieldAlert className="w-4 h-4" />
+              Triage Queue ({submittedReports})
             </Button>
           </Link>
-          <Button size="sm" variant="outline" onClick={handleExportCsv} disabled={isExporting} className="gap-2 font-semibold cursor-pointer">
-            {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Export CSV
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleExportCsv}
+            disabled={isExporting}
+            className="gap-1.5"
+          >
+            {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            Export CSV
           </Button>
         </div>
       </div>
 
-      {/* KPI Cards */}
+      {/* KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Total Incidents"
           value={totalReports}
           subtitle="All filed tickets"
-          icon={<BarChart3 className="w-5 h-5 text-primary" />}
+          icon={<BarChart3 className="w-4.5 h-4.5" />}
         />
         <StatCard
-          title="Cleaned & Resolved"
+          title="Resolved"
           value={resolvedReports}
-          subtitle="Operations verified"
-          icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />}
+          subtitle="Verified cleanups"
+          icon={<CheckCircle2 className="w-4.5 h-4.5 text-emerald-600" />}
         />
         <StatCard
-          title="In Progress"
+          title="Active Cleanups"
           value={inProgressReports}
-          subtitle="Vehicles dispatched"
-          icon={<Truck className="w-5 h-5 text-blue-600" />}
+          subtitle="Assigned or in progress"
+          icon={<Truck className="w-4.5 h-4.5 text-sky-600" />}
         />
         <StatCard
-          title="Active Field Fleet"
-          value={activeWorkers}
-          subtitle="Vehicles on route"
-          icon={<Users className="w-5 h-5 text-purple-600" />}
+          title="Vehicles On Route"
+          value={activeVehicles}
+          subtitle={`${vehicles.length} total fleet units`}
+          icon={<Users className="w-4.5 h-4.5 text-indigo-600" />}
         />
       </div>
 
-      {/* Charts Grid */}
-      <div>
-        {/* Reports by Status Distribution */}
-        <Card className="p-5 rounded-3xl border border-border/80 shadow-md">
-          <CardHeader className="p-0 pb-4">
-            <CardTitle className="text-base font-bold">Reports Distribution by Status</CardTitle>
+      {/* Status Distribution + Fleet Table */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <Card className="lg:col-span-5 p-5 flex flex-col justify-between">
+          <CardHeader className="p-0 pb-2">
+            <CardTitle className="text-base">Status Breakdown</CardTitle>
             <p className="text-xs text-muted-foreground">
-              Current state machine distribution of all municipal reports
+              Distribution across the 6 lifecycle states
             </p>
           </CardHeader>
-          <div className="h-64 w-full">
+
+          <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={statusChartData}
                   cx="50%"
                   cy="50%"
-                  innerRadius={55}
-                  outerRadius={85}
-                  paddingAngle={4}
+                  innerRadius={52}
+                  outerRadius={80}
+                  paddingAngle={3}
                   dataKey="count"
                 >
                   {statusChartData.map((entry, index) => (
@@ -167,7 +177,7 @@ export const AdminOverview: React.FC = () => {
                   contentStyle={{
                     backgroundColor: '#0f172a',
                     border: 'none',
-                    borderRadius: '12px',
+                    borderRadius: '10px',
                     color: '#fff',
                     fontSize: '12px',
                   }}
@@ -175,86 +185,88 @@ export const AdminOverview: React.FC = () => {
               </PieChart>
             </ResponsiveContainer>
           </div>
-          <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
+
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs pt-2 border-t border-border/60">
             {statusChartData.map((s) => (
-              <div key={s.name} className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
-                <span className="text-muted-foreground truncate">{s.name}:</span>
-                <span className="font-bold font-mono">{s.count}</span>
+              <div key={s.name} className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-muted-foreground truncate">
+                  <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
+                  {s.name}
+                </span>
+                <span className="font-mono font-semibold text-foreground">{s.count}</span>
               </div>
             ))}
           </div>
         </Card>
 
-      </div>
-
-      {/* Fleet Compactor Radar Table */}
-      <Card className="p-5 rounded-3xl border border-border/80 shadow-md">
-        <div className="flex items-center justify-between pb-3 border-b border-border/80">
-          <div>
-            <h3 className="font-bold text-base text-foreground flex items-center gap-2">
-              <Truck className="w-5 h-5 text-emerald-600" />
-              Active Sanitation Fleet Radar
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              Real-time compactor and tipper vehicles registered in municipal operations
-            </p>
+        <Card className="lg:col-span-7 p-5 flex flex-col">
+          <div className="flex items-center justify-between pb-3 border-b border-border/60">
+            <div>
+              <h3 className="font-bold text-base text-foreground font-display">
+                Sanitation Fleet
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Registered municipal compactor & tipper units
+              </p>
+            </div>
+            <Link
+              to="/admin/reports"
+              className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
+            >
+              All Reports <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
-        </div>
 
-        <div className="overflow-x-auto mt-3">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-border/60 text-muted-foreground uppercase font-mono text-[10px]">
-                <th className="py-2.5 px-3">Vehicle</th>
-                <th className="py-2.5 px-3">Type</th>
-                <th className="py-2.5 px-3">Capacity</th>
-                <th className="py-2.5 px-3">Status</th>
-                <th className="py-2.5 px-3">Operational assignment</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/40">
-              {vehicles.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-6 text-center text-muted-foreground">
-                    No vehicles registered yet.
-                  </td>
+          <div className="overflow-x-auto mt-3 flex-1">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-border/60 text-muted-foreground uppercase font-mono text-[10px]">
+                  <th className="py-2.5 px-3">Vehicle</th>
+                  <th className="py-2.5 px-3">Type</th>
+                  <th className="py-2.5 px-3">Capacity</th>
+                  <th className="py-2.5 px-3">Status</th>
                 </tr>
-              ) : (
-                vehicles.map((v) => (
-                  <tr key={v.id} className="hover:bg-secondary/30 transition-colors">
-                    <td className="py-3 px-3 font-mono font-bold text-foreground">
-                      {v.vehicle_number}
-                    </td>
-                    <td className="py-3 px-3 capitalize text-muted-foreground">
-                      {v.vehicle_type}
-                    </td>
-                    <td className="py-3 px-3 font-mono font-bold text-foreground">
-                      {v.capacity_kg ? `${v.capacity_kg} kg` : 'Standard'}
-                    </td>
-                    <td className="py-3 px-3">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                          v.status === 'available'
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                            : v.status === 'on_route'
-                            ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
-                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                        }`}
-                      >
-                        {v.status.replace('_', ' ')}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 text-muted-foreground">
-                      {v.status === 'on_route' ? 'In service' : 'Available'}
+              </thead>
+              <tbody className="divide-y divide-border/40">
+                {vehicles.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-8 text-center text-muted-foreground">
+                      No vehicles registered yet.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+                ) : (
+                  vehicles.map((v) => (
+                    <tr key={v.id} className="hover:bg-secondary/40 transition-colors">
+                      <td className="py-3 px-3 font-mono font-semibold text-foreground">
+                        {v.vehicle_number}
+                      </td>
+                      <td className="py-3 px-3 capitalize text-muted-foreground">
+                        {v.vehicle_type}
+                      </td>
+                      <td className="py-3 px-3 font-mono text-foreground">
+                        {v.capacity_kg ? `${v.capacity_kg} kg` : 'Standard'}
+                      </td>
+                      <td className="py-3 px-3">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ${
+                            v.status === 'available'
+                              ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                              : v.status === 'on_route'
+                              ? 'bg-sky-500/10 text-sky-700 dark:text-sky-300'
+                              : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                          }`}
+                        >
+                          {v.status.replace('_', ' ')}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      </div>
     </div>
   );
 };

@@ -13,17 +13,17 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
       <div className="w-full">
         <textarea
           className={cn(
-            'flex min-h-[80px] w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40 transition-colors',
-            error && 'border-[#9F1239] focus-visible:border-[#9F1239] focus-visible:ring-[#9F1239]',
+            'flex min-h-[96px] w-full rounded-xl border border-input bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/80 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-45 transition-all duration-150',
+            error && 'border-rose-500 focus-visible:border-rose-500 focus-visible:ring-rose-500/20',
             className
           )}
           ref={ref}
           {...props}
         />
         {error ? (
-          <p className="mt-1 text-xs text-[#9F1239] dark:text-[#FDA4AF] font-medium">{error}</p>
+          <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400 font-medium">{error}</p>
         ) : helperText ? (
-          <p className="mt-1 text-xs text-muted-foreground">{helperText}</p>
+          <p className="mt-1.5 text-xs text-muted-foreground">{helperText}</p>
         ) : null}
       </div>
     );

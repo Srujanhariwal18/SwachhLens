@@ -23,28 +23,28 @@ export const StatCard: React.FC<StatCardProps> = ({
   className,
 }) => {
   return (
-    <Card className={cn('p-5 transition-all hover:shadow-md', className)}>
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+    <Card className={cn('p-5 transition-all duration-200 hover:border-primary/30 hover:shadow-sm', className)}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-muted-foreground">
           {title}
         </span>
         {icon && (
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
             {icon}
           </div>
         )}
       </div>
-      <div className="mt-3 flex items-baseline gap-2">
-        <span className="text-3xl font-bold tracking-tight text-foreground font-mono">
+      <div className="mt-3 flex items-baseline gap-2.5">
+        <span className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-display tabular-nums">
           {value}
         </span>
         {trend && (
           <span
             className={cn(
-              'text-xs font-semibold px-2 py-0.5 rounded-full',
+              'text-[11px] font-semibold px-2 py-0.5 rounded-full',
               trend.positive
-                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
-                : 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300'
+                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'bg-rose-500/10 text-rose-700 dark:text-rose-300'
             )}
           >
             {trend.positive ? '↑' : '↓'} {trend.value}
@@ -57,4 +57,3 @@ export const StatCard: React.FC<StatCardProps> = ({
     </Card>
   );
 };
-
