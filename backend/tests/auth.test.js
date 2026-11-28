@@ -72,3 +72,57 @@ test('old profile IDs cannot be used as session tokens', async () => {
   const response = await fetch(`${url}/auth/me`, { headers: { Authorization: `Bearer ${profile.id}` } });
   assert.equal(response.status, 401);
 });
+
+test('retired workflows no longer expose API endpoints', async () => {
+  for (const [method, path] of [
+    ['POST', '/auth/forgot-password'],
+    ['POST', '/ai/classify-waste'],
+    ['POST', '/routes/optimize'],
+    ['POST', '/assignments'],
+    ['GET', '/verification/pending'],
+  ]) {
+    assert.equal((await fetch(url + path, { method })).status, 404, path);
+  }
+});
+
+test('admin resolves a verified report without changing historical assignments or proof', async () => {
+  const admin = { ...profile, role: 'admin' };
+  const token = 'a'.repeat(64);
+  const report = { id: profile.id, status: 'verified', deleted_at: null };
+  const history = [];
+  const client = {
+    async query(sql, args) {
+      const statement = sql.trim();
+      if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(statement)) return { rows: [] };
+      if (statement.startsWith('SELECT') && statement.includes('FROM waste_reports')) {
+        return { rows: [report] };
+      }
+      if (statement.startsWith('UPDATE waste_reports')) {
+        assert.match(statement, /resolved_at = NOW\(\)/);
+        assert.equal(args[2], 'verified');
+        return { rows: [{ ...report, status: args[0], resolved_at: new Date().toISOString() }] };
+      }
+      if (statement.startsWith('INSERT INTO report_status_history')) {
+        history.push(args);
+        return { rows: [] };
+      }
+      throw new Error('Unexpected query while resolving report.');
+    },
+    release() {},
+  };
+  setPool({
+    async connect() { return client; },
+    async query(sql, args) {
+      if (sql.includes('FROM auth_sessions s') && args[0] !== hashToken(token)) return { rows: [] };
+      return { rows: [admin] };
+    },
+  });
+  const response = await fetch(`${url}/reports/${report.id}/status`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'resolved' }),
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).data.status, 'resolved');
+  assert.deepEqual(history[0].slice(0, 4), [report.id, 'verified', 'resolved', admin.id]);
+});

@@ -35,22 +35,7 @@ export const reportPrioritySchema = z.object({
   reason: z.string().max(1000).optional().nullable(),
 });
 
-export const createAssignmentSchema = z.object({
-  driver_id: uuidSchema,
-  vehicle_id: uuidSchema,
-  report_id: uuidSchema.optional().nullable(),
-  bin_id: uuidSchema.optional().nullable(),
-  scheduled_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'scheduled_date must be YYYY-MM-DD').optional(),
-  priority: z.enum(['low', 'medium', 'high', 'urgent']).optional().default('medium'),
-  notes: z.string().max(1000).optional().nullable(),
-});
 
-export const completeAssignmentSchema = z.object({
-  after_photo_url: z.string().url().max(1000),
-  before_photo_url: z.string().url().max(1000).optional().nullable(),
-  weight_collected_kg: z.number().positive().optional().nullable(),
-  driver_notes: z.string().max(1000).optional().nullable(),
-});
 
 export const binFillLevelSchema = z.object({
   fill_level_percentage: z.number().int().min(0).max(100, 'fill_level_percentage must be between 0 and 100'),

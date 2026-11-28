@@ -11,7 +11,7 @@ import { Select } from '@/shared/ui/Select';
 import { Card } from '@/shared/ui/Card';
 import { formatDate } from '@/lib/utils';
 import { generateWastePhotoSvg, generateProofPhotoSvg } from '@/lib/placeholders';
-import { WasteReport } from '@/types';
+import { ReportStatus, WasteReport } from '@/types';
 import { 
   Download, 
   Search, 
@@ -48,15 +48,13 @@ export const ReportsExplorer: React.FC = () => {
       }),
   });
 
-  const verifyMutation = useMutation({
-    mutationFn: (reportId: string) =>
-      updateReportStatus(reportId, 'verified', 'Verified on-site by Admin Operations.'),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin-reports-explorer'] });
-      queryClient.invalidateQueries({ queryKey: ['triage-reports'] });
-      if (selectedReport) {
-        setSelectedReport({ ...selectedReport, status: 'verified' });
-      }
+  const statusMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: ReportStatus }) => updateReportStatus(id, status),
+    onSuccess: (updated, { id, status }) => {
+      void queryClient.invalidateQueries();
+      setSelectedReport((current) =>
+        current?.id === id ? { ...current, status, resolved_at: updated.resolved_at } : current
+      );
     },
   });
 
@@ -425,6 +423,10 @@ export const ReportsExplorer: React.FC = () => {
               </div>
             </div>
 
+            {statusMutation.isError && statusMutation.variables?.id === selectedReport.id && (
+              <p role="alert" className="px-4 pb-3 text-sm text-rose-600">{statusMutation.error.message}</p>
+            )}
+
             {/* Modal Footer */}
             <div className="p-4 border-t border-border flex items-center justify-between bg-secondary/20">
               <a
@@ -441,11 +443,21 @@ export const ReportsExplorer: React.FC = () => {
                   <Button
                     size="sm"
                     variant="default"
-                    onClick={() => verifyMutation.mutate(selectedReport.id)}
-                    isLoading={verifyMutation.isPending}
+                    onClick={() => statusMutation.mutate({ id: selectedReport.id, status: 'verified' })}
+                    isLoading={statusMutation.isPending}
                     className="gap-1.5 text-xs bg-sky-600 hover:bg-sky-700 font-bold"
                   >
                     <ShieldCheck className="w-3.5 h-3.5" /> Verify Incident
+                  </Button>
+                )}
+                {['verified', 'assigned', 'in_progress'].includes(selectedReport.status) && (
+                  <Button
+                    size="sm"
+                    onClick={() => statusMutation.mutate({ id: selectedReport.id, status: 'resolved' })}
+                    isLoading={statusMutation.isPending}
+                    className="gap-1.5"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Mark resolved
                   </Button>
                 )}
                 <Button variant="outline" size="sm" onClick={() => setSelectedReport(null)}>

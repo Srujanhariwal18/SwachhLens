@@ -151,16 +151,6 @@ export const handlers = [
   http.get('/api/v1/notifications', () => HttpResponse.json({ status: 'success', data: [] })),
   http.get('/api/v1/vehicles', () => HttpResponse.json({ status: 'success', data: [] })),
 
-  http.post('/api/v1/auth/forgot-password', async ({ request }) => {
-    await networkDelay();
-    const body = (await request.json()) as any;
-    return HttpResponse.json({
-      status: 'success',
-      data: {
-        message: `Password reset instructions sent to ${body.email || 'your email'}. Check your inbox.`,
-      },
-    });
-  }),
 
   http.patch('/api/v1/users/profile', async ({ request }) => {
     await networkDelay();

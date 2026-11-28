@@ -46,8 +46,6 @@ export const LandingPage: React.FC = () => {
   // Ticket lookup state
   const [ticketSearch, setTicketSearch] = useState('');
 
-  // Before / After proof interactive toggle
-  const [proofView, setProofView] = useState<'side-by-side' | 'before' | 'after'>('side-by-side');
 
   // IntersectionObserver for lazy-loading MapView on demand
   const [mapVisible, setMapVisible] = useState(false);
@@ -154,7 +152,7 @@ export const LandingPage: React.FC = () => {
                 {lang === 'kn' ? (
                   <>ಬೆಂಗಳೂರಿನಲ್ಲಿ ತ್ಯಾಜ್ಯ ಸಮಸ್ಯೆಯನ್ನು ವರದಿ ಮಾಡಿ. <br className="hidden sm:inline" />ಸ್ವಚ್ಛಗೊಳಿಸಿದ ಫೋಟೋ ಪುರಾವೆಯನ್ನು ನೋಡಿ.</>
                 ) : (
-                  <>Report garbage in your area. <br className="hidden sm:inline" />See photographic proof when it's cleared.</>
+                  <>Report garbage in your area. <br className="hidden sm:inline" />Track your ticket after reporting.</>
                 )}
               </h1>
 
@@ -193,7 +191,7 @@ export const LandingPage: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4 text-[#0F6B47] dark:text-[#2ECC71] shrink-0" />
-                  <span>Before & After Photo Proof</span>
+                  <span>Public ticket tracking</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4 text-[#0F6B47] dark:text-[#2ECC71] shrink-0" />
@@ -294,7 +292,7 @@ export const LandingPage: React.FC = () => {
               )}
               <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                With photographic proof
+                Marked resolved by administrators
               </p>
             </div>
 
@@ -350,7 +348,7 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* =========================================================================
-          SECTION 4: HOW IT WORKS (4 Steps + Before/After Photo Proof Differentiator)
+          SECTION 4: HOW IT WORKS
           ========================================================================= */}
       <section 
         id="how-it-works"
@@ -414,7 +412,7 @@ export const LandingPage: React.FC = () => {
                   </h3>
                 </div>
                 <p className="text-xs sm:text-sm text-muted-foreground mt-3 leading-relaxed">
-                  Head of Operations checks the report within 30 minutes, confirms municipal boundary and severity, and dispatches the nearest active compactor or tipper crew.
+                  The municipal team checks the location and details, then verifies or rejects the complaint.
                 </p>
               </div>
               <div className="mt-5 pt-3 border-t border-border/60 text-[11px] font-mono text-muted-foreground">
@@ -433,11 +431,11 @@ export const LandingPage: React.FC = () => {
                     <Truck className="w-4 h-4" />
                   </div>
                   <h3 className="font-bold text-base text-foreground">
-                    Collected & Weighed
+                    Municipal Cleanup
                   </h3>
                 </div>
                 <p className="text-xs sm:text-sm text-muted-foreground mt-3 leading-relaxed">
-                  Field driver navigates directly to the GPS pin, clears the pile, sweeps the curb, and records the net payload weight in kilograms at the tipper scale.
+                  Municipal crews handle the cleanup outside the reporting portal.
                 </p>
               </div>
               <div className="mt-5 pt-3 border-t border-border/60 text-[11px] font-mono text-muted-foreground">
@@ -456,11 +454,11 @@ export const LandingPage: React.FC = () => {
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
                   <h3 className="font-bold text-base text-foreground">
-                    Confirmed with Proof
+                    Resolution Recorded
                   </h3>
                 </div>
                 <p className="text-xs sm:text-sm text-muted-foreground mt-3 leading-relaxed">
-                  Driver must upload a timestamped clean photo from the exact spot. Operations verifies before/after evidence side-by-side before closing the ticket.
+                  An administrator marks the report resolved, and the resident can see the update in the public tracker.
                 </p>
               </div>
               <div className="mt-5 pt-3 border-t border-border/60 text-[11px] font-mono text-muted-foreground">
@@ -469,177 +467,6 @@ export const LandingPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Differentiator Showcase: Before vs. After Photo Proof Comparison Card */}
-          <div className="mt-12 rounded-2xl border border-border bg-card p-6 sm:p-8">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border">
-              <div>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold bg-[#0F6B47]/10 text-[#0F6B47] dark:text-[#2ECC71] mb-1">
-                  Product Differentiator
-                </div>
-                <h3 className="text-lg sm:text-xl font-bold text-foreground">
-                  Zero Ghost Pickups: Mandatory Photographic Verification
-                </h3>
-                <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                  A ticket cannot be resolved without timestamped evidence matching the reported coordinates.
-                </p>
-              </div>
-
-              {/* View Switcher Controls */}
-              <div 
-                className="inline-flex p-1 rounded-lg bg-secondary border border-border text-xs font-semibold shrink-0"
-                role="group"
-                aria-label="Evidence comparison view"
-              >
-                <button
-                  type="button"
-                  onClick={() => setProofView('side-by-side')}
-                  aria-pressed={proofView === 'side-by-side'}
-                  className={`px-3 py-1.5 rounded-md transition-colors ${
-                    proofView === 'side-by-side' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground'
-                  }`}
-                >
-                  Side-by-Side
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setProofView('before')}
-                  aria-pressed={proofView === 'before'}
-                  className={`px-3 py-1.5 rounded-md transition-colors ${
-                    proofView === 'before' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground'
-                  }`}
-                >
-                  Before
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setProofView('after')}
-                  aria-pressed={proofView === 'after'}
-                  className={`px-3 py-1.5 rounded-md transition-colors ${
-                    proofView === 'after' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground'
-                  }`}
-                >
-                  After (Proof)
-                </button>
-              </div>
-            </div>
-
-            {/* Visual Evidence Showcase */}
-            <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Before Evidence Card */}
-              {(proofView === 'side-by-side' || proofView === 'before') && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-amber-600 dark:text-amber-400 font-mono uppercase tracking-wider flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-amber-500" />
-                      Before Clearance (Citizen Submission)
-                    </span>
-                    <span className="text-muted-foreground font-mono">08:30 AM IST</span>
-                  </div>
-
-                  {/* High fidelity realistic SVG graphic for Before */}
-                  <div className="relative rounded-xl border border-amber-200 dark:border-amber-900/50 bg-[#FDF8F0] dark:bg-[#1A1612] overflow-hidden p-4 aspect-16/10 flex flex-col justify-between">
-                    <svg
-                      viewBox="0 0 400 240"
-                      className="absolute inset-0 w-full h-full object-cover opacity-80"
-                      aria-label="Illustration representing street-side waste pile prior to municipal collection"
-                      role="img"
-                    >
-                      <title>Before Cleanup Condition</title>
-                      {/* Sky & background wall */}
-                      <rect width="400" height="150" fill="#E8DEC8" className="dark:fill-[#241E18]" />
-                      {/* Brick wall texture */}
-                      <line x1="0" y1="50" x2="400" y2="50" stroke="#D1C3A5" strokeWidth="1" className="dark:stroke-[#382E24]" />
-                      <line x1="0" y1="100" x2="400" y2="100" stroke="#D1C3A5" strokeWidth="1" className="dark:stroke-[#382E24]" />
-                      {/* Sidewalk curb */}
-                      <rect y="150" width="400" height="25" fill="#C4B89D" className="dark:fill-[#2C241D]" />
-                      {/* Asphalt road */}
-                      <rect y="175" width="400" height="65" fill="#4B4B4B" className="dark:fill-[#1E1E1E]" />
-                      {/* Curb border */}
-                      <line x1="0" y1="175" x2="400" y2="175" stroke="#9E947C" strokeWidth="2" />
-                      {/* Waste Pile Graphics */}
-                      <path d="M90 175 Q150 110 210 175 Z" fill="#786B59" />
-                      <path d="M140 175 Q190 120 250 175 Z" fill="#5E5345" />
-                      <rect x="110" y="145" width="35" height="25" fill="#C28B53" rx="2" transform="rotate(-8 110 145)" />
-                      <rect x="180" y="150" width="30" height="20" fill="#8C8275" rx="2" transform="rotate(12 180 150)" />
-                      <circle cx="160" cy="165" r="8" fill="#4A7C59" />
-                      <circle cx="135" cy="168" r="6" fill="#B33927" />
-                      <path d="M220 170 Q240 155 260 172" stroke="#8C8275" strokeWidth="3" fill="none" />
-                    </svg>
-
-                    {/* Metadata Overlay Badge */}
-                    <div className="relative z-10 self-start px-2 py-1 rounded bg-black/75 text-white font-mono text-[10px] backdrop-blur-xs flex items-center gap-1.5">
-                      <MapPin className="w-3 h-3 text-amber-400" />
-                      <span>12.9344° N, 77.6201° E • Koramangala 80ft Rd</span>
-                    </div>
-
-                    <div className="relative z-10 self-end px-2 py-1 rounded bg-amber-500/90 text-black font-semibold text-[10px]">
-                      Status: Active Grievance (Mound: ~200 kg)
-                    </div>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Citizen reported unsegregated commercial cardboard & mixed food waste obstructing footpath.
-                  </p>
-                </div>
-              )}
-
-              {/* After Evidence Card */}
-              {(proofView === 'side-by-side' || proofView === 'after') && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-[#0F6B47] dark:text-[#2ECC71] font-mono uppercase tracking-wider flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-[#0F6B47] dark:bg-[#2ECC71]" />
-                      After Clearance (Driver Photographic Proof)
-                    </span>
-                    <span className="text-muted-foreground font-mono">11:20 AM IST (+2h 50m)</span>
-                  </div>
-
-                  {/* High fidelity realistic SVG graphic for After */}
-                  <div className="relative rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-[#F0FDF4] dark:bg-[#0F1E16] overflow-hidden p-4 aspect-16/10 flex flex-col justify-between">
-                    <svg
-                      viewBox="0 0 400 240"
-                      className="absolute inset-0 w-full h-full object-cover opacity-80"
-                      aria-label="Illustration showing the same street curb after thorough sweeping and complete clearance"
-                      role="img"
-                    >
-                      <title>After Cleanup Verified Proof</title>
-                      {/* Clean sky & wall */}
-                      <rect width="400" height="150" fill="#E8DEC8" className="dark:fill-[#241E18]" />
-                      <line x1="0" y1="50" x2="400" y2="50" stroke="#D1C3A5" strokeWidth="1" className="dark:stroke-[#382E24]" />
-                      <line x1="0" y1="100" x2="400" y2="100" stroke="#D1C3A5" strokeWidth="1" className="dark:stroke-[#382E24]" />
-                      {/* Clean curb */}
-                      <rect y="150" width="400" height="25" fill="#D5CCB6" className="dark:fill-[#332B23]" />
-                      {/* Clean asphalt */}
-                      <rect y="175" width="400" height="65" fill="#3D3D3D" className="dark:fill-[#1A1A1A]" />
-                      <line x1="0" y1="175" x2="400" y2="175" stroke="#B0A68E" strokeWidth="2" />
-                      {/* Clean Green Municipal Bin placed neatly on sidewalk */}
-                      <rect x="290" y="110" width="40" height="55" fill="#0F6B47" rx="3" />
-                      <rect x="286" y="105" width="48" height="7" fill="#094A30" rx="2" />
-                      <path d="M305 130 L315 130" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
-                      <path d="M310 125 L310 135" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
-                      {/* Clean sweep lines */}
-                      <line x1="120" y1="185" x2="240" y2="185" stroke="#4F4F4F" strokeDasharray="6 6" />
-                    </svg>
-
-                    {/* Verified Seal Overlay */}
-                    <div className="relative z-10 self-start px-2 py-1 rounded bg-black/75 text-white font-mono text-[10px] backdrop-blur-xs flex items-center gap-1.5">
-                      <MapPin className="w-3 h-3 text-[#2ECC71]" />
-                      <span>12.9344° N, 77.6201° E • Exact Coordinate Match</span>
-                    </div>
-
-                    <div className="relative z-10 self-end flex items-center gap-2">
-                      <div className="px-2 py-1 rounded bg-[#0F6B47] text-white font-bold text-[10px] flex items-center gap-1 shadow-xs">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>VERIFIED CLEAN (210 kg recorded)</span>
-                      </div>
-                    </div>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Driver Ravi (Tipper KA-01-E-1001) completed collection, swept curb, and recorded 210 kg payload weight.
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
         </div>
       </section>
 
@@ -724,11 +551,11 @@ export const LandingPage: React.FC = () => {
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-xs sm:text-sm text-foreground">Fleet Crew Dispatched</span>
+                        <span className="font-semibold text-xs sm:text-sm text-foreground">Cleanup Scheduled</span>
                         <span className="text-muted-foreground text-[11px] font-mono">10:00 AM</span>
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        A municipal collection crew was assigned for immediate action.
+                        The municipal team coordinated cleanup outside the portal.
                       </p>
                     </div>
                   </div>
@@ -739,11 +566,11 @@ export const LandingPage: React.FC = () => {
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-xs sm:text-sm text-foreground">Cleaned & Weighed</span>
+                        <span className="font-semibold text-xs sm:text-sm text-foreground">Cleanup Completed</span>
                         <span className="text-muted-foreground text-[11px] font-mono">11:20 AM</span>
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Site cleared completely. Payload logged: <strong className="text-foreground">210 kg</strong>. Timestamped proof photo uploaded by driver.
+                        The site was cleared before the administrator closed the ticket.
                       </p>
                     </div>
                   </div>
@@ -776,7 +603,7 @@ export const LandingPage: React.FC = () => {
                   </h3>
                 </div>
                 <p className="text-xs sm:text-sm text-muted-foreground mb-4">
-                  Already submitted a complaint? Enter your Ticket ID to check current dispatch status, driver proof photo, and weight report.
+                  Already submitted a complaint? Enter your ticket number to check its status and history.
                 </p>
 
                 <form onSubmit={handleTicketSubmit} className="space-y-3">
@@ -852,7 +679,7 @@ export const LandingPage: React.FC = () => {
               What you can report
             </h2>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              Select the appropriate waste category when reporting to ensure the correct vehicle and crew are dispatched.
+              Choose the waste category that best describes your report.
             </p>
           </div>
 

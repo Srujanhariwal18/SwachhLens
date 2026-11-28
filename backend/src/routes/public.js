@@ -342,29 +342,11 @@ router.get('/reports/track/:identifier', publicTrackingLimiter, async (req, res,
         timestamp: history.find((h) => h.new_status === 'verified')?.created_at || null,
       },
       {
-        stage: 'assigned',
-        title: 'Stage 3: Sanitation Driver Dispatched',
-        message: report.driver_name
-          ? `Dispatched to Driver ${report.driver_name} (${report.vehicle_registration || 'Fleet Vehicle'}).`
-          : 'Awaiting driver assignment from Head of Operations.',
-        completed: ['assigned', 'in_progress', 'resolved'].includes(report.status) || Boolean(report.driver_name),
-        timestamp: history.find((h) => h.new_status === 'assigned')?.created_at || null,
-      },
-      {
-        stage: 'in_progress',
-        title: 'Stage 4: Collection in Progress',
-        message: ['in_progress', 'resolved'].includes(report.status)
-          ? 'Sanitation driver is actively on site conducting waste clearance.'
-          : 'Driver en route to designated location.',
-        completed: ['in_progress', 'resolved'].includes(report.status),
-        timestamp: history.find((h) => h.new_status === 'in_progress')?.created_at || null,
-      },
-      {
         stage: 'resolved',
-        title: 'Stage 5: Final Municipal Clearance Verified',
+        title: 'Stage 3: Report Resolved',
         message: report.status === 'resolved'
-          ? `Driver completed collection (${report.proof_weight_kg || '0'} kg collected). Head of Operations verified photographic proof and marked ticket as Resolved!`
-          : (report.proof_photo_url ? 'Driver submitted cleanup proof. Awaiting final sign-off by Head of Operations.' : 'Awaiting driver cleanup completion and proof.'),
+          ? 'An administrator marked the report resolved.'
+          : 'Awaiting resolution by the municipal team.',
         completed: report.status === 'resolved',
         timestamp: report.resolved_at || history.find((h) => h.new_status === 'resolved')?.created_at || null,
       },

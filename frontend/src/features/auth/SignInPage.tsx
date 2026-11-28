@@ -115,12 +115,7 @@ export const SignInPage: React.FC = () => {
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-semibold text-foreground">Password</label>
-                <Link
-                  to="/forgot-password"
-                  className="text-xs text-primary hover:underline font-medium"
-                >
-                  Forgot password?
-                </Link>
+                <span className="text-xs text-muted-foreground">Contact your administrator for password help.</span>
               </div>
               <div className="relative">
                 <Input

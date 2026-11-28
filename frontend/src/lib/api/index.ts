@@ -43,12 +43,6 @@ export async function getMeApi(): Promise<UserProfile> {
   return apiClient<UserProfile>('/auth/me');
 }
 
-export async function forgotPasswordApi(email: string): Promise<{ message: string }> {
-  return apiClient<{ message: string }>('/auth/forgot-password', {
-    method: 'POST',
-    body: JSON.stringify({ email }),
-  });
-}
 
 export async function updateProfileApi(data: {
   name?: string;

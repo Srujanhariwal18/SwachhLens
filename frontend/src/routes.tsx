@@ -14,9 +14,6 @@ const CategoriesPublicPage = lazy(() =>
 const HowItWorksPage = lazy(() =>
   import('@/features/public/HowItWorksPage').then((m) => ({ default: m.HowItWorksPage }))
 );
-const DesignSystemPage = lazy(() =>
-  import('@/features/design-system/DesignSystemPage').then((m) => ({ default: m.DesignSystemPage }))
-);
 const PublicReportWizard = lazy(() =>
   import('@/features/public/PublicReportWizard').then((m) => ({ default: m.PublicReportWizard }))
 );
@@ -36,9 +33,6 @@ const SignInPage = lazy(() =>
 );
 const SignUpPage = lazy(() =>
   import('@/features/auth/SignUpPage').then((m) => ({ default: m.SignUpPage }))
-);
-const ForgotPasswordPage = lazy(() =>
-  import('@/features/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage }))
 );
 const InactiveAccountPage = lazy(() =>
   import('@/features/auth/InactiveAccountPage').then((m) => ({ default: m.InactiveAccountPage }))
@@ -80,7 +74,6 @@ export const AppRoutes: React.FC = () => {
           <Route path="/feed" element={<PublicFeedPage />} />
           <Route path="/complaints" element={<PublicFeedPage />} />
           <Route path="/bins" element={<SmartBinsPage />} />
-          <Route path="/design-system" element={<DesignSystemPage />} />
           <Route path="/categories" element={<CategoriesPublicPage />} />
           <Route path="/how-it-works" element={<HowItWorksPage />} />
           <Route path="/wards" element={<Navigate to="/feed" replace />} />
@@ -88,7 +81,6 @@ export const AppRoutes: React.FC = () => {
           {/* Auth Routes */}
           <Route path="/sign-in" element={<SignInPage />} />
           <Route path="/sign-up" element={<SignUpPage />} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/inactive-account" element={<InactiveAccountPage />} />
 
           {/* Citizen Routes - Redirected to Public Frictionless Views */}

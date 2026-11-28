@@ -94,14 +94,9 @@ describe('Auth Matrix - Negative Authorization & Role Boundaries', () => {
     const protectedRoutes = [
       { method: 'GET', path: '/api/v1/reports' },
       { method: 'POST', path: '/api/v1/reports', body: {} },
-      { method: 'GET', path: '/api/v1/assignments' },
-      { method: 'POST', path: '/api/v1/assignments', body: {} },
-      { method: 'GET', path: '/api/v1/verification/pending' },
       { method: 'GET', path: '/api/v1/driver/dashboard' },
       { method: 'GET', path: '/api/v1/analytics/overview' },
       { method: 'GET', path: '/api/v1/vehicles' },
-      { method: 'POST', path: '/api/v1/routes/optimize', body: {} },
-      { method: 'POST', path: '/api/v1/ai/classify-waste', body: {} },
       { method: 'POST', path: '/api/v1/uploads/presigned-url', body: {} },
       { method: 'GET', path: '/api/v1/admin/audit/actions' },
       { method: 'POST', path: '/api/v1/admin/staff/invite', body: {} },
@@ -124,13 +119,9 @@ describe('Auth Matrix - Negative Authorization & Role Boundaries', () => {
 
   test('citizen role cannot access staff, supervisor, or admin endpoints (403)', async () => {
     const staffRoutes = [
-      { method: 'GET', path: '/api/v1/assignments' },
-      { method: 'POST', path: '/api/v1/assignments', body: {} },
-      { method: 'GET', path: '/api/v1/verification/pending' },
       { method: 'GET', path: '/api/v1/driver/dashboard' },
       { method: 'GET', path: '/api/v1/analytics/overview' },
       { method: 'GET', path: '/api/v1/vehicles' },
-      { method: 'POST', path: '/api/v1/routes/optimize', body: {} },
       { method: 'GET', path: '/api/v1/admin/audit/actions' },
       { method: 'POST', path: '/api/v1/admin/staff/invite', body: {} },
     ];
@@ -157,111 +148,7 @@ describe('Auth Matrix - Negative Authorization & Role Boundaries', () => {
     }
   });
 
-  test('driver role cannot access supervisor or admin endpoints (403)', async () => {
-    const supervisorRoutes = [
-      { method: 'GET', path: '/api/v1/verification/pending' },
-      { method: 'PATCH', path: `/api/v1/verification/${sampleRecordId}/approve`, body: {} },
-      { method: 'GET', path: '/api/v1/admin/audit/actions' },
-      { method: 'POST', path: '/api/v1/admin/staff/invite', body: {} },
-    ];
 
-    const driverHeaders = {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${sampleUserId}`,
-      'x-test-role': 'driver',
-    };
-
-    for (const route of supervisorRoutes) {
-      const res = await fetch(`${baseUrl}${route.path}`, {
-        method: route.method,
-        headers: driverHeaders,
-        body: route.body ? JSON.stringify(route.body) : undefined,
-      });
-      assert.strictEqual(
-        res.status,
-        403,
-        `Expected 403 for driver accessing ${route.method} ${route.path}, got ${res.status}`
-      );
-    }
-  });
-
-  test('supervisor is blocked when attempting actions outside assigned ward (403)', async () => {
-    setPool(
-      createMockPool({
-        query: async (sql, params) => {
-          if (/FROM profiles WHERE id = \$1/i.test(sql)) {
-            return {
-              rows: [
-                {
-                  id: params[0],
-                  role: 'supervisor',
-                  ward_id: assignedWard,
-                  is_active: true,
-                },
-              ],
-            };
-          }
-          if (/FROM collection_records/i.test(sql)) {
-            return {
-              rows: [
-                {
-                  id: params[0],
-                  assignment_id: 'assign-1',
-                  verification_status: 'pending',
-                  report_id: sampleReportId,
-                  bin_id: null,
-                  vehicle_id: null,
-                  driver_id: null,
-                },
-              ],
-            };
-          }
-          if (/FROM waste_reports/i.test(sql)) {
-            return {
-              rows: [
-                {
-                  id: params[0],
-                  ward_id: unauthorizedWard,
-                  status: 'in_progress',
-                  deleted_at: null,
-                },
-              ],
-            };
-          }
-          if (/FROM supervisor_ward_assignments/i.test(sql)) {
-            return { rows: [] };
-          }
-        },
-      })
-    );
-
-    const supervisorHeaders = {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${sampleUserId}`,
-      'x-test-role': 'supervisor',
-      'x-test-ward-id': assignedWard,
-    };
-
-    // Attempting to approve verification for a record in unauthorized ward
-    const resVerify = await fetch(`${baseUrl}/api/v1/verification/${sampleRecordId}/approve`, {
-      method: 'PATCH',
-      headers: supervisorHeaders,
-      body: JSON.stringify({ notes: 'Testing ward security' }),
-    });
-    assert.strictEqual(resVerify.status, 403);
-    const verifyJson = await resVerify.json();
-    assert.match(verifyJson.message, /ward/i);
-
-    // Attempting to transition report in unauthorized ward
-    const resRepVerify = await fetch(`${baseUrl}/api/v1/reports/${sampleReportId}/status`, {
-      method: 'PATCH',
-      headers: supervisorHeaders,
-      body: JSON.stringify({ status: 'verified' }),
-    });
-    assert.strictEqual(resRepVerify.status, 403);
-    const repJson = await resRepVerify.json();
-    assert.match(repJson.message, /ward/i);
-  });
 
   test('inactive account is rejected even with valid role (403)', async () => {
     const inactiveAdminHeaders = {

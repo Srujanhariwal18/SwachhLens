@@ -146,8 +146,7 @@ export const PublicTracker: React.FC = () => {
           </div>
           <h2 className="text-lg font-bold text-foreground">Enter a Ticket ID to View Live Operations</h2>
           <p className="text-xs text-muted-foreground max-w-md mx-auto mt-1 mb-6">
-            Citizens can track any waste complaint publicly without logging in. View live status transitions,
-            field driver proof photos, collected weights, and stage completion alerts.
+            Enter your ticket number to see the latest status and history without signing in.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link to="/feed">
@@ -291,7 +290,7 @@ export const PublicTracker: React.FC = () => {
               <div>
                 <h3 className="text-sm font-bold text-foreground">Municipal Operational Progress</h3>
                 <p className="text-xs text-muted-foreground">
-                  Direct dispatch & clearance managed by Head of Operations (Admin)
+                  Report status is maintained by municipal administrators.
                 </p>
               </div>
               <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-primary/10 text-primary font-bold">
@@ -460,7 +459,7 @@ export const PublicTracker: React.FC = () => {
               </Card>
 
               {/* Direct Collection Team Card */}
-              {report.driver_name ? (
+              {report.driver_name && (
                 <Card className="p-5 border-primary/30">
                   <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 flex items-center justify-between">
                     <span>Field Collection Unit</span>
@@ -480,14 +479,6 @@ export const PublicTracker: React.FC = () => {
                       </div>
                     </div>
                   </div>
-                </Card>
-              ) : (
-                <Card className="p-5 border-dashed border-border/80 text-center">
-                  <Truck className="w-6 h-6 text-muted-foreground mx-auto mb-2" />
-                  <div className="text-xs font-semibold text-foreground">Driver Dispatch Pending</div>
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    Head of Operations is reviewing this ticket to assign an available compactor driver.
-                  </p>
                 </Card>
               )}
 
@@ -554,7 +545,7 @@ export const PublicTracker: React.FC = () => {
                 </Card>
 
                 {/* Driver Proof Photo */}
-                {report.proof_photo_url ? (
+                {report.proof_photo_url && (
                   <Card className="overflow-hidden border-emerald-500/40">
                     <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
                       <span className="flex items-center gap-1">
@@ -571,16 +562,6 @@ export const PublicTracker: React.FC = () => {
                       <strong className="text-foreground">Driver Report: </strong>
                       {report.proof_notes || 'Perimeter swept and sanitized by municipal crew.'}
                     </div>
-                  </Card>
-                ) : (
-                  <Card className="p-6 flex flex-col items-center justify-center text-center border-dashed border-border bg-card/40 min-h-[260px]">
-                    <div className="p-3 rounded-2xl bg-secondary text-muted-foreground mb-3">
-                      <Truck className="w-8 h-8" />
-                    </div>
-                    <h4 className="text-sm font-semibold text-foreground">Driver Cleanup Proof Pending</h4>
-                    <p className="text-xs text-muted-foreground mt-1 max-w-xs leading-relaxed">
-                      When the driver completes the on-site clearance, geotagged proof photographs and collected waste weight in kg will be published here.
-                    </p>
                   </Card>
                 )}
               </div>

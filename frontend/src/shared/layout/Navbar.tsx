@@ -8,7 +8,6 @@ Sun,
 Moon,
 Bell,
 LogOut,
-User,
 ChevronDown
 } from 'lucide-react';
 
@@ -60,7 +59,6 @@ export const Navbar: React.FC = () => {
     if (path === '/citizen/report') return 'Report Waste Incident';
     if (path === '/citizen/reports') return 'Public Complaints Feed';
     if (path.startsWith('/citizen/reports/')) return 'Complaint Live Tracker';
-    if (path === '/citizen/profile') return 'Resident Profile';
     if (path === '/admin') return 'Head of Operations Command Center';
     if (path === '/admin/triage') return 'Operations Triage & Dispatch';
     if (path.startsWith('/admin/reports/')) return 'Incident Audit & Verification Details';
@@ -149,15 +147,6 @@ export const Navbar: React.FC = () => {
                     <p className="text-[11px] text-muted-foreground truncate">{user.email}</p>
                   </div>
 
-                  {role === 'citizen' && (
-                    <Link
-                      to="/citizen/profile"
-                      onClick={() => setIsUserMenuOpen(false)}
-                      className="flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg text-foreground hover:bg-secondary transition-colors"
-                    >
-                      <User className="h-3.5 w-3.5 text-primary" /> My Resident Profile
-                    </Link>
-                  )}
 
                   <button
                     onClick={handleSignOut}

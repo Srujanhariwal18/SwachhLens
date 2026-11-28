@@ -5,17 +5,7 @@ import { getReports,getVehicles,exportReportsCsv } from '@/lib/api';
 import { StatCard } from '@/shared/components/StatCard';
 import { Button } from '@/shared/ui/Button';
 import { Card,CardHeader,CardTitle } from '@/shared/ui/Card';
-import {
-XAxis,
-YAxis,
-Tooltip,
-ResponsiveContainer,
-PieChart,
-Pie,
-Cell,
-AreaChart,
-Area
-} from 'recharts';
+import { Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import {
 BarChart3,
 CheckCircle2,Truck,
@@ -67,17 +57,6 @@ export const AdminOverview: React.FC = () => {
     { name: 'In Progress', count: statusCounts.in_progress, color: '#2563EB' },
     { name: 'Resolved', count: statusCounts.resolved, color: '#10B981' },
     { name: 'Rejected', count: statusCounts.rejected, color: '#EF4444' },
-  ];
-
-  // Resolution Rate & Trend
-  const trendData = [
-    { date: 'Nov 07', resolved: 14, submitted: 18 },
-    { date: 'Nov 08', resolved: 19, submitted: 21 },
-    { date: 'Nov 09', resolved: 24, submitted: 20 },
-    { date: 'Nov 10', resolved: 22, submitted: 25 },
-    { date: 'Nov 11', resolved: 28, submitted: 24 },
-    { date: 'Nov 12', resolved: 31, submitted: 29 },
-    { date: 'Nov 13', resolved: 36, submitted: 30 },
   ];
 
   const [isExporting, setIsExporting] = React.useState<boolean>(false);
@@ -143,7 +122,6 @@ export const AdminOverview: React.FC = () => {
           value={resolvedReports}
           subtitle="Operations verified"
           icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />}
-          trend={{ value: '94% SLA', positive: true }}
         />
         <StatCard
           title="In Progress"
@@ -160,7 +138,7 @@ export const AdminOverview: React.FC = () => {
       </div>
 
       {/* Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div>
         {/* Reports by Status Distribution */}
         <Card className="p-5 rounded-3xl border border-border/80 shadow-md">
           <CardHeader className="p-0 pb-4">
@@ -208,68 +186,6 @@ export const AdminOverview: React.FC = () => {
           </div>
         </Card>
 
-        {/* 7-Day Resolution Throughput Area Chart */}
-        <Card className="p-5 rounded-3xl border border-border/80 shadow-md">
-          <CardHeader className="p-0 pb-4">
-            <CardTitle className="text-base font-bold">Resolution Velocity & Inflow</CardTitle>
-            <p className="text-xs text-muted-foreground">
-              Daily submitted reports vs verified resolved cleanups
-            </p>
-          </CardHeader>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trendData}>
-                <defs>
-                  <linearGradient id="colorResolved" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10B981" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="colorSubmitted" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0EA5E9" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#0EA5E9" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <XAxis dataKey="date" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#0f172a',
-                    border: 'none',
-                    borderRadius: '12px',
-                    color: '#fff',
-                    fontSize: '12px',
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="resolved"
-                  stroke="#10B981"
-                  strokeWidth={2}
-                  fillOpacity={1}
-                  fill="url(#colorResolved)"
-                  name="Verified Cleanups"
-                />
-                <Area
-                  type="monotone"
-                  dataKey="submitted"
-                  stroke="#0EA5E9"
-                  strokeWidth={2}
-                  fillOpacity={1}
-                  fill="url(#colorSubmitted)"
-                  name="New Reports"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="mt-2 flex items-center justify-end gap-4 text-xs font-medium">
-            <span className="flex items-center gap-1.5 text-emerald-600">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Resolved Cleanups
-            </span>
-            <span className="flex items-center gap-1.5 text-sky-600">
-              <span className="w-2.5 h-2.5 rounded-full bg-sky-500" /> New Reports
-            </span>
-          </div>
-        </Card>
       </div>
 
       {/* Fleet Compactor Radar Table */}

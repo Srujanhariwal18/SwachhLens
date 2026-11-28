@@ -2,18 +2,6 @@
 # All functions verify Clerk JWTs or Svix webhook signatures programmatically,
 # so Supabase gateway JWT verification is disabled.
 
-[functions.driver-assignment-details]
-verify_jwt = false
-
-[functions.driver-dashboard]
-verify_jwt = false
-
-[functions.assignments]
-verify_jwt = false
-
-[functions.verification]
-verify_jwt = false
-
 [functions.reports]
 verify_jwt = false
 

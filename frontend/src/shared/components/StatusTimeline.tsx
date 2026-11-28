@@ -54,31 +54,15 @@ export const StatusTimeline: React.FC<StatusTimelineProps> = ({
     {
       id: 'resolved',
       label: 'Resolved',
-      description: 'Proof verified & signed off',
+      description: 'Marked resolved by an administrator',
       icon: <CheckCircle2 className="w-4 h-4" />,
     },
   ];
 
-  const getStepIndex = (status: ReportStatus): number => {
-    switch (status) {
-      case 'submitted':
-        return 0;
-      case 'verified':
-        return 1;
-      case 'assigned':
-        return 2;
-      case 'in_progress':
-        return 3;
-      case 'resolved':
-        return 4;
-      case 'rejected':
-        return -1;
-      default:
-        return 0;
-    }
-  };
-
-  const currentIndex = getStepIndex(currentStatus);
+  const visibleSteps = currentStatus === 'assigned' || currentStatus === 'in_progress'
+    ? steps
+    : steps.filter((step) => step.id !== 'assigned' && step.id !== 'in_progress');
+  const currentIndex = visibleSteps.findIndex((step) => step.id === currentStatus);
   const isRejected = currentStatus === 'rejected';
 
   return (
@@ -100,7 +84,7 @@ export const StatusTimeline: React.FC<StatusTimelineProps> = ({
       ) : (
         <div className="relative">
           <div className="space-y-4">
-            {steps.map((step, idx) => {
+            {visibleSteps.map((step, idx) => {
               const isPast = idx < currentIndex;
               const isCurrent = idx === currentIndex;
               const isPending = idx > currentIndex;
@@ -108,7 +92,7 @@ export const StatusTimeline: React.FC<StatusTimelineProps> = ({
               return (
                 <div key={step.id} className="relative flex items-start gap-3">
                   {/* Vertical connecting line */}
-                  {idx < steps.length - 1 && (
+                  {idx < visibleSteps.length - 1 && (
                     <div
                       className={cn(
                         'absolute left-4 top-8 -bottom-4 w-0.5 transition-colors',

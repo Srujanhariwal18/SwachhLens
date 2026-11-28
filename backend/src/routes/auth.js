@@ -35,5 +35,4 @@ router.post('/sign-in',async(req,res,next)=>{
 });
 router.get('/me',requireAuth,(req,res)=>res.json({status:'success',data:req.user}));
 router.post('/sign-out',requireAuth,async(req,res,next)=>{try{await query('DELETE FROM auth_sessions WHERE token_hash=$1',[hashToken(req.headers.authorization.slice(7))]);res.json({status:'success'});}catch(error){next(error);}});
-router.post('/forgot-password',(req,res)=>res.status(501).json({message:'Contact your administrator to reset your password.'}));
 export default router;

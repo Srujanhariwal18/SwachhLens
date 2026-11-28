@@ -157,6 +157,7 @@ export const MockDB = {
 
     report.status = newStatus;
     report.updated_at = new Date().toISOString();
+    if (newStatus === 'resolved') report.resolved_at = report.updated_at;
     if (newStatus === 'rejected') {
       report.rejection_reason = reason;
     }

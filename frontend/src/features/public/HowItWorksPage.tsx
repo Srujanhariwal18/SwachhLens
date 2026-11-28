@@ -1,4 +1,4 @@
-import React,{ useState } from 'react';
+import React from 'react';
 import { Card } from '@/shared/ui/Card';
 import { Button } from '@/shared/ui/Button';
 import { Link } from 'react-router-dom';
@@ -11,10 +11,8 @@ Scale,ArrowRight,
 Sparkles,Clock,
 Lock
 } from 'lucide-react';
-import { generateWastePhotoSvg,generateProofPhotoSvg } from '@/lib/placeholders';
 
 export const HowItWorksPage: React.FC = () => {
-  const [proofView, setProofView] = useState<'side-by-side' | 'before' | 'after'>('side-by-side');
 
   const steps = [
     {
@@ -28,35 +26,33 @@ export const HowItWorksPage: React.FC = () => {
     },
     {
       num: '02',
-      title: 'Direct Operations Dispatch',
-      subtitle: 'Citywide GPS intelligent routing',
+      title: 'Municipal Review',
+      subtitle: 'Reports are verified or rejected',
       icon: <MapPin className="w-6 h-6 text-emerald-600" />,
       description:
-        'The report immediately appears on the Head of Operations live dispatch console. The operational team verifies validity and dispatches the nearest compactor or tipper crew with turn-by-turn navigation.',
-      metric: 'Avg 12 min dispatch turnaround',
+        'The municipal team checks the reported issue and updates the ticket after review.',
+      metric: 'Admin review',
     },
     {
       num: '03',
       title: 'Sanitation Fleet Cleanup',
-      subtitle: 'On-site waste collection & weigh-in',
+      subtitle: 'Cleanup is coordinated by the municipal team',
       icon: <Truck className="w-6 h-6 text-emerald-600" />,
       description:
-        'The assigned driver arrives at the geotagged coordinate, sweeps the perimeter, empties bins, and records the collected weight in kilograms on their mobile cockpit.',
-      metric: 'Over 840 metric tons collected',
+        'Municipal crews handle waste collection outside the reporting portal.',
+      metric: 'On-site cleanup',
     },
     {
       num: '04',
-      title: 'Photographic Proof Audit',
-      subtitle: 'Before & After photographic evidence',
+      title: 'Track Resolution',
+      subtitle: 'Use your ticket number to see updates',
       icon: <CheckCircle2 className="w-6 h-6 text-emerald-600" />,
       description:
-        'Before completing the stop, the driver snaps an After cleanup photo. The Head of Operations reviews both photos side-by-side. If clean, the ticket is resolved. If incomplete, rework is immediately assigned.',
-      metric: '100% verified with photo proof',
+        'An administrator marks the report resolved when the issue has been addressed. The public tracker shows the latest status and history.',
+      metric: 'Public ticket tracking',
     },
   ];
 
-  const beforePhoto = generateWastePhotoSvg('General Mixed Waste', 'DEMO-80FT-RD', 'in_progress');
-  const afterPhoto = generateProofPhotoSvg('DEMO-80FT-RD', 'Perimeter swept and sanitized');
 
   return (
     <div className="max-w-5xl mx-auto py-6 space-y-12 animate-in fade-in duration-200">
@@ -70,7 +66,7 @@ export const HowItWorksPage: React.FC = () => {
           How CleanCity Works
         </h1>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          From a citizen’s quick 20-second photo report to audited collection truck dispatch, witness how municipal cleanliness is monitored and verified.
+          Submit a waste report, keep your ticket number, and follow updates from the municipal team.
         </p>
       </div>
 
@@ -113,86 +109,6 @@ export const HowItWorksPage: React.FC = () => {
         ))}
       </div>
 
-      {/* The Differentiator: Photographic Proof Showcase */}
-      <Card className="p-6 sm:p-8 rounded-3xl border-2 border-emerald-500/20 bg-card shadow-lg space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              The Accountability Guarantee
-            </span>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-foreground tracking-tight mt-0.5">
-              Before & After Photographic Proof
-            </h2>
-            <p className="text-xs text-muted-foreground mt-1">
-              Every resolved complaint has photographic proof validated by the Head of Operations.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-1 bg-secondary/80 p-1 rounded-xl self-start sm:self-auto border border-border/60">
-            {(['side-by-side', 'before', 'after'] as const).map((mode) => (
-              <button
-                key={mode}
-                onClick={() => setProofView(mode)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-all cursor-pointer ${
-                  proofView === mode
-                    ? 'bg-card text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {mode.replace('-', ' ')}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Comparison Viewer */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {(proofView === 'side-by-side' || proofView === 'before') && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-foreground flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> 1. Citizen Initial Photo
-                </span>
-                <span className="font-mono text-muted-foreground text-[10px]">Submitted: 09:14 AM</span>
-              </div>
-              <div className="relative rounded-2xl overflow-hidden border border-border/80 shadow-xs">
-                <img
-                  src={beforePhoto}
-                  alt="Citizen waste report"
-                  className="w-full h-56 object-cover"
-                />
-                <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-xs text-[10px] font-mono text-white inline-flex items-center gap-1">
-                  <MapPin className="w-3 h-3 text-emerald-400" />
-                  Koramangala 80ft Road
-                </div>
-              </div>
-            </div>
-          )}
-
-          {(proofView === 'side-by-side' || proofView === 'after') && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> 2. Driver Cleaned Proof
-                </span>
-                <span className="font-mono text-emerald-600 text-[10px] font-bold">Verified: 11:32 AM</span>
-              </div>
-              <div className="relative rounded-2xl overflow-hidden border border-emerald-500/40 shadow-xs">
-                <img
-                  src={afterPhoto}
-                  alt="Driver cleanup proof"
-                  className="w-full h-56 object-cover"
-                />
-                <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-md bg-emerald-950/80 backdrop-blur-xs text-[10px] font-mono text-emerald-200 border border-emerald-700/50 inline-flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                  Weight: 240 kg Collected
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </Card>
-
       {/* Citizen Trust & Privacy Directives */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="p-5 rounded-2xl">
@@ -219,9 +135,9 @@ export const HowItWorksPage: React.FC = () => {
           <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 w-fit mb-3">
             <Scale className="w-5 h-5" />
           </div>
-          <h4 className="font-bold text-sm text-foreground">Tonnage Audit Records</h4>
+          <h4 className="font-bold text-sm text-foreground">Ticket History</h4>
           <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-            Each compactor dispatch records the weight collected in kilograms, feeding municipal environmental analytics and landfill diversion metrics.
+            Ticket history displays the status changes recorded by the municipal team.
           </p>
         </Card>
       </div>
