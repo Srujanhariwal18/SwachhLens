@@ -33,14 +33,13 @@ export const DesktopSidebar: React.FC = () => {
   const currentNav = role ? navConfigs[role] || [] : [];
 
   return (
-    <aside className="hidden lg:flex fixed left-0 top-16 bottom-0 w-64 flex-col border-r border-border/70 bg-card/50 backdrop-blur-xs p-4 overflow-y-auto z-30">
-      <div className="mb-5 px-3 py-2.5 rounded-xl bg-secondary/60 border border-border/50">
-        <div className="text-[10px] font-mono font-semibold uppercase tracking-wider text-muted-foreground">
+    <aside className="hidden lg:flex fixed left-0 top-16 bottom-0 w-64 flex-col border-r border-border/70 bg-card p-4 overflow-y-auto z-30">
+      <div className="mb-5 px-3 py-2.5 rounded-xl bg-[#193e30] text-white">
+        <div className="text-[10px] font-mono font-semibold uppercase tracking-wider text-emerald-100">
           Workspace
         </div>
-        <div className="mt-0.5 text-sm font-bold text-foreground capitalize flex items-center justify-between font-display">
+        <div className="mt-0.5 text-sm font-bold capitalize flex items-center justify-between font-display">
           <span>{role} Console</span>
-          <span className="h-2 w-2 rounded-full bg-emerald-500" title="Online" />
         </div>
       </div>
 
@@ -73,9 +72,6 @@ export const DesktopSidebar: React.FC = () => {
           <span>View Public Feed</span>
           <ArrowUpRight className="w-3.5 h-3.5" />
         </Link>
-        <div className="px-3 text-[11px] text-muted-foreground">
-          <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">24h SLA</span> • Active Monitoring
-        </div>
       </div>
     </aside>
   );

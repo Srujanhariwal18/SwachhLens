@@ -31,6 +31,7 @@ export const PublicFeedPage: React.FC = () => {
   const {
     data: feedData,
     isLoading,
+    isError,
     refetch,
     isFetching,
   } = useQuery({
@@ -54,13 +55,13 @@ export const PublicFeedPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-border/60">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-            Public Transparency
+            Bengaluru
           </p>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-display">
-            Live Complaints Feed
+          <h1 className="service-title">
+            Neighborhood reports
           </h1>
           <p className="mt-1 text-sm text-muted-foreground max-w-xl">
-            Browse active municipal waste reports, ongoing cleanups, and verified resolutions.
+            Find reports by location, waste type, or cleanup status.
           </p>
         </div>
 
@@ -89,6 +90,7 @@ export const PublicFeedPage: React.FC = () => {
           <div className="relative">
             <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <Input
+              aria-label="Search reports"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -100,6 +102,7 @@ export const PublicFeedPage: React.FC = () => {
           </div>
 
           <Select
+            aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
@@ -116,6 +119,7 @@ export const PublicFeedPage: React.FC = () => {
           </Select>
 
           <Select
+            aria-label="Filter by waste type"
             value={categoryFilter}
             onChange={(e) => {
               setCategoryFilter(e.target.value);
@@ -131,32 +135,6 @@ export const PublicFeedPage: React.FC = () => {
           </Select>
         </div>
 
-        {/* Quick Status Pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { id: 'all', label: 'All' },
-            { id: 'resolved', label: 'Resolved' },
-            { id: 'in_progress', label: 'In Progress' },
-            { id: 'verified', label: 'Verified' },
-            { id: 'submitted', label: 'Submitted' },
-          ].map((chip) => (
-            <button
-              key={chip.id}
-              type="button"
-              onClick={() => {
-                setStatusFilter(chip.id);
-                setPage(1);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                statusFilter === chip.id
-                  ? 'bg-primary text-primary-foreground font-semibold'
-                  : 'bg-secondary/70 text-muted-foreground hover:text-foreground hover:bg-secondary'
-              }`}
-            >
-              {chip.label}
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* Reports Grid */}
@@ -166,6 +144,8 @@ export const PublicFeedPage: React.FC = () => {
             <div key={i} className="h-80 rounded-2xl bg-card border border-border animate-pulse" />
           ))}
         </div>
+      ) : isError ? (
+        <Card className="p-8 text-center" role="status">Reports could not be loaded. Use Refresh to try again.</Card>
       ) : reports.length === 0 ? (
         <Card className="p-12 text-center border-dashed">
           <div className="w-12 h-12 rounded-2xl bg-secondary mx-auto flex items-center justify-center mb-3 text-muted-foreground">

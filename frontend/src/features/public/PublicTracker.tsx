@@ -26,7 +26,6 @@ import {
   Bell,
   ArrowRight,
   PlusCircle,
-  FileText
 } from 'lucide-react';
 
 export const PublicTracker: React.FC = () => {
@@ -99,11 +98,11 @@ export const PublicTracker: React.FC = () => {
             <p className="text-xs font-semibold uppercase tracking-wider text-primary">
               Ticket Lookup
             </p>
-            <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-display">
-              Track a Waste Report
+            <h1 className="service-title">
+              Track your report
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Enter your private ticket ID to check live status and resolution history.
+              Use the ticket number you received when you submitted your report.
             </p>
           </div>
 
@@ -121,7 +120,8 @@ export const PublicTracker: React.FC = () => {
             <Input
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Paste your private ticket ID..."
+              aria-label="Ticket number"
+              placeholder="Enter ticket number"
               className="pl-10 font-mono text-sm h-11"
             />
           </div>
@@ -130,31 +130,6 @@ export const PublicTracker: React.FC = () => {
           </Button>
         </form>
       </div>
-
-      {/* When no identifier is provided */}
-      {!activeIdentifier && (
-        <Card className="p-12 text-center border-dashed border-border/80">
-          <div className="w-16 h-16 rounded-2xl bg-primary/10 text-primary mx-auto flex items-center justify-center mb-4">
-            <Search className="w-8 h-8" />
-          </div>
-          <h2 className="text-lg font-bold text-foreground">Enter a Ticket ID to View Live Operations</h2>
-          <p className="text-xs text-muted-foreground max-w-md mx-auto mt-1 mb-6">
-            Enter your ticket number to see the latest status and history without signing in.
-          </p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <Link to="/feed">
-              <Button variant="outline" className="gap-2 text-xs">
-                <FileText className="w-4 h-4" /> Browse Public Feed
-              </Button>
-            </Link>
-            <Link to="/report">
-              <Button className="gap-2 text-xs">
-                <PlusCircle className="w-4 h-4" /> Report Waste Now
-              </Button>
-            </Link>
-          </div>
-        </Card>
-      )}
 
       {/* Loading State */}
       {activeIdentifier && isLoading && (

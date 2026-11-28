@@ -1,15 +1,17 @@
-import { setupWorker } from 'msw/browser';
-import { handlers } from './handlers';
 import { demoMode } from '@/features/auth/demoMode';
 
-export const worker = setupWorker(...handlers);
+
 
 export async function initMocks() {
   if (!demoMode) {
     return;
   }
 
-  return worker.start({
+  const [{ setupWorker }, { handlers }] = await Promise.all([
+    import('msw/browser'),
+    import('./handlers'),
+  ]);
+  return setupWorker(...handlers).start({
     onUnhandledRequest(request, print) {
       const url = new URL(request.url);
       if (url.origin === window.location.origin && url.pathname.startsWith('/api/')) print.error();

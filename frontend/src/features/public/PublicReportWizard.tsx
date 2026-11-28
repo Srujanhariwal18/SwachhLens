@@ -1,3 +1,4 @@
+import { demoMode } from '@/features/auth/demoMode';
 import React,{ useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -205,10 +206,10 @@ export const PublicReportWizard: React.FC = () => {
       {/* Clean Header */}
       <div className="text-center space-y-2">
         <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-          Anonymous Public Reporting
+          Resident services
         </p>
-        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground font-display">
-          Report a Waste Issue
+        <h1 className="service-title">
+          Report a waste issue
         </h1>
         <p className="text-sm text-muted-foreground max-w-lg mx-auto leading-relaxed">
           Upload a quick photo and pin the location. No account required.
@@ -247,6 +248,7 @@ export const PublicReportWizard: React.FC = () => {
                       ? 'bg-emerald-700 text-white hover:bg-emerald-800'
                       : 'bg-secondary text-muted-foreground cursor-not-allowed'
                   }`}
+                  aria-current={isCurrent ? 'step' : undefined}
                   aria-label={`Step ${s.num}: ${s.label}`}
                 >
                   {isCompleted ? <Check className="w-5 h-5 stroke-[2.5]" /> : <Icon className="w-4 h-4" />}
@@ -278,17 +280,17 @@ export const PublicReportWizard: React.FC = () => {
           <div className="border-b border-border/60 pb-4">
             <h2 className="text-lg font-bold text-foreground flex items-center gap-2 font-display">
               <Camera className="w-5 h-5 text-emerald-600" />
-              1. Photographic Evidence & Classification
+              Photo and waste type
             </h2>
             <p className="text-xs text-muted-foreground mt-1">
-              Provide visual proof of the waste overflow. Photos provide GPS verification for driver navigation and weight estimation.
+              Add a clear photo and choose the waste type that best describes the issue.
             </p>
           </div>
 
           {/* Photo Dropzone */}
           <div className="space-y-3">
             <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-              <span>Incident Photo Evidence *</span>
+              <span>Photo of the waste *</span>
               <span className="text-[11px] font-normal text-muted-foreground">JPEG, PNG, WebP up to 10MB</span>
             </label>
 
@@ -314,7 +316,7 @@ export const PublicReportWizard: React.FC = () => {
                     </button>
                   </div>
                   <div className="flex justify-center gap-2">
-                    <label className="cursor-pointer">
+                    <label className="focus-within:ring-2 focus-within:ring-primary cursor-pointer">
                       <Button variant="outline" size="sm" type="button" className="text-xs rounded-xl">
                         Replace Photo
                       </Button>
@@ -322,22 +324,22 @@ export const PublicReportWizard: React.FC = () => {
                         type="file"
                         accept="image/*"
                         onChange={handlePhotoUpload}
-                        className="hidden"
+                        className="sr-only"
                       />
                     </label>
                   </div>
                 </div>
               ) : (
-                <label className="cursor-pointer block space-y-3 py-4">
+                <label className="focus-within:ring-2 focus-within:ring-primary cursor-pointer block space-y-3 py-4">
                   <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mx-auto group-hover:scale-105 group-hover:bg-emerald-500/20 transition-all">
                     <Upload className="w-7 h-7" />
                   </div>
                   <div className="space-y-1">
                     <span className="text-sm font-bold text-foreground block">
-                      Tap or click to capture photo
+                      Add a photo
                     </span>
                     <span className="text-xs text-muted-foreground block">
-                      Snap live with your phone camera or select from device gallery
+                      Take a photo or choose one from your device
                     </span>
                   </div>
                   <input
@@ -351,7 +353,7 @@ export const PublicReportWizard: React.FC = () => {
             </div>
 
             {/* Quick Sample Selector */}
-            {!photoPreview && (
+            {demoMode && !photoPreview && (
               <div className="pt-2 flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-muted-foreground text-[11px] font-medium">Quick Test Photos:</span>
                 {['Organic Waste', 'Construction Debris', 'Hazardous / Chemical', 'Mixed Litter'].map((samp) => (
@@ -396,6 +398,7 @@ export const PublicReportWizard: React.FC = () => {
                 return (
                   <button
                     key={cat.id}
+                    aria-pressed={isSelected}
                     type="button"
                     onClick={() => {
                       setCategoryId(cat.id);
@@ -452,7 +455,7 @@ export const PublicReportWizard: React.FC = () => {
             <div>
               <h2 className="text-lg font-bold text-foreground flex items-center gap-2 font-display">
                 <MapPin className="w-5 h-5 text-emerald-600" />
-                2. Geotagged Incident Location
+                Where is the waste?
               </h2>
               <p className="text-xs text-muted-foreground mt-1">
                 Pinpoint the incident on the Bengaluru map and provide the landmark street address.
@@ -555,7 +558,7 @@ export const PublicReportWizard: React.FC = () => {
           <div className="border-b border-border/60 pb-4">
             <h2 className="text-lg font-bold text-foreground flex items-center gap-2 font-display">
               <ShieldCheck className="w-5 h-5 text-emerald-600" />
-              3. Incident Details & Final Review
+              Review your report
             </h2>
             <p className="text-xs text-muted-foreground mt-1">
               100% private & anonymous. No registration, phone number, or personal identity required.

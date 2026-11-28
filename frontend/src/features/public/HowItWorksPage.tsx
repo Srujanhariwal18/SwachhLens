@@ -46,7 +46,7 @@ export const HowItWorksPage: React.FC = () => {
         <p className="text-xs font-semibold uppercase tracking-wider text-primary">
           Transparent Process
         </p>
-        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground font-display">
+        <h1 className="service-title">
           How CleanCity Works
         </h1>
         <p className="text-sm text-muted-foreground leading-relaxed">

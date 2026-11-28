@@ -61,12 +61,12 @@ export const SignUpPage: React.FC = () => {
 
       <div className="relative w-full max-w-md space-y-5">
         <Card className="shadow-md">
-          <CardHeader className="text-center pb-4">
-            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <CardHeader className="mb-5 rounded-t-2xl bg-[#eaf0df] text-[#173e30]">
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <Leaf className="h-5 w-5" />
             </div>
-            <CardTitle className="text-2xl">Create Citizen Account</CardTitle>
-            <CardDescription>
+            <CardTitle className="text-3xl text-[#173e30]">Create Citizen Account</CardTitle>
+            <CardDescription className="text-[#3d5549]">
               Submit geotagged waste reports and monitor neighborhood cleanups.
             </CardDescription>
           </CardHeader>

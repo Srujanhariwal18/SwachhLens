@@ -58,13 +58,13 @@ export const SmartBinsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-border/60">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-            IoT Telemetry Network
+            Collection network
           </p>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-display">
-            Smart Waste Bins
+          <h1 className="service-title">
+            Smart bins
           </h1>
           <p className="mt-1 text-sm text-muted-foreground max-w-xl">
-            Live ultrasonic fill-level monitoring across public municipal bins.
+            Find a bin and check its fill level before you visit.
           </p>
         </div>
 

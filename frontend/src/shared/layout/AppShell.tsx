@@ -41,7 +41,7 @@ export const AppShell: React.FC = () => {
         {/* Main Content Area */}
         <main
           id="main-content"
-          className={`flex-1 transition-all duration-200 ${
+          className={`min-w-0 flex-1 transition-all duration-200 ${
             isSignedIn && !isPublicRoute
               ? 'lg:pl-64 pb-20 lg:pb-8'
               : isLanding

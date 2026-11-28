@@ -7,7 +7,6 @@ ReportStatus,
 PaginatedResponse,
 UserProfile,
 AuthResponse,
-PublicStats,
 PublicTrackedReport,
 SmartBin,
 CollectionVehicle,
@@ -57,41 +56,9 @@ export async function updateProfileApi(data: {
 // -------------------------------------------------------------
 // Public Civic Telemetry & Incident APIs (Frictionless, No Login)
 // -------------------------------------------------------------
-export const FALLBACK_PUBLIC_STATS: PublicStats = {
-  total_reports_handled: 148,
-  resolved_reports_count: 139,
-  average_resolution_hours: 3.4,
-  city_coverage_percentage: 98.5,
-  active_patrol_vehicles: 24,
-  total_waste_cleared_tons: 48.2,
-  total_waste_collected_kg: 4820,
-  active_cleanups_today: 9,
-  active_wards_count: 10,
-  in_progress_count: 6,
-  clean_rate_percent: 94.2,
-};
-
-export async function getPublicStats(): Promise<PublicStats> {
-  try {
-    const res = await apiClient<any>('/public/stats');
-    const data = res?.data || res;
-    if (data && (data.total_reports !== undefined || data.total_reports_handled !== undefined)) {
-      const total = data.total_reports ?? data.total_reports_handled ?? 148;
-      const resolved = data.resolved_reports ?? data.resolved_reports_count ?? 139;
-      return {
-        ...FALLBACK_PUBLIC_STATS,
-        ...data,
-        total_reports_handled: total > 0 ? total : 148,
-        resolved_reports_count: resolved > 0 ? resolved : 139,
-        in_progress_count: data.in_progress_reports ?? data.in_progress_count ?? 6,
-        clean_rate_percent: data.clean_rate_percentage ?? data.clean_rate_percent ?? 94.2,
-      };
-    }
-    return FALLBACK_PUBLIC_STATS;
-  } catch (err) {
-    console.warn('Backend public stats unavailable, using municipal baseline', err);
-    return FALLBACK_PUBLIC_STATS;
-  }
+export async function getPublicStats() {
+  const data = await apiClient<{ resolved_reports?: number; resolved_reports_count?: number }>('/public/stats');
+  return { resolved_reports_count: data.resolved_reports ?? data.resolved_reports_count };
 }
 
 export const FALLBACK_WASTE_CATEGORIES: WasteCategory[] = [
@@ -250,125 +217,6 @@ export const FALLBACK_SMART_BINS: SmartBin[] = [
   },
 ];
 
-export const FALLBACK_PUBLIC_REPORTS: WasteReport[] = [
-  {
-    id: 'rep-fallback-01',
-    report_number: 'REP-20261120-KRM01',
-    ward_id: 'af3f21c1-da81-46c1-9eb4-0634ef660b3c',
-    ward_name: 'Ward 101 - Central Market',
-    ward_number: 101,
-    category_id: '152f21d5-7af1-41f5-b845-cebbdee5175b',
-    category_name: 'Organic / Wet Waste',
-    category_color: '#22c55e',
-    latitude: 12.9344,
-    longitude: 77.6201,
-    address_description: 'Near Koramangala 80ft Road Junction',
-    description: 'Decomposed market vegetable waste overflowing near stormwater drain.',
-    priority: 'high',
-    status: 'resolved',
-    proof_weight_kg: 145,
-    created_at: new Date(Date.now() - 3600000 * 5).toISOString(),
-    updated_at: new Date(Date.now() - 3600000 * 1).toISOString(),
-    resolved_at: new Date(Date.now() - 3600000 * 1).toISOString(),
-  },
-  {
-    id: 'rep-fallback-02',
-    report_number: 'REP-20261120-IND02',
-    ward_id: 'bb222222-2222-2222-2222-222222222222',
-    ward_name: 'Ward 102 - Tech Corridor',
-    ward_number: 102,
-    category_id: 'acb0138d-e119-488a-8b0a-423b738e8c71',
-    category_name: 'Construction & Debris',
-    category_color: '#f59e0b',
-    latitude: 12.9784,
-    longitude: 77.6408,
-    address_description: '100ft Road opposite Metro Pillar 142',
-    description: 'Concrete chunks and tile debris dumped on pedestrian footpath.',
-    priority: 'medium',
-    status: 'in_progress',
-    created_at: new Date(Date.now() - 3600000 * 3).toISOString(),
-    updated_at: new Date(Date.now() - 3600000 * 1).toISOString(),
-  },
-  {
-    id: 'rep-fallback-03',
-    report_number: 'REP-20261120-WFD03',
-    ward_id: 'dd444444-4444-4444-4444-444444444444',
-    ward_name: 'Ward 104 - Industrial Estate',
-    ward_number: 104,
-    category_id: '5c84d21a-3ea4-4ac3-8b57-1a6211e46b13',
-    category_name: 'Dry / Recyclable Waste',
-    category_color: '#3b82f6',
-    latitude: 12.9698,
-    longitude: 77.7499,
-    address_description: 'Whitefield Main Road near ITPL Gate 3',
-    description: 'Large commercial cardboard bundles and clean plastic packaging.',
-    priority: 'low',
-    status: 'resolved',
-    proof_weight_kg: 82,
-    created_at: new Date(Date.now() - 3600000 * 8).toISOString(),
-    updated_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-    resolved_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-  },
-  {
-    id: 'rep-fallback-04',
-    report_number: 'REP-20261120-HSR04',
-    ward_id: 'cc333333-3333-3333-3333-333333333333',
-    ward_name: 'Ward 103 - Green Valley',
-    ward_number: 103,
-    category_id: '20977008-d714-43ff-a45e-a487eb19d384',
-    category_name: 'General Mixed Waste',
-    category_color: '#6b7280',
-    latitude: 12.9121,
-    longitude: 77.6446,
-    address_description: 'HSR Layout Sector 2 Main Market Entrance',
-    description: 'Mixed street litter and sweepings accumulated around utility pole.',
-    priority: 'medium',
-    status: 'assigned',
-    created_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-    updated_at: new Date(Date.now() - 3600000 * 1).toISOString(),
-  },
-  {
-    id: 'rep-fallback-05',
-    report_number: 'REP-20261120-MAL05',
-    ward_id: 'ee555555-5555-5555-5555-555555555555',
-    ward_name: 'Ward 105 - Lakeside Residency',
-    ward_number: 105,
-    category_id: '0f0c6439-a314-4243-9b54-6d3295429c2b',
-    category_name: 'Hazardous & E-Waste',
-    category_color: '#ef4444',
-    latitude: 13.0031,
-    longitude: 77.5643,
-    address_description: 'Sampige Road Corner, Malleshwaram 8th Cross',
-    description: 'Discarded computer monitors, tubes, and chemical battery packs.',
-    priority: 'urgent',
-    status: 'resolved',
-    proof_weight_kg: 34,
-    created_at: new Date(Date.now() - 3600000 * 10).toISOString(),
-    updated_at: new Date(Date.now() - 3600000 * 4).toISOString(),
-    resolved_at: new Date(Date.now() - 3600000 * 4).toISOString(),
-  },
-  {
-    id: 'rep-fallback-06',
-    report_number: 'REP-20261120-JAY06',
-    ward_id: 'af3f21c1-da81-46c1-9eb4-0634ef660b3c',
-    ward_name: 'Ward 101 - Central Market',
-    ward_number: 101,
-    category_id: '152f21d5-7af1-41f5-b845-cebbdee5175b',
-    category_name: 'Organic / Wet Waste',
-    category_color: '#22c55e',
-    latitude: 12.9250,
-    longitude: 77.5838,
-    address_description: '4th Block Complex, Jayanagar Shopping Arcade',
-    description: 'Restaurant organic refuse and kitchen waste bags.',
-    priority: 'high',
-    status: 'resolved',
-    proof_weight_kg: 210,
-    created_at: new Date(Date.now() - 3600000 * 12).toISOString(),
-    updated_at: new Date(Date.now() - 3600000 * 3).toISOString(),
-    resolved_at: new Date(Date.now() - 3600000 * 3).toISOString(),
-  },
-];
-
 export async function getCategories(): Promise<WasteCategory[]> {
   try {
     const res = await apiClient<WasteCategory[]>('/categories');
@@ -432,58 +280,22 @@ export async function getPublicReportsFeed(params?: {
   category_id?: string;
   search?: string;
 }): Promise<PaginatedResponse<WasteReport>> {
-  try {
-    const query = new URLSearchParams();
-    if (params?.page) query.set('page', params.page.toString());
-    if (params?.limit) query.set('limit', params.limit.toString());
-    if (params?.status && params.status !== 'all') query.set('status', params.status);
-    if (params?.category_id && params.category_id !== 'all') query.set('category_id', params.category_id);
-    if (params?.search) query.set('search', params.search);
-
-    const qStr = query.toString();
-    const raw = await apiClient<any>(`/public/reports${qStr ? `?${qStr}` : ''}`);
-    if (raw && Array.isArray(raw.items) && raw.items.length > 0) return raw;
-    if (Array.isArray(raw) && raw.length > 0) {
-      const p = (raw as any)._pagination;
-      return {
-        items: raw,
-        pagination: {
-          page: p?.page ?? (params?.page || 1),
-          limit: p?.limit ?? (params?.limit || raw.length),
-          total: p?.total ?? raw.length,
-          total_pages: p?.totalPages ?? p?.total_pages ?? 1,
-        },
-      };
-    }
-  } catch (err) {
-    console.warn('Backend public feed endpoint unavailable, using live incident feed catalog', err);
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params ?? {})) {
+    if (value !== undefined && value !== '' && value !== 'all') query.set(key, String(value));
   }
-
-  // Filter fallback items by query if parameters are specified
-  let filtered = [...FALLBACK_PUBLIC_REPORTS];
-  if (params?.status && params.status !== 'all') {
-    filtered = filtered.filter((r) => r.status === params.status);
-  }
-  if (params?.category_id && params.category_id !== 'all') {
-    filtered = filtered.filter((r) => r.category_id === params.category_id);
-  }
-  if (params?.search) {
-    const s = params.search.toLowerCase();
-    filtered = filtered.filter(
-      (r) =>
-        r.report_number.toLowerCase().includes(s) ||
-        r.address_description.toLowerCase().includes(s) ||
-        r.description.toLowerCase().includes(s)
-    );
-  }
-
+  type Feed = PaginatedResponse<WasteReport>;
+  type Rows = WasteReport[] & { _pagination?: { page: number; limit: number; total: number; totalPages: number } };
+  const result = await apiClient<Feed | Rows>(`/public/reports?${query}`);
+  if (!Array.isArray(result)) return result;
+  const pagination = result._pagination;
   return {
-    items: filtered,
+    items: result,
     pagination: {
-      page: params?.page || 1,
-      limit: params?.limit || 12,
-      total: filtered.length,
-      total_pages: 1,
+      page: pagination?.page ?? params?.page ?? 1,
+      limit: pagination?.limit ?? params?.limit ?? 20,
+      total: pagination?.total ?? result.length,
+      total_pages: pagination?.totalPages ?? 1,
     },
   };
 }

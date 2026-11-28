@@ -59,7 +59,7 @@ export const PublicNavbar: React.FC = () => {
   const navLinks = [
     {
       to: '/feed',
-      label: lang === 'kn' ? 'ಲೈವ್ ಫೀಡ್' : 'Live Feed',
+      label: lang === 'kn' ? 'ಲೈವ್ ಫೀಡ್' : 'Reports',
       icon: Activity,
       active: location.pathname === '/feed' || location.pathname === '/complaints',
     },
@@ -71,7 +71,7 @@ export const PublicNavbar: React.FC = () => {
     },
     {
       to: '/categories',
-      label: lang === 'kn' ? 'ವಿಭಾಗಗಳು' : 'Categories',
+      label: lang === 'kn' ? 'ವಿಭಾಗಗಳು' : 'Waste guide',
       icon: Recycle,
       active: location.pathname === '/categories',
     },
@@ -92,7 +92,7 @@ export const PublicNavbar: React.FC = () => {
         Skip to main content
       </a>
 
-      <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/80 backdrop-blur-xl transition-colors">
+      <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-card/95 backdrop-blur-xl transition-colors">
         <div className="max-w-7xl mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8 gap-4">
           {/* Brand Logo */}
           <Link
@@ -101,9 +101,9 @@ export const PublicNavbar: React.FC = () => {
             aria-label="CleanCity Home"
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/20 group-hover:scale-105 transition-transform duration-150">
-              <Leaf className="h-4.5 w-4.5" />
+              <Leaf className="h-5 w-5" />
             </div>
-            <span className="text-base font-bold tracking-tight text-foreground font-display">
+            <span className="text-xl font-bold tracking-tight text-foreground font-display">
               CleanCity
             </span>
           </Link>
@@ -114,6 +114,7 @@ export const PublicNavbar: React.FC = () => {
               <Link
                 key={link.to}
                 to={link.to}
+                aria-current={link.active ? 'page' : undefined}
                 className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                   link.active
                     ? 'bg-secondary text-foreground font-semibold'

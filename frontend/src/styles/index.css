@@ -4,25 +4,24 @@
 
 @layer base {
   :root {
-    /* Top-1% Calm Civic Palette: Warm Alabaster & Signature Emerald */
-    --background: 40 20% 98%;       /* #FAF9F6 Warm Alabaster */
-    --foreground: 24 10% 10%;       /* #1C1917 Deep Stone */
+    --background: 44 26% 97%;
+    --foreground: 153 24% 14%;       /* #1C1917 Deep Stone */
 
     --card: 0 0% 100%;              /* #FFFFFF Pure Surface */
-    --card-foreground: 24 10% 10%;
+    --card-foreground: 153 24% 14%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 24 10% 10%;
+    --popover-foreground: 153 24% 14%;
 
-    --primary: 160 84% 34%;         /* #0E9F6E / #059669 Civic Emerald */
+    --primary: 153 51% 25%;
     --primary-foreground: 0 0% 100%;
-    --primary-hover: 160 84% 28%;   /* #047857 Deep Emerald */
+    --primary-hover: 153 56% 19%;
 
     --secondary: 36 16% 94%;        /* #F3F1ED Soft Stone */
     --secondary-foreground: 24 10% 15%;
 
     --muted: 36 16% 94%;
-    --muted-foreground: 25 6% 45%;  /* #78716C Stone 500 */
+    --muted-foreground: 146 8% 36%;
 
     --accent: 199 89% 48%;          /* #0EA5E9 Telemetry Sky */
     --accent-foreground: 0 0% 100%;
@@ -30,9 +29,9 @@
     --destructive: 347 77% 44%;     /* #BE123C Crimson */
     --destructive-foreground: 0 0% 100%;
 
-    --border: 36 14% 89%;           /* #E7E5E0 Subtle Hairline */
+    --border: 85 12% 84%;
     --input: 36 14% 86%;
-    --ring: 160 84% 34%;
+    --ring: 153 51% 25%;
 
     --radius: 0.75rem;
   }
@@ -148,4 +147,12 @@ code, kbd, samp, pre, .font-mono {
   height: 100%;
   border-radius: inherit;
   z-index: 10;
+}
+
+.service-title {
+  margin: .35rem 0;
+  font-family: Georgia, serif;
+  font-size: clamp(2.15rem, 4vw, 3.45rem);
+  line-height: 1.12;
+  letter-spacing: -.045em;
 }

@@ -89,10 +89,10 @@ export const AdminOverview: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-border/60">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-            Operations Command
+            Staff workspace
           </p>
           <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-display">
-            Municipal Overview
+            Collection overview
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Monitor incoming reports, triage status, and fleet availability.
