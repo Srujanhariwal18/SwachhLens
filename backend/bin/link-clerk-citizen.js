@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { createClerkClient } from '@clerk/backend';
 import { isConfiguredAdminEmail } from '../src/config/adminIdentity.js';
 import { closePool, withTransaction } from '../src/config/database.js';
-import { getVerifiedPrimaryEmail } from '../src/services/clerkCitizens.js';
+import { getVerifiedPrimaryEmail } from '../src/services/clerkAuth.js';
 
 try {
   const email = process.argv[2]?.trim().toLowerCase();

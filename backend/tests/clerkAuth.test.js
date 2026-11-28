@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import app from '../src/app.js';
 import { setPool } from '../src/config/database.js';
 
-test('Clerk citizen sessions provision profiles and cannot enter the admin API', async t => {
+test('Clerk signs in citizens and only links the verified, preconfigured admin', async t => {
   const origin = 'http://localhost:5173';
   process.env.CLERK_SECRET_KEY = 'sk_test_fixture';
   process.env.CLERK_AUTHORIZED_PARTIES = origin;
@@ -14,12 +14,21 @@ test('Clerk citizen sessions provision profiles and cannot enter the admin API',
   const jwk = { ...publicKey.export({ format: 'jwk' }), alg: 'RS256', use: 'sig', kid: 'fixture-key' };
   const profiles = new Map();
   let userReads = 0;
+  let adminEmail = process.env.ADMIN_EMAIL;
+  let adminVerified = false;
+  const admin = { id: 'existing-admin', email: adminEmail, full_name: 'Admin', role: 'admin', is_active: true };
 
   setPool({
     async query(sql, params) {
       if (sql.includes('WHERE clerk_user_id = $1')) {
         const profile = profiles.get(params[0]);
         return { rows: profile ? [profile] : [] };
+      }
+      if (sql.includes('UPDATE profiles SET clerk_user_id')) {
+        assert.match(sql, /role = 'admin' AND is_active/);
+        assert.equal(params[1], admin.email);
+        profiles.set(params[0], admin);
+        return { rows: [admin] };
       }
       assert.match(sql, /VALUES \(\$1, \$2, \$3, 'citizen'\)/);
       const [subject, email, fullName] = params;
@@ -45,8 +54,8 @@ test('Clerk citizen sessions provision profiles and cannot enter the admin API',
       primary_email_address_id: 'email_fixture',
       email_addresses: [{
         id: 'email_fixture',
-        email_address: subject === 'user_fixture' ? 'citizen@example.test' : process.env.ADMIN_EMAIL,
-        verification: { status: 'verified' },
+        email_address: subject === 'user_fixture' ? 'citizen@example.test' : adminEmail,
+        verification: { status: subject === 'user_fixture' || adminVerified ? 'verified' : 'unverified' },
         linked_to: [],
       }],
     });
@@ -85,6 +94,22 @@ test('Clerk citizen sessions provision profiles and cannot enter the admin API',
   assert.equal((await request('/admin/users')).status, 403);
   assert.equal(userReads, 1);
 
-  assert.equal((await request('/auth/me', { sub: 'user_admin_fixture' })).status, 403);
+  const adminClaims = { sub: 'user_admin_fixture' };
+  assert.equal((await request('/auth/me', adminClaims)).status, 403);
   assert.equal(profiles.size, 1);
+
+  adminVerified = true;
+  const adminResult = await request('/auth/me', adminClaims);
+  assert.equal(adminResult.status, 200);
+  assert.equal((await adminResult.json()).data.id, admin.id);
+  assert.equal((await request('/auth/me', adminClaims)).status, 200);
+  assert.equal((await request('/admin/does-not-exist')).status, 403);
+  assert.equal((await request('/admin/does-not-exist', adminClaims)).status, 404);
+
+  adminEmail = 'different@example.test';
+  assert.equal((await request('/auth/me', adminClaims)).status, 403);
+  assert.equal((await request('/admin/does-not-exist', adminClaims)).status, 403);
+  const oldSession = await fetch(base + '/auth/me', { headers: { Authorization: `Bearer ${'a'.repeat(64)}` } });
+  assert.equal(oldSession.status, 401);
+  assert.equal((await fetch(base + '/auth/sign-in', { method: 'POST' })).status, 403);
 });

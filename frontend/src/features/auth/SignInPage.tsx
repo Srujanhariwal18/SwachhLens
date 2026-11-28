@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
-import { clerkEnabled } from './clerkConfig';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/shared/ui/Card';
 import { Input } from '@/shared/ui/Input';
@@ -68,10 +67,10 @@ export const SignInPage: React.FC = () => {
               <Leaf className="h-5 w-5" />
             </div>
             <CardTitle className="text-3xl text-[#173e30]">
-              {clerkEnabled ? 'Admin sign-in' : 'Welcome back'}
+              Welcome back
             </CardTitle>
             <CardDescription className="text-[#3d5549]">
-              {clerkEnabled ? 'Sign in with your municipal administrator account.' : 'Sign in to access your CleanCity portal.'}
+              Sign in to access your CleanCity portal.
             </CardDescription>
           </CardHeader>
 
@@ -132,11 +131,6 @@ export const SignInPage: React.FC = () => {
                 Sign In
               </Button>
 
-              {clerkEnabled && (
-                <Link to="/citizen/sign-in" className="block text-center text-sm font-semibold text-primary hover:underline">
-                  Citizen sign-in
-                </Link>
-              )}
               <p className="text-center text-xs text-muted-foreground pt-1">
                 New resident?{' '}
                 <Link to="/sign-up" className="text-primary font-semibold hover:underline">

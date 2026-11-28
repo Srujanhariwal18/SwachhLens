@@ -5,7 +5,7 @@ import { query } from '../config/database.js';
 import { hashToken, requireAuth } from '../middlewares/auth.js';
 import { createRateLimiter } from '../middlewares/rateLimiter.js';
 import { isConfiguredAdminEmail } from '../config/adminIdentity.js';
-import { clerkCitizensEnabled } from '../services/clerkCitizens.js';
+import { clerkAuthEnabled } from '../services/clerkAuth.js';
 const scrypt=promisify(derive), router=Router();
 router.use(createRateLimiter({windowMs:60000,max:20,keyPrefix:'auth',message:'Too many authentication requests.'}));
 async function session(user,res,status=200) {
@@ -16,7 +16,7 @@ async function session(user,res,status=200) {
 }
 router.post('/sign-up',async(req,res,next)=>{
   try {
-    if (clerkCitizensEnabled()) return res.status(403).json({ message: 'Create a citizen account through Clerk.' });
+    if (clerkAuthEnabled()) return res.status(403).json({ message: 'Create a citizen account through Clerk.' });
     const {name,email,password}=req.body||{};
     if(typeof name!=='string'||!name.trim()||name.length>100||typeof email!=='string'||!/^\S+@\S+\.\S+$/.test(email)||email.length>255||typeof password!=='string'||password.length<8||password.length>128) return res.status(400).json({message:'Enter a name, valid email and password of 8–128 characters.'});
     if (isConfiguredAdminEmail(email)) return res.status(403).json({ message: 'This email is reserved for administrator sign-in.' });
@@ -27,6 +27,7 @@ router.post('/sign-up',async(req,res,next)=>{
 });
 router.post('/sign-in',async(req,res,next)=>{
   try {
+    if (clerkAuthEnabled()) return res.status(403).json({ message: 'Sign in through Clerk.' });
     const {email,password}=req.body||{};
     if(typeof email!=='string'||typeof password!=='string'||password.length>128) return res.status(400).json({message:'Email and password required.'});
     const result=await query('SELECT id,email,full_name,role,is_active,ward_id,password_hash FROM profiles WHERE LOWER(TRIM(email))=$1',[email.trim().toLowerCase()]);
@@ -36,9 +37,6 @@ router.post('/sign-in',async(req,res,next)=>{
     if(!user.is_active||!['admin','citizen'].includes(user.role)) return res.status(403).json({message:'Account disabled.'});
     if (user.role === 'admin' && !isConfiguredAdminEmail(user.email)) {
       return res.status(403).json({ message: 'This account is not the configured administrator.' });
-    }
-    if (user.role === 'citizen' && clerkCitizensEnabled()) {
-      return res.status(403).json({ message: 'Citizens sign in through Clerk.' });
     }
     await session(user,res);
   }catch(error){next(error);}

@@ -35,8 +35,8 @@ const SignInPage = lazy(() =>
 const SignUpPage = lazy(() =>
   import('@/features/auth/SignUpPage').then((m) => ({ default: m.SignUpPage }))
 );
-const CitizenAuthPage = lazy(() =>
-  import('@/features/auth/CitizenAuthPage').then((m) => ({ default: m.CitizenAuthPage }))
+const ClerkAuthPage = lazy(() =>
+  import('@/features/auth/ClerkAuthPage').then((m) => ({ default: m.ClerkAuthPage }))
 );
 const InactiveAccountPage = lazy(() =>
   import('@/features/auth/InactiveAccountPage').then((m) => ({ default: m.InactiveAccountPage }))
@@ -83,10 +83,11 @@ export const AppRoutes: React.FC = () => {
           <Route path="/wards" element={<Navigate to="/feed" replace />} />
 
           {/* Auth Routes */}
-          <Route path="/sign-in" element={<SignInPage />} />
-          <Route path="/sign-up" element={clerkEnabled ? <CitizenAuthPage mode="sign-up" /> : <SignUpPage />} />
-          {clerkEnabled && <Route path="/citizen/sign-in" element={<CitizenAuthPage mode="sign-in" />} />}
-          {clerkEnabled && <Route path="/citizen/session" element={<CitizenAuthPage mode="session" />} />}
+          <Route path="/sign-in" element={clerkEnabled ? <ClerkAuthPage mode="admin" /> : <SignInPage />} />
+          <Route path="/sign-up" element={clerkEnabled ? <ClerkAuthPage mode="sign-up" /> : <SignUpPage />} />
+          {clerkEnabled && <Route path="/citizen/sign-in" element={<ClerkAuthPage mode="citizen" />} />}
+          {clerkEnabled && <Route path="/auth/session" element={<ClerkAuthPage mode="session" />} />}
+          {clerkEnabled && <Route path="/citizen/session" element={<Navigate to="/auth/session" replace />} />}
           <Route path="/inactive-account" element={<InactiveAccountPage />} />
 
           {/* Citizen Routes - Redirected to Public Frictionless Views */}

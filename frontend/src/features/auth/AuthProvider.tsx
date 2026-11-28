@@ -36,9 +36,10 @@ function SessionProvider({ children, clerk }: React.PropsWithChildren<{ clerk?: 
   const clerkGetToken = clerk?.getToken;
   const clerkSessionId = clerk?.sessionId;
   const clerkLoaded = clerk?.isLoaded ?? true;
-  const getToken = useCallback(async () =>
-    sessionStore.getItem(tokenKey) ?? (clerkSessionId && clerkGetToken ? await clerkGetToken() : null),
-  [clerkSessionId, clerkGetToken]);
+  const getToken = useCallback(async () => {
+    if (!clerkEnabled) return sessionStore.getItem(tokenKey);
+    return clerkSessionId && clerkGetToken ? clerkGetToken() : null;
+  }, [clerkSessionId, clerkGetToken]);
   registerAuthTokenGetter(getToken);
 
   const acceptLocalSession = useCallback((result: AuthResponse) => {
@@ -53,8 +54,9 @@ function SessionProvider({ children, clerk }: React.PropsWithChildren<{ clerk?: 
   useEffect(() => {
     let cancelled = false;
     async function restoreSession() {
+      if (!clerkLoaded) return;
       try {
-        if (sessionStore.getItem(tokenKey)) {
+        if (!clerkEnabled && sessionStore.getItem(tokenKey)) {
           try {
             const profile = await getMeApi();
             if (!cancelled) setUser(profile);
@@ -64,8 +66,6 @@ function SessionProvider({ children, clerk }: React.PropsWithChildren<{ clerk?: 
             sessionStore.removeItem(tokenKey);
           }
         }
-        if (!clerkLoaded) return;
-
         const profile = clerkSessionId ? await getMeApi() : null;
         if (!cancelled) {
           setUser(profile);
@@ -77,7 +77,7 @@ function SessionProvider({ children, clerk }: React.PropsWithChildren<{ clerk?: 
           setError(error instanceof Error ? error.message : 'Sign-in could not be completed.');
         }
       } finally {
-        if (!cancelled && (clerkLoaded || sessionStore.getItem(tokenKey))) setLoaded(true);
+        if (!cancelled) setLoaded(true);
       }
     }
     void restoreSession();
@@ -90,7 +90,7 @@ function SessionProvider({ children, clerk }: React.PropsWithChildren<{ clerk?: 
 
   const signOut = async () => {
     try {
-      if (sessionStore.getItem(tokenKey)) await apiClient('/auth/sign-out', { method: 'POST' });
+      if (!clerkEnabled && sessionStore.getItem(tokenKey)) await apiClient('/auth/sign-out', { method: 'POST' });
     } catch {
       // The existing token may already have expired.
     } finally {
@@ -117,7 +117,7 @@ function ClerkSessionProvider({ children }: React.PropsWithChildren) {
 export function AuthProvider({ children }: React.PropsWithChildren) {
   if (!clerkEnabled || !clerkPublishableKey) return <SessionProvider>{children}</SessionProvider>;
   return (
-    <ClerkProvider publishableKey={clerkPublishableKey}>
+    <ClerkProvider publishableKey={clerkPublishableKey} signInUrl="/sign-in" signUpUrl="/sign-up">
       <ClerkSessionProvider>{children}</ClerkSessionProvider>
     </ClerkProvider>
   );
