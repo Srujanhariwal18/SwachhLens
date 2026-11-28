@@ -9,7 +9,7 @@ const adminId = '55555555-5555-4555-8555-555555555555';
 const adminToken = 'a'.repeat(64);
 const citizenToken = 'b'.repeat(64);
 const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aSioAAAAASUVORK5CYII=', 'base64');
-let stored;
+const stored = new Map();
 let server;
 let url;
 
@@ -23,11 +23,11 @@ before(async () => {
       assert.equal(params[0], reportId);
       if (sql.includes('INSERT INTO report_cleanup_photos')) {
         assert.equal(params[3], adminId);
-        stored = { content_type: params[1], image_data: params[2] };
+        stored.set(params[4], { content_type: params[1], image_data: params[2] });
         return { rowCount: 1 };
       }
       assert.match(sql, /LEFT JOIN report_cleanup_photos/);
-      return { rows: [stored ?? {}] };
+      return { rows: [stored.get(params[1]) ?? {}] };
     },
   });
   server = app.listen(0, '127.0.0.1');
@@ -57,4 +57,53 @@ test('admin can save and retrieve a cleanup photo', async () => {
   assert.match(response.headers.get('content-type'), /^image\/png/);
   assert.match(response.headers.get('cache-control'), /no-store/);
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), image);
+});
+
+test('review evidence is saved separately and required before an admin changes rejection', async () => {
+  const photoUrl = url.replace('cleanup-photo', 'review-photo');
+  const reviewUrl = url.replace('cleanup-photo', 'review');
+  const headers = { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'image/png' };
+  assert.equal((await fetch(photoUrl, { headers })).status, 204);
+  const proof = Buffer.concat([image, Buffer.from([42])]);
+  assert.equal((await fetch(photoUrl, { method: 'PUT', headers, body: proof })).status, 204);
+  assert.deepEqual(Buffer.from(await (await fetch(url, { headers })).arrayBuffer()), image);
+  assert.deepEqual(Buffer.from(await (await fetch(photoUrl, { headers })).arrayBuffer()), proof);
+
+  let status = 'rejected';
+  let hasEvidence = false;
+  const history = [];
+  const client = {
+    release() {},
+    async query(sql, params) {
+      if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql)) return { rows: [] };
+      if (sql.includes('FROM waste_reports')) return { rows: [{ id: reportId, status, deleted_at: null }] };
+      if (sql.includes('FROM report_cleanup_photos')) return { rows: hasEvidence ? [{}] : [] };
+      if (sql.includes('UPDATE waste_reports')) {
+        status = params[0];
+        return { rows: [{ id: reportId, status }] };
+      }
+      assert.match(sql, /INSERT INTO report_status_history/);
+      history.push(params);
+      return { rows: [] };
+    },
+  };
+  setPool({
+    async connect() { return client; },
+    async query() { return { rows: [{ id: adminId, role: 'admin', is_active: true }] }; },
+  });
+  const review = (decision) => fetch(reviewUrl, {
+    method: 'PATCH',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: decision, reason: 'Inspected the location again.' }),
+  });
+  assert.equal((await review('verified')).status, 400);
+  hasEvidence = true;
+  const rejected = await review('rejected');
+  assert.equal(rejected.status, 200);
+  assert.equal((await rejected.json()).data.rejection_reason, 'Inspected the location again.');
+  const verified = await review('verified');
+  assert.equal(verified.status, 200);
+  assert.equal((await verified.json()).data.status, 'verified');
+  assert.deepEqual(history.map((row) => row.slice(1, 3)), [['rejected', 'rejected'], ['rejected', 'verified']]);
+  assert.equal((await review('verified')).status, 409);
 });

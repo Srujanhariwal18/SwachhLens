@@ -88,6 +88,7 @@ export const StatusTimeline: React.FC<StatusTimelineProps> = ({
               const isPast = idx < currentIndex;
               const isCurrent = idx === currentIndex;
               const isPending = idx > currentIndex;
+              const isResolved = isCurrent && step.id === 'resolved';
 
               return (
                 <div key={step.id} className="relative flex items-start gap-3">
@@ -107,8 +108,8 @@ export const StatusTimeline: React.FC<StatusTimelineProps> = ({
                   <div
                     className={cn(
                       'relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 transition-all',
-                      isPast && 'bg-emerald-500 border-emerald-500 text-white',
-                      isCurrent && 'bg-primary/10 border-primary text-primary ring-4 ring-primary/20 animate-pulse',
+                      (isPast || isResolved) && 'bg-emerald-600 border-emerald-600 text-white',
+                      isCurrent && !isResolved && 'bg-primary/10 border-primary text-primary ring-4 ring-primary/20 animate-pulse',
                       isPending && 'bg-secondary border-border text-muted-foreground opacity-60'
                     )}
                   >
@@ -121,14 +122,20 @@ export const StatusTimeline: React.FC<StatusTimelineProps> = ({
                       <span
                         className={cn(
                           'text-sm font-semibold',
-                          isCurrent && 'text-primary font-bold',
+                          isCurrent && !isResolved && 'text-primary font-bold',
+                          isResolved && 'text-emerald-700 dark:text-emerald-400 font-bold',
                           isPast && 'text-foreground',
                           isPending && 'text-muted-foreground'
                         )}
                       >
                         {step.label}
                       </span>
-                      {isCurrent && (
+                      {isResolved && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                          Completed
+                        </span>
+                      )}
+                      {isCurrent && !isResolved && (
                         <span className="text-[10px] uppercase font-mono font-bold tracking-wider px-2 py-0.5 rounded-full bg-primary/10 text-primary">
                           Active State
                         </span>

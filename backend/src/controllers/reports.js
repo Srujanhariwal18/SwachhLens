@@ -564,7 +564,10 @@ export async function getReports(req, res, next) {
         v.vehicle_number AS vehicle_registration,
         rec.after_photo_url AS proof_photo_url,
         rec.weight_collected_kg AS proof_weight_kg,
-        rec.driver_notes AS proof_notes
+        rec.driver_notes AS proof_notes,
+        (SELECT h.reason FROM report_status_history h
+          WHERE h.report_id = r.id AND h.new_status = 'rejected'
+          ORDER BY h.created_at DESC, h.id DESC LIMIT 1) AS rejection_reason
       FROM waste_reports r
       LEFT JOIN wards w ON r.ward_id = w.id
       LEFT JOIN bins b ON r.bin_id = b.id
@@ -726,7 +729,7 @@ export async function getReportById(req, res, next) {
  * Supervisor (ward-authorized) or admin only.
  * Strictly uses req.user.id for actor tracking; req.body.changed_by is ignored.
  */
-export async function updateReportStatus(req, res, next) {
+export async function updateReportStatus(req, res, next, { reReview = false } = {}) {
   try {
     const actor = req.user;
     if (!actor || !actor.id) {
@@ -784,6 +787,9 @@ export async function updateReportStatus(req, res, next) {
     }
 
     const trimmedReason = typeof reason === 'string' && reason.trim().length > 0 ? reason.trim() : null;
+    if (reReview && (!['verified', 'rejected'].includes(newStatus) || !trimmedReason || trimmedReason.length > 1000)) {
+      return res.status(400).json({ message: 'Choose a review decision and enter a reason of up to 1,000 characters.' });
+    }
     const actorId = actor.id; // Strictly from authenticated token
 
     const updatedReport = await withTransaction(async (client) => {
@@ -807,7 +813,18 @@ export async function updateReportStatus(req, res, next) {
       const currentStatus = currentReport.status;
       const allowedNextStatuses = ALLOWED_STATUS_TRANSITIONS[currentStatus];
 
-      if (!allowedNextStatuses || !allowedNextStatuses.has(newStatus)) {
+      if (reReview) {
+        if (currentStatus !== 'rejected') {
+          throw Object.assign(new Error('Only rejected reports can be reviewed again.'), { statusCode: 409 });
+        }
+        const evidence = await client.query(
+          "SELECT 1 FROM report_cleanup_photos WHERE report_id = $1 AND purpose = 'rejection_review'",
+          [id]
+        );
+        if (!evidence.rows.length) {
+          throw Object.assign(new Error('Save a review photo before updating the decision.'), { statusCode: 400 });
+        }
+      } else if (!allowedNextStatuses || !allowedNextStatuses.has(newStatus)) {
         const err = new Error(
           `Cannot transition report from '${currentStatus}' to '${newStatus}'. Permitted transitions from '${currentStatus}': ${
             allowedNextStatuses && allowedNextStatuses.size > 0 ? [...allowedNextStatuses].join(', ') : 'none (terminal status)'
@@ -847,6 +864,7 @@ export async function updateReportStatus(req, res, next) {
       }
 
       const report = updateResult.rows[0];
+      if (newStatus === 'rejected') report.rejection_reason = trimmedReason;
 
       await client.query(
         `INSERT INTO report_status_history (

@@ -12,6 +12,7 @@ import { Card } from '@/shared/ui/Card';
 import { formatDate } from '@/lib/utils';
 import { generateWastePhotoSvg } from '@/lib/placeholders';
 import { CleanupPhotoCard } from './CleanupPhotoCard';
+import { RejectedReportReview } from './RejectedReportReview';
 import { ReportStatus, WasteReport } from '@/types';
 import { 
   Download, 
@@ -312,9 +313,9 @@ export const ReportsExplorer: React.FC = () => {
                 <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-900 text-rose-900 dark:text-rose-200 flex items-start gap-2.5">
                   <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                   <div>
-                    <div className="font-bold text-xs">Incident Rejected by Supervisor</div>
+                    <div className="font-bold text-xs">Incident rejected by an administrator</div>
                     <p className="text-xs mt-0.5 text-rose-800 dark:text-rose-300">
-                      {selectedReport.rejection_reason || 'Sub-threshold or private property incident.'}
+                      {selectedReport.rejection_reason || 'No rejection reason recorded.'}
                     </p>
                   </div>
                 </div>
@@ -353,6 +354,21 @@ export const ReportsExplorer: React.FC = () => {
                   historicalPhoto={selectedReport.proof_photo_url}
                 />
               </div>
+
+              {selectedReport.status === 'rejected' ? (
+                <RejectedReportReview key={selectedReport.id} report={selectedReport} onUpdated={(updated) => {
+                  setSelectedReport((current) =>
+                    current?.id === updated.id ? { ...current, status: updated.status, rejection_reason: updated.rejection_reason } : current
+                  );
+                  void queryClient.invalidateQueries({ queryKey: ['admin-reports-explorer'] });
+                  void queryClient.invalidateQueries({ queryKey: ['admin-reports-overview'] });
+                  void queryClient.invalidateQueries({ queryKey: ['admin-triage-reports'] });
+                  void queryClient.invalidateQueries({ queryKey: ['public-track-report'] });
+                  void queryClient.invalidateQueries({ queryKey: ['public-reports-feed'] });
+                }} />
+              ) : (
+                <CleanupPhotoCard key={`${selectedReport.id}-review`} reportId={selectedReport.id} kind="review" readOnly />
+              )}
 
               {/* Incident Metadata & Location */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

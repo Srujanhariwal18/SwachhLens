@@ -9,17 +9,21 @@ import { Input } from '@/shared/ui/Input';
 const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const maxPhotoBytes = 5 * 1024 * 1024;
 
-export function CleanupPhotoCard({ reportId, historicalPhoto }: {
+export function CleanupPhotoCard({ reportId, historicalPhoto, kind = 'cleanup', readOnly = false, onReadyChange }: {
   reportId: string;
   historicalPhoto?: string | null;
+  kind?: 'cleanup' | 'review';
+  readOnly?: boolean;
+  onReadyChange?: (ready: boolean) => void;
 }) {
   const fileInputId = useId();
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string>();
   const [validationError, setValidationError] = useState('');
-  const endpoint = `/reports/${reportId}/cleanup-photo`;
-  const queryKey = ['report-cleanup-photo', reportId];
+  const label = kind === 'cleanup' ? 'Cleanup photo' : 'Review photo';
+  const endpoint = `/reports/${reportId}/${kind}-photo`;
+  const queryKey = ['report-photo', reportId, kind];
   const photo = useQuery({
     queryKey,
     queryFn: async ({ signal }) => (await apiClient<Blob | undefined>(endpoint, { signal })) ?? null,
@@ -33,6 +37,11 @@ export function CleanupPhotoCard({ reportId, historicalPhoto }: {
     },
   });
   const visibleImage = file ?? photo.data;
+  const isSaved = Boolean(photo.data) && !file && !upload.isPending;
+
+  useEffect(() => {
+    onReadyChange?.(isSaved);
+  }, [onReadyChange, isSaved]);
 
   useEffect(() => {
     if (!visibleImage) {
@@ -46,26 +55,27 @@ export function CleanupPhotoCard({ reportId, historicalPhoto }: {
 
   const source = preview || historicalPhoto;
   const error = validationError || upload.error?.message || photo.error?.message;
+  if (readOnly && !source) return null;
 
   return (
     <Card className="overflow-hidden">
       <div className="p-2.5 bg-secondary/50 border-b border-border text-xs font-semibold flex items-center justify-between">
-        <span>Cleanup Photo</span>
+        <span>{label}</span>
         <span className="text-[10px] text-muted-foreground">
           {file ? 'Preview' : photo.data ? 'Uploaded by admin' : historicalPhoto ? 'Historical proof' : null}
         </span>
       </div>
       {source ? (
-        <img src={source} alt="Waste site after cleanup" className="w-full h-44 object-cover" />
+        <img src={source} alt={kind === 'cleanup' ? 'Waste site after cleanup' : 'Evidence for the rejection review'} className="w-full h-44 object-cover" />
       ) : (
         <div className="h-44 flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground bg-secondary/20">
           <Camera className="w-6 h-6" aria-hidden="true" />
-          {photo.isPending ? 'Loading photo…' : 'No cleanup photo saved'}
+          {photo.isPending ? 'Loading photo…' : 'No photo saved'}
         </div>
       )}
-      <div className="p-3 space-y-2">
+      {!readOnly && <div className="p-3 space-y-2">
         <label htmlFor={fileInputId} className="block text-xs font-semibold">
-          {photo.data || historicalPhoto ? 'Replace cleanup photo' : 'Choose a cleanup photo'}
+          {photo.data || historicalPhoto ? `Replace ${label.toLowerCase()}` : `Choose a ${label.toLowerCase()}`}
         </label>
         <Input
           id={fileInputId}
@@ -94,7 +104,7 @@ export function CleanupPhotoCard({ reportId, historicalPhoto }: {
             Save photo
           </Button>
         )}
-      </div>
+      </div>}
     </Card>
   );
 }

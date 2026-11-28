@@ -43,13 +43,25 @@ router.get('/', getReports);
 router.get('/:id', getReportById);
 router.get('/:id/history', getReportHistory);
 router.get('/:id/cleanup-photo', requireRole('admin'), getCleanupPhoto);
+router.get('/:id/review-photo', requireRole('admin'), (req, res, next) =>
+  getCleanupPhoto(req, res, next, 'rejection_review')
+);
 router.put(
   '/:id/cleanup-photo',
   requireRole('admin'),
   raw({ type: cleanupPhotoTypes, limit: '5mb', inflate: false }),
   saveCleanupPhoto
 );
+router.put(
+  '/:id/review-photo',
+  requireRole('admin'),
+  raw({ type: cleanupPhotoTypes, limit: '5mb', inflate: false }),
+  (req, res, next) => saveCleanupPhoto(req, res, next, 'rejection_review')
+);
 router.patch('/:id/status', requireRole('admin'), updateReportStatus);
+router.patch('/:id/review', requireRole('admin'), (req, res, next) =>
+  updateReportStatus(req, res, next, { reReview: true })
+);
 router.delete('/:id', deleteReport);
 router.post('/:id/feedback', submitReportFeedback);
 router.post('/:id/reopen', reopenReport);
