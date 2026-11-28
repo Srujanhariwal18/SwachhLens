@@ -6,6 +6,7 @@ import {
   ReportStatus,
   UserProfile,
   PublicStats,
+  PublishedReportReview,
 } from '@/types';
 import {
   SEED_WARDS,
@@ -22,7 +23,7 @@ const STORAGE_KEY = 'pwm_v2_mock_db';
 interface MockDatabaseState {
   wards: Ward[];
   categories: WasteCategory[];
-  reports: WasteReport[];
+  reports: (WasteReport & { admin_review?: PublishedReportReview })[];
   collectionRecords: CollectionRecord[];
   users: SeedAuthUser[];
 }
@@ -146,7 +147,8 @@ export const MockDB = {
   updateReportStatus: (
     reportId: string,
     newStatus: ReportStatus,
-    reason?: string
+    reason?: string,
+    adminReview?: PublishedReportReview
   ): WasteReport => {
     const report = db.reports.find((r) => r.id === reportId);
     if (!report) throw new Error(`Report ${reportId} not found`);
@@ -161,6 +163,7 @@ export const MockDB = {
     if (newStatus === 'rejected') {
       report.rejection_reason = reason;
     }
+    if (adminReview) report.admin_review = adminReview;
     persistDb();
     return report;
   },

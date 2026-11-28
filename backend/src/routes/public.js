@@ -277,8 +277,13 @@ router.get('/reports/track/:identifier', publicTrackingLimiter, async (req, res,
           WHERE report_id = r.id AND new_status = 'rejected' 
           ORDER BY created_at DESC 
           LIMIT 1
-        ) AS rejection_reason
+        ) AS rejection_reason,
+        CASE WHEN review.review_id IS NOT NULL THEN jsonb_build_object(
+          'id', review.review_id, 'decision', review.decision, 'reason', review.reason,
+          'reviewed_at', review.reviewed_at
+        ) END AS admin_review
       FROM waste_reports r
+      LEFT JOIN published_report_reviews review ON review.report_id = r.id
       LEFT JOIN wards w ON r.ward_id = w.id
       LEFT JOIN bins b ON r.bin_id = b.id
       LEFT JOIN waste_categories c ON r.category_id = c.id
@@ -365,6 +370,24 @@ router.get('/reports/track/:identifier', publicTrackingLimiter, async (req, res,
     });
   } catch (err) {
     next(err);
+  }
+});
+
+router.get('/reports/track/:identifier/review-photo/:reviewId', publicTrackingLimiter, async (req, res, next) => {
+  try {
+    const { identifier, reviewId } = req.params;
+    if (!isValidUUID(reviewId)) return res.sendStatus(404);
+    const { rows } = await query(
+      `SELECT review.content_type, review.image_data
+       FROM published_report_reviews review JOIN waste_reports r ON r.id = review.report_id
+       WHERE UPPER(r.report_number) = UPPER($1) AND review.review_id = $2 AND r.deleted_at IS NULL`,
+      [identifier.trim(), reviewId]
+    );
+    if (!rows.length) return res.sendStatus(404);
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    return res.type(rows[0].content_type).send(rows[0].image_data);
+  } catch (error) {
+    next(error);
   }
 });
 

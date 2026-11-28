@@ -110,7 +110,15 @@ export interface StageNotification {
   timestamp: string | null;
 }
 
+export interface PublishedReportReview {
+  id: string;
+  decision: 'verified' | 'rejected';
+  reason: string;
+  reviewed_at: string;
+}
+
 export interface PublicTrackedReport extends WasteReport {
+  admin_review?: PublishedReportReview | null;
   history: Array<{
     id: string;
     previous_status: string | null;

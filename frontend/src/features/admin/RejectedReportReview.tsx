@@ -28,7 +28,7 @@ export function RejectedReportReview({ report, onUpdated }: {
     <section aria-labelledby={`${fieldId}-title`} className="space-y-3">
       <div>
         <h3 id={`${fieldId}-title`} className="font-semibold text-foreground">Review rejection</h3>
-        <p className="text-xs text-muted-foreground">Save a photo as evidence, then update the decision.</p>
+        <p className="text-xs text-muted-foreground">Update the decision to publish the reason and saved photo on the citizen ticket tracker.</p>
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <CleanupPhotoCard reportId={report.id} kind="review" onReadyChange={setPhotoReady} />

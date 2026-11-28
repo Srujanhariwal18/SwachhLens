@@ -47,10 +47,26 @@ export const handlers = [
       return HttpResponse.json({ message: 'Choose a review decision and enter a reason of up to 1,000 characters.' }, { status: 400 });
     }
     const cache = await caches.open('cleancity-demo-cleanup-photos');
-    if (!await cache.match(new URL('review-photo', request.url).href)) {
+    const draft = await cache.match(new URL('review-photo', request.url).href);
+    if (!draft) {
       return HttpResponse.json({ message: 'Save a review photo before updating the decision.' }, { status: 400 });
     }
-    return HttpResponse.json({ status: 'success', data: MockDB.updateReportStatus(report.id, status, reason.trim()) });
+    const review = {
+      id: crypto.randomUUID(),
+      decision: status,
+      reason: reason.trim(),
+      reviewed_at: new Date().toISOString(),
+    } as const;
+    const photoPath = `/api/v1/public/reports/track/${encodeURIComponent(report.report_number)}/review-photo/`;
+    try {
+      await cache.put(new URL(photoPath + review.id, request.url).href, draft);
+    } catch {
+      return HttpResponse.json({ message: 'Could not publish the photo to browser storage.' }, { status: 507 });
+    }
+    const previousId = report.admin_review?.id;
+    const updated = MockDB.updateReportStatus(report.id, status, review.reason, review);
+    if (previousId) await cache.delete(new URL(photoPath + previousId, request.url).href);
+    return HttpResponse.json({ status: 'success', data: updated });
   }),
   // -------------------------------------------------------------
   // Public Stats & Analytics (Public)
@@ -101,6 +117,15 @@ export const handlers = [
       item.id.toLowerCase() === identifier || item.report_number.toLowerCase() === identifier);
     if (!report) return HttpResponse.json({ status: 'error', message: 'Report not found.' }, { status: 404 });
     return HttpResponse.json({ status: 'success', data: { ...report, history: [], notifications: [] } });
+  }),
+
+  http.get('/api/v1/public/reports/track/:identifier/review-photo/:reviewId', async ({ params, request }) => {
+    const report = MockDB.getReports().find((item) => item.report_number.toLowerCase() === String(params.identifier).toLowerCase());
+    const review = report?.admin_review;
+    if (!report || !review || review.id !== params.reviewId) return new HttpResponse(null, { status: 404 });
+    const cache = await caches.open('cleancity-demo-cleanup-photos');
+    const path = `/api/v1/public/reports/track/${encodeURIComponent(report.report_number)}/review-photo/${review.id}`;
+    return await cache.match(new URL(path, request.url).href) ?? new HttpResponse(null, { status: 404 });
   }),
 
   // -------------------------------------------------------------

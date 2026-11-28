@@ -817,11 +817,17 @@ export async function updateReportStatus(req, res, next, { reReview = false } = 
         if (currentStatus !== 'rejected') {
           throw Object.assign(new Error('Only rejected reports can be reviewed again.'), { statusCode: 409 });
         }
-        const evidence = await client.query(
-          "SELECT 1 FROM report_cleanup_photos WHERE report_id = $1 AND purpose = 'rejection_review'",
-          [id]
+        const publication = await client.query(
+          `INSERT INTO published_report_reviews (report_id, decision, reason, content_type, image_data)
+           SELECT report_id, $2, $3, content_type, image_data FROM report_cleanup_photos
+           WHERE report_id = $1 AND purpose = 'rejection_review'
+           ON CONFLICT (report_id) DO UPDATE SET
+             review_id = EXCLUDED.review_id, decision = EXCLUDED.decision, reason = EXCLUDED.reason,
+             content_type = EXCLUDED.content_type, image_data = EXCLUDED.image_data,
+             reviewed_at = EXCLUDED.reviewed_at`,
+          [id, newStatus, trimmedReason]
         );
-        if (!evidence.rows.length) {
+        if (!publication.rowCount) {
           throw Object.assign(new Error('Save a review photo before updating the decision.'), { statusCode: 400 });
         }
       } else if (!allowedNextStatuses || !allowedNextStatuses.has(newStatus)) {

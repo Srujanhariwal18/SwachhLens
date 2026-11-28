@@ -71,13 +71,24 @@ test('review evidence is saved separately and required before an admin changes r
 
   let status = 'rejected';
   let hasEvidence = false;
+  let published;
+  let publishedImage;
+  const ticket = 'REP-20261128-REVIEW-TEST';
+  const revision = '66666666-6666-4666-8666-666666666666';
   const history = [];
   const client = {
     release() {},
     async query(sql, params) {
       if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql)) return { rows: [] };
       if (sql.includes('FROM waste_reports')) return { rows: [{ id: reportId, status, deleted_at: null }] };
-      if (sql.includes('FROM report_cleanup_photos')) return { rows: hasEvidence ? [{}] : [] };
+      if (sql.includes('INSERT INTO published_report_reviews')) {
+        assert.equal(params[2], 'Inspected the location again.');
+        if (hasEvidence) {
+          published = { id: revision, decision: params[1], reason: params[2] };
+          publishedImage = stored.get('rejection_review').image_data;
+        }
+        return { rowCount: hasEvidence ? 1 : 0 };
+      }
       if (sql.includes('UPDATE waste_reports')) {
         status = params[0];
         return { rows: [{ id: reportId, status }] };
@@ -89,8 +100,21 @@ test('review evidence is saved separately and required before an admin changes r
   };
   setPool({
     async connect() { return client; },
-    async query() { return { rows: [{ id: adminId, role: 'admin', is_active: true }] }; },
+    async query(sql, params) {
+      if (sql.includes('SELECT review.content_type, review.image_data')) {
+        assert.match(sql, /r.deleted_at IS NULL/);
+        return { rows: published && params[0] === ticket && params[1] === revision
+          ? [{ content_type: 'image/png', image_data: publishedImage }] : [] };
+      }
+      if (sql.includes('AS admin_review')) {
+        return { rows: [{ id: reportId, report_number: ticket, status, admin_review: published || null }] };
+      }
+      if (sql.includes('FROM report_status_history')) return { rows: [] };
+      return { rows: [{ id: adminId, role: 'admin', is_active: true }] };
+    },
   });
+  const tracker = new URL(`/api/v1/public/reports/track/${ticket}`, url).href;
+  const publicPhoto = `${tracker}/review-photo/${revision}`;
   const review = (decision) => fetch(reviewUrl, {
     method: 'PATCH',
     headers: { ...headers, 'Content-Type': 'application/json' },
@@ -98,12 +122,20 @@ test('review evidence is saved separately and required before an admin changes r
   });
   assert.equal((await review('verified')).status, 400);
   hasEvidence = true;
+  assert.equal((await fetch(publicPhoto)).status, 404);
+  assert.equal((await (await fetch(tracker)).json()).data.admin_review, null);
   const rejected = await review('rejected');
   assert.equal(rejected.status, 200);
   assert.equal((await rejected.json()).data.rejection_reason, 'Inspected the location again.');
+  assert.equal((await (await fetch(tracker)).json()).data.admin_review.decision, 'rejected');
+  assert.deepEqual(Buffer.from(await (await fetch(publicPhoto)).arrayBuffer()), proof);
+  stored.set('rejection_review', { content_type: 'image/png', image_data: image });
+  assert.deepEqual(Buffer.from(await (await fetch(publicPhoto)).arrayBuffer()), proof);
   const verified = await review('verified');
   assert.equal(verified.status, 200);
   assert.equal((await verified.json()).data.status, 'verified');
+  assert.equal((await (await fetch(tracker)).json()).data.admin_review.decision, 'verified');
+  assert.deepEqual(Buffer.from(await (await fetch(publicPhoto)).arrayBuffer()), image);
   assert.deepEqual(history.map((row) => row.slice(1, 3)), [['rejected', 'rejected'], ['rejected', 'verified']]);
   assert.equal((await review('verified')).status, 409);
 });

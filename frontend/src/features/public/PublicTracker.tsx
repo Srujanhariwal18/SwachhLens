@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { trackPublicReport } from '@/lib/api';
+import { API_BASE_URL } from '@/lib/api/client';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { MapView } from '@/shared/components/MapView';
 import { Button } from '@/shared/ui/Button';
@@ -50,11 +51,8 @@ export const PublicTracker: React.FC = () => {
     enabled: !!activeIdentifier && activeIdentifier.trim().length > 0,
     retry: 1,
     refetchInterval: (query) => {
-      // Auto-poll every 10 seconds if ticket is active (not resolved or rejected)
-      const data = query.state.data;
-      if (data && (data.status === 'resolved' || data.status === 'rejected')) {
-        return false;
-      }
+      // Rejected tickets can still be reviewed by an administrator.
+      if (query.state.status === 'error' || query.state.data?.status === 'resolved') return false;
       return 10000;
     },
   });
@@ -270,18 +268,37 @@ export const PublicTracker: React.FC = () => {
           </Card>
 
           {/* Rejection Notification if Rejected */}
-          {report.status === 'rejected' && (
+          {report.status === 'rejected' && report.admin_review?.decision !== 'rejected' && (
             <div className="p-5 rounded-2xl bg-rose-50 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-900 text-rose-900 dark:text-rose-200">
               <div className="flex items-start gap-3">
                 <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                 <div>
                   <h3 className="text-sm font-bold">Complaint Rejected by Head of Operations</h3>
                   <p className="text-xs mt-1 text-rose-800 dark:text-rose-300 leading-relaxed">
-                    Reason: {report.rejection_reason || 'Site inspection determined this waste is on private property, already scheduled for regular door-to-door clearance, or non-conforming.'}
+                    Reason: {report.rejection_reason || 'No rejection reason was recorded.'}
                   </p>
                 </div>
               </div>
             </div>
+          )}
+
+          {report.admin_review && (
+            <Card className="p-4 sm:p-5">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <h3 className="font-bold text-foreground">Admin review</h3>
+                  <StatusBadge status={report.admin_review.decision} size="sm" />
+                  <p className="whitespace-pre-wrap break-words text-sm text-foreground">{report.admin_review.reason}</p>
+                  <p className="text-xs text-muted-foreground">{formatDate(report.admin_review.reviewed_at)}</p>
+                </div>
+                <img
+                  src={`${API_BASE_URL}/public/reports/track/${encodeURIComponent(report.report_number)}/review-photo/${report.admin_review.id}`}
+                  alt="Photo submitted by the administrator for this review"
+                  className="w-full max-h-80 rounded-lg bg-secondary/30 object-contain"
+                  loading="lazy"
+                />
+              </div>
+            </Card>
           )}
 
           {/* 5-Stage Visual Progress Bar */}
