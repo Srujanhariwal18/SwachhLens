@@ -6,6 +6,30 @@ import type { PublicReportSubmission } from '@/lib/api';
 const networkDelay = () => delay(Math.floor(300 + Math.random() * 350));
 
 export const handlers = [
+  http.get('/api/v1/reports/:id/cleanup-photo', async ({ params, request }) => {
+    const user = MockDB.getUserByToken(request.headers.get('Authorization')?.replace(/^Bearer /, '') || '');
+    if (!user || user.role !== 'admin') return HttpResponse.json({ message: 'Admin access required.' }, { status: user ? 403 : 401 });
+    if (!MockDB.getReportById(String(params.id))) return HttpResponse.json({ message: 'Report not found.' }, { status: 404 });
+    const cache = await caches.open('cleancity-demo-cleanup-photos');
+    const response = await cache.match(request.url);
+    return response ?? new HttpResponse(null, { status: 204 });
+  }),
+  http.put('/api/v1/reports/:id/cleanup-photo', async ({ params, request }) => {
+    const user = MockDB.getUserByToken(request.headers.get('Authorization')?.replace(/^Bearer /, '') || '');
+    if (!user || user.role !== 'admin') return HttpResponse.json({ message: 'Admin access required.' }, { status: user ? 403 : 401 });
+    if (!MockDB.getReportById(String(params.id))) return HttpResponse.json({ message: 'Report not found.' }, { status: 404 });
+    const photo = await request.blob();
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(photo.type) || !photo.size || photo.size > 5 * 1024 * 1024) {
+      return HttpResponse.json({ message: 'Choose a JPEG, PNG, or WebP image up to 5 MB.' }, { status: 415 });
+    }
+    try {
+      const cache = await caches.open('cleancity-demo-cleanup-photos');
+      await cache.put(request.url, new Response(photo, { headers: { 'Content-Type': photo.type } }));
+      return new HttpResponse(null, { status: 204 });
+    } catch {
+      return HttpResponse.json({ message: 'Could not save the photo to browser storage.' }, { status: 507 });
+    }
+  }),
   // -------------------------------------------------------------
   // Public Stats & Analytics (Public)
   // -------------------------------------------------------------

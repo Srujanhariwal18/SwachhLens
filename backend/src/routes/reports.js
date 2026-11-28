@@ -1,6 +1,7 @@
-import { Router } from 'express';
+import { Router, raw } from 'express';
 import { requireAuth, requireRole } from '../middlewares/auth.js';
 import { createRateLimiter } from '../middlewares/rateLimiter.js';
+import { cleanupPhotoTypes, getCleanupPhoto, saveCleanupPhoto } from '../controllers/cleanupPhotos.js';
 import {
   createReport,
   getReports,
@@ -41,6 +42,13 @@ router.post('/', reportMutationLimiter, createReport);
 router.get('/', getReports);
 router.get('/:id', getReportById);
 router.get('/:id/history', getReportHistory);
+router.get('/:id/cleanup-photo', requireRole('admin'), getCleanupPhoto);
+router.put(
+  '/:id/cleanup-photo',
+  requireRole('admin'),
+  raw({ type: cleanupPhotoTypes, limit: '5mb', inflate: false }),
+  saveCleanupPhoto
+);
 router.patch('/:id/status', requireRole('admin'), updateReportStatus);
 router.delete('/:id', deleteReport);
 router.post('/:id/feedback', submitReportFeedback);

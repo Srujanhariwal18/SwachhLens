@@ -10,7 +10,8 @@ import { Input } from '@/shared/ui/Input';
 import { Select } from '@/shared/ui/Select';
 import { Card } from '@/shared/ui/Card';
 import { formatDate } from '@/lib/utils';
-import { generateWastePhotoSvg, generateProofPhotoSvg } from '@/lib/placeholders';
+import { generateWastePhotoSvg } from '@/lib/placeholders';
+import { CleanupPhotoCard } from './CleanupPhotoCard';
 import { ReportStatus, WasteReport } from '@/types';
 import { 
   Download, 
@@ -21,7 +22,6 @@ import {
   Eye, 
   X, 
   MapPin, 
-  Truck, 
   CheckCircle2, 
   AlertTriangle,
   ShieldCheck
@@ -347,36 +347,11 @@ export const ReportsExplorer: React.FC = () => {
                   </div>
                 </Card>
 
-                {/* Driver Proof Photo */}
-                {selectedReport.proof_photo_url ? (
-                  <Card className="overflow-hidden border-emerald-500/40">
-                    <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
-                      <span className="flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Driver Cleanup Proof
-                      </span>
-                      <span className="font-mono">{selectedReport.proof_weight_kg || 0} kg</span>
-                    </div>
-                    <img
-                      src={selectedReport.proof_photo_url}
-                      alt="Driver cleanup evidence"
-                      className="w-full h-44 object-cover"
-                      onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).src = generateProofPhotoSvg(selectedReport.report_number, `${selectedReport.proof_weight_kg || 0} kg collected`);
-                      }}
-                    />
-                    <div className="p-2.5 text-xs text-muted-foreground">
-                      {selectedReport.proof_notes || 'Perimeter swept and sanitized by municipal crew.'}
-                    </div>
-                  </Card>
-                ) : (
-                  <Card className="p-4 flex flex-col items-center justify-center text-center border-dashed border-border bg-card/40">
-                    <Truck className="w-7 h-7 text-muted-foreground mb-1.5" />
-                    <div className="text-xs font-semibold text-foreground">Awaiting Driver Cleanup</div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
-                      Cleanup proof photo & collected weight will appear once driver finishes collection.
-                    </p>
-                  </Card>
-                )}
+                <CleanupPhotoCard
+                  key={selectedReport.id}
+                  reportId={selectedReport.id}
+                  historicalPhoto={selectedReport.proof_photo_url}
+                />
               </div>
 
               {/* Incident Metadata & Location */}

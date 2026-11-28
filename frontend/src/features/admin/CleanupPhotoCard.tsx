@@ -1,0 +1,100 @@
+import { useEffect, useId, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Camera } from 'lucide-react';
+import { apiClient } from '@/lib/api/client';
+import { Button } from '@/shared/ui/Button';
+import { Card } from '@/shared/ui/Card';
+import { Input } from '@/shared/ui/Input';
+
+const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+const maxPhotoBytes = 5 * 1024 * 1024;
+
+export function CleanupPhotoCard({ reportId, historicalPhoto }: {
+  reportId: string;
+  historicalPhoto?: string | null;
+}) {
+  const fileInputId = useId();
+  const queryClient = useQueryClient();
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string>();
+  const [validationError, setValidationError] = useState('');
+  const endpoint = `/reports/${reportId}/cleanup-photo`;
+  const queryKey = ['report-cleanup-photo', reportId];
+  const photo = useQuery({
+    queryKey,
+    queryFn: async ({ signal }) => (await apiClient<Blob | undefined>(endpoint, { signal })) ?? null,
+  });
+  const upload = useMutation({
+    mutationFn: (image: File) =>
+      apiClient<void>(endpoint, { method: 'PUT', headers: { 'Content-Type': image.type }, body: image }),
+    onSuccess: (_, image) => {
+      queryClient.setQueryData(queryKey, image);
+      setFile(null);
+    },
+  });
+  const visibleImage = file ?? photo.data;
+
+  useEffect(() => {
+    if (!visibleImage) {
+      setPreview(undefined);
+      return;
+    }
+    const url = URL.createObjectURL(visibleImage);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [visibleImage]);
+
+  const source = preview || historicalPhoto;
+  const error = validationError || upload.error?.message || photo.error?.message;
+
+  return (
+    <Card className="overflow-hidden">
+      <div className="p-2.5 bg-secondary/50 border-b border-border text-xs font-semibold flex items-center justify-between">
+        <span>Cleanup Photo</span>
+        <span className="text-[10px] text-muted-foreground">
+          {file ? 'Preview' : photo.data ? 'Uploaded by admin' : historicalPhoto ? 'Historical proof' : null}
+        </span>
+      </div>
+      {source ? (
+        <img src={source} alt="Waste site after cleanup" className="w-full h-44 object-cover" />
+      ) : (
+        <div className="h-44 flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground bg-secondary/20">
+          <Camera className="w-6 h-6" aria-hidden="true" />
+          {photo.isPending ? 'Loading photo…' : 'No cleanup photo saved'}
+        </div>
+      )}
+      <div className="p-3 space-y-2">
+        <label htmlFor={fileInputId} className="block text-xs font-semibold">
+          {photo.data || historicalPhoto ? 'Replace cleanup photo' : 'Choose a cleanup photo'}
+        </label>
+        <Input
+          id={fileInputId}
+          type="file"
+          accept={allowedTypes.join(',')}
+          disabled={upload.isPending || photo.isPending}
+          onChange={(event) => {
+            const selected = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (!selected) return;
+            upload.reset();
+            setValidationError('');
+            if (!allowedTypes.includes(selected.type) || selected.size === 0 || selected.size > maxPhotoBytes) {
+              setFile(null);
+              setValidationError('Choose a JPEG, PNG, or WebP image under 5 MB.');
+              return;
+            }
+            setFile(selected);
+          }}
+        />
+        <p className="text-xs text-muted-foreground">{file?.name ?? 'JPEG, PNG, or WebP · Up to 5 MB'}</p>
+        {error && <p role="alert" className="text-xs text-rose-600">{error}</p>}
+        {upload.isSuccess && <p role="status" className="text-xs text-emerald-700 dark:text-emerald-400">Photo saved.</p>}
+        {file && (
+          <Button size="sm" isLoading={upload.isPending} onClick={() => upload.mutate(file)}>
+            Save photo
+          </Button>
+        )}
+      </div>
+    </Card>
+  );
+}

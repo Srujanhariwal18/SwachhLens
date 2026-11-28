@@ -55,9 +55,11 @@ export async function apiClient<T>(
     headers,
   });
 
-  // Handle CSV and non-JSON downloads
+  if (response.status === 204) return undefined as T;
+
+  // Handle binary downloads.
   const contentType = response.headers.get('content-type');
-  if (contentType && contentType.includes('text/csv')) {
+  if (response.ok && (contentType?.includes('text/csv') || contentType?.startsWith('image/'))) {
     const blob = await response.blob();
     return blob as unknown as T;
   }
