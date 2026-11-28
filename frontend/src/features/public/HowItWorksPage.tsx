@@ -58,7 +58,7 @@ export const HowItWorksPage: React.FC = () => {
         {steps.map((s) => {
           const Icon = s.icon;
           return (
-            <Card key={s.num} className="p-6 flex flex-col justify-between hover:border-primary/40 transition-colors">
+            <Card key={s.num} className="p-6 flex flex-col justify-between hover-lift hover:border-primary/40 hover:shadow-md">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">

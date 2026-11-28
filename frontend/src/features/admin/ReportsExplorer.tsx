@@ -102,24 +102,28 @@ export const ReportsExplorer: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-in fade-in duration-200">
       {/* Header & Export CTA */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-border/60">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Municipal Waste Reports Explorer
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+            System Audit
+          </p>
+          <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-display">
+            Reports Explorer
           </h1>
-          <p className="text-xs text-muted-foreground">
-            Audit system-wide incident state transitions, driver assignments, and export compliance CSVs.
+          <p className="mt-1 text-sm text-muted-foreground">
+            Inspect incident transitions, review evidence, and export compliance CSVs.
           </p>
         </div>
         <Button
+          size="sm"
           onClick={handleExportCsv}
           disabled={isExporting}
-          className="gap-2 bg-emerald-700 hover:bg-emerald-800 font-bold"
+          className="gap-1.5 self-start sm:self-auto"
         >
           {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-          Export Verified CSV
+          Export CSV
         </Button>
       </div>
 

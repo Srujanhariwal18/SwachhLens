@@ -82,7 +82,7 @@ export const CategoriesPublicPage: React.FC = () => {
             return (
               <Card
                 key={c.id}
-                className="overflow-hidden flex flex-col justify-between hover:border-primary/40 hover:shadow-md transition-all duration-200"
+                className="overflow-hidden flex flex-col justify-between hover-lift hover:border-primary/40 hover:shadow-lg"
               >
                 <div>
                   <div className="h-1.5 w-full" style={{ backgroundColor: accentColor }} />

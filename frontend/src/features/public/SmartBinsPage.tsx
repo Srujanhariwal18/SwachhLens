@@ -195,7 +195,7 @@ export const SmartBinsPage: React.FC = () => {
             return (
               <Card
                 key={bin.id}
-                className="p-5 hover:border-primary/40 hover:shadow-md transition-all duration-200 flex flex-col justify-between"
+                className="p-5 hover-lift hover:border-primary/40 hover:shadow-lg flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">

@@ -192,7 +192,7 @@ export const PublicFeedPage: React.FC = () => {
           {reports.map((report) => (
             <Card
               key={report.id}
-              className="overflow-hidden flex flex-col justify-between hover:border-primary/40 hover:shadow-md transition-all duration-200 group"
+              className="overflow-hidden flex flex-col justify-between hover-lift hover:border-primary/40 hover:shadow-lg group"
             >
               <div>
                 <div className="relative h-44 w-full bg-secondary overflow-hidden">
