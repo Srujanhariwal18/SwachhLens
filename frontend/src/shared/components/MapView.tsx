@@ -35,6 +35,7 @@ interface MapViewProps {
   markers?: MapMarker[];
   className?: string;
   interactive?: boolean;
+  fitMarkers?: boolean;
 }
 
 export const MapView: React.FC<MapViewProps> = ({
@@ -43,6 +44,7 @@ export const MapView: React.FC<MapViewProps> = ({
   markers = [],
   className = 'h-64 md:h-80 w-full rounded-xl',
   interactive = true,
+  fitMarkers = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -68,11 +70,13 @@ export const MapView: React.FC<MapViewProps> = ({
     } else {
       mapRef.current.setView(center, zoom);
     }
-
-    return () => {
-      // Leave cleanup to unmount
-    };
   }, [center[0], center[1], zoom, interactive]);
+
+  useEffect(() => () => {
+    mapRef.current?.remove();
+    mapRef.current = null;
+    markersLayerRef.current = null;
+  }, []);
 
   // Update markers
   useEffect(() => {
@@ -80,22 +84,31 @@ export const MapView: React.FC<MapViewProps> = ({
 
     markersLayerRef.current.clearLayers();
 
-    markers.forEach((m) => {
-      if (!m.latitude || !m.longitude) return;
+    const validMarkers = markers.filter(({ latitude, longitude }) =>
+      Number.isFinite(latitude) && Math.abs(latitude) <= 90 &&
+      Number.isFinite(longitude) && Math.abs(longitude) <= 180
+    );
+    validMarkers.forEach((m) => {
 
       const icon = createCustomIcon(m.color || '#10B981');
       const marker = L.marker([m.latitude, m.longitude], { icon });
 
       if (typeof m.popupContent === 'string') {
-        marker.bindPopup(m.popupContent);
+        const popup = document.createElement('div');
+        popup.textContent = m.popupContent;
+        marker.bindPopup(popup);
       } else if (m.title) {
-        marker.bindPopup(`
-          <div style="font-family: system-ui; padding: 2px;">
-            <strong style="font-size: 13px;">${m.title}</strong><br/>
-            ${m.category ? `<span style="font-size: 11px; color: #64748b;">${m.category}</span><br/>` : ''}
-            ${m.status ? `<span style="font-size: 11px; font-weight: 600;">Status: ${m.status.toUpperCase()}</span>` : ''}
-          </div>
-        `);
+        const popup = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = m.title;
+        popup.append(title);
+        for (const line of [m.category, m.status && `Status: ${m.status.toUpperCase()}`]) {
+          if (!line) continue;
+          const detail = document.createElement('div');
+          detail.textContent = line;
+          popup.append(detail);
+        }
+        marker.bindPopup(popup);
       }
 
       if (m.onClick) {
@@ -104,7 +117,11 @@ export const MapView: React.FC<MapViewProps> = ({
 
       markersLayerRef.current?.addLayer(marker);
     });
-  }, [markers]);
+    if (fitMarkers && validMarkers.length > 0) {
+      const bounds = L.latLngBounds(validMarkers.map(({ latitude, longitude }) => L.latLng(latitude, longitude)));
+      mapRef.current.fitBounds(bounds, { padding: [24, 24], maxZoom: zoom });
+    }
+  }, [fitMarkers, markers, zoom]);
 
   return (
     <div className={`relative overflow-hidden border border-border ${className}`}>

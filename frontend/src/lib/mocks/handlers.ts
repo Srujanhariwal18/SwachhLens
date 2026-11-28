@@ -89,6 +89,13 @@ export const handlers = [
       .filter((report) => !category || report.category_id === category)
       .filter((report) => !search || [report.report_number, report.address_description, report.description]
         .some((text) => text.toLowerCase().includes(search)));
+    if (params.get('sort') === 'resolved_at') {
+      reports.sort((a, b) => {
+        const aResolved = a.resolved_at ? Date.parse(a.resolved_at) : -Infinity;
+        const bResolved = b.resolved_at ? Date.parse(b.resolved_at) : -Infinity;
+        return (bResolved - aResolved) || (Date.parse(b.created_at) - Date.parse(a.created_at)) || b.id.localeCompare(a.id);
+      });
+    }
     return HttpResponse.json({ status: 'success', data: {
       items: reports.slice((page - 1) * limit, page * limit),
       pagination: { page, limit, total: reports.length, total_pages: Math.ceil(reports.length / limit) },

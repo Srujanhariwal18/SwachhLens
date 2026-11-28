@@ -19,12 +19,15 @@ export function LandingPage() {
   const t = (en: string, kannada: string) => kn ? kannada : en;
   const feed = useQuery({
     queryKey: ['cleanup-activity', 'resolved'],
-    queryFn: () => getPublicReportsFeed({ status: 'resolved', limit: 3 }),
-    staleTime: 60_000,
+    queryFn: () => getPublicReportsFeed({ status: 'resolved', sort: 'resolved_at', limit: 3 }),
+    staleTime: 0,
   });
   const reports = feed.data?.items ?? [];
   const markers = reports
-    .filter(report => Number.isFinite(report.latitude) && Number.isFinite(report.longitude))
+    .filter(({ latitude, longitude }) =>
+      Number.isFinite(latitude) && Math.abs(latitude) <= 90 &&
+      Number.isFinite(longitude) && Math.abs(longitude) <= 180
+    )
     .map(report => ({
       id: report.id,
       latitude: report.latitude,
@@ -63,7 +66,7 @@ export function LandingPage() {
       <div className="city-heading">
         <h2 id="activity">{t('Cleanup activity', 'ಸ್ವಚ್ಛತಾ ಚಟುವಟಿಕೆ')}</h2>
         {markers.length > 0 && (
-          <button type="button" aria-expanded={showMap} onClick={() => setShowMap(!showMap)}>
+          <button type="button" aria-expanded={showMap} onClick={() => setShowMap(open => !open)}>
             <MapPinned size={17}/>{showMap ? t('Hide map', 'ನಕ್ಷೆ ಮರೆಮಾಡಿ') : t('Show map', 'ನಕ್ಷೆ ತೋರಿಸಿ')}
           </button>
         )}
@@ -97,7 +100,7 @@ export function LandingPage() {
       {showMap && markers.length > 0 && (
         <div className="city-map">
           <Suspense fallback={<p>{t('Loading map…', 'ನಕ್ಷೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ…')}</p>}>
-            <MapView center={[markers[0].latitude, markers[0].longitude]} zoom={12} className="h-80 w-full" markers={markers}/>
+            <MapView center={[markers[0].latitude, markers[0].longitude]} zoom={12} className="h-80 w-full" markers={markers} fitMarkers/>
           </Suspense>
         </div>
       )}

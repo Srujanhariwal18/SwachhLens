@@ -277,6 +277,7 @@ export async function getPublicReportsFeed(params?: {
   page?: number;
   limit?: number;
   status?: string;
+  sort?: 'resolved_at';
   category_id?: string;
   search?: string;
 }): Promise<PaginatedResponse<WasteReport>> {

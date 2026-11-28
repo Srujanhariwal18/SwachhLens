@@ -397,10 +397,13 @@ router.get('/reports/track/:identifier/review-photo/:reviewId', publicTrackingLi
  */
 router.get('/reports', async (req, res, next) => {
   try {
-    let { page = 1, limit = 20, status, ward_id, category_id, search } = req.query;
+    let { page = 1, limit = 20, status, ward_id, category_id, search, sort } = req.query;
     page = Math.max(1, parseInt(page, 10) || 1);
     limit = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
     const offset = (page - 1) * limit;
+    const orderBy = sort === 'resolved_at'
+      ? 'r.resolved_at DESC NULLS LAST, r.created_at DESC, r.id DESC'
+      : 'r.created_at DESC';
 
     const conditions = ['r.deleted_at IS NULL'];
     const params = [];
@@ -471,7 +474,7 @@ router.get('/reports', async (req, res, next) => {
       LEFT JOIN profiles dp ON ca.driver_id = dp.id
       LEFT JOIN collection_records rec ON rec.assignment_id = ca.id
       ${whereClause}
-      ORDER BY r.created_at DESC
+      ORDER BY ${orderBy}
       LIMIT $${idx++} OFFSET $${idx++}
     `;
 
