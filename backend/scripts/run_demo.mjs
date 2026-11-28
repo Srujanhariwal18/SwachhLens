@@ -73,22 +73,12 @@ async function run() {
       await page.evaluate(() => localStorage.clear());
       await page.reload({ waitUntil: 'networkidle0' });
 
-      // Click the 1-click autofill button for this role
-      const buttons = await page.$$('button');
-      let clickedAutofill = false;
-      for (const b of buttons) {
-        const text = await page.evaluate((el) => el.textContent, b);
-        if (text && text.includes(email)) {
-          await b.click();
-          clickedAutofill = true;
-          break;
-        }
-      }
-
-      if (!clickedAutofill) {
-        await page.type('input[type="email"]', email);
-        await page.type('input[type="password"]', 'Demo@1234');
-      }
+      const password = process.env.UI_TEST_PASSWORD;
+      if (!password) throw new Error('Set UI_TEST_PASSWORD before running this script.');
+      const emailInput = await page.$('input[type="email"]');
+      await emailInput.click({ clickCount: 3 });
+      await emailInput.type(email);
+      await page.type('input[type="password"]', password);
 
       await new Promise((r) => setTimeout(r, 400));
       const submitBtn = await page.$('button[type="submit"]');

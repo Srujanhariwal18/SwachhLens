@@ -6,7 +6,6 @@ import {
   UserProfile,
 } from '@/types';
 import { generateWastePhotoSvg, generateProofPhotoSvg } from '@/lib/placeholders';
-import { DEMO_ACCOUNTS } from '@/features/auth/demoAccounts';
 
 // 6 Canonical Wards (Bengaluru Municipal BBMP)
 export const SEED_WARDS: Ward[] = [
@@ -714,33 +713,9 @@ export const SEED_REPORTS: WasteReport[] = [
   },
 ];
 
-// Seed Auth Users for Mock Authentication
 export interface SeedAuthUser extends UserProfile {
   password_hash: string;
 }
-
-export const SEED_AUTH_USERS: SeedAuthUser[] = [
-  {
-    id: '13a798f0-a7c0-4298-9774-c1b2fd1ec89a',
-    name: 'Priya Sharma',
-    email: DEMO_ACCOUNTS[0].email,
-    role: 'citizen',
-    ward_id: '151-koramangala-uuid',
-    ward_name: 'Ward 151 - Koramangala',
-    is_active: true,
-    password_hash: DEMO_ACCOUNTS[0].password,
-  },
-  {
-    id: '26a9dfdc-bc63-4ade-af4f-763efdfaf8d9',
-    name: 'Suresh Nair',
-    email: DEMO_ACCOUNTS[1].email,
-    role: 'admin',
-    ward_id: null,
-    ward_name: 'City-wide Administration',
-    is_active: true,
-    password_hash: DEMO_ACCOUNTS[1].password,
-  },
-];
 
 // Pending Collection Records for Supervisor Verification Queue
 export const SEED_COLLECTION_RECORDS: CollectionRecord[] = [

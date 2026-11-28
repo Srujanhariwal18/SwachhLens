@@ -3,11 +3,11 @@ import { ClerkProvider, useAuth as useClerkAuth, useClerk } from '@clerk/react';
 import type { AuthResponse, UserProfile } from '@/types';
 import { registerAuthTokenGetter, apiClient } from '@/lib/api/client';
 import { getMeApi, signInApi, signUpApi } from '@/lib/api';
-import { demoMode, enterDemoMode, leaveDemoMode, requestedDemo } from './demoMode';
+import { mockMode } from '@/lib/mocks/mockMode';
 import { clerkEnabled, clerkPublishableKey } from './clerkConfig';
 
-const sessionStore = demoMode ? sessionStorage : localStorage;
-const tokenKey = demoMode ? 'pwm_v2_demo_token' : 'pwm_v2_auth_token';
+const sessionStore = mockMode ? sessionStorage : localStorage;
+const tokenKey = mockMode ? 'pwm_v2_mock_token' : 'pwm_v2_auth_token';
 
 interface SessionBridge {
   isLoaded: boolean;
@@ -43,7 +43,6 @@ function SessionProvider({ children, clerk }: React.PropsWithChildren<{ clerk?: 
 
   const acceptLocalSession = useCallback((result: AuthResponse) => {
     if (!result.token) throw new Error('Missing session token.');
-    if (demoMode) enterDemoMode();
     sessionStore.setItem(tokenKey, result.token);
     setError(null);
     setUser(result.user);
@@ -55,11 +54,6 @@ function SessionProvider({ children, clerk }: React.PropsWithChildren<{ clerk?: 
     let cancelled = false;
     async function restoreSession() {
       try {
-        if (requestedDemo) {
-          const result = await signInApi({ email: requestedDemo.email, password: requestedDemo.password });
-          if (!cancelled) acceptLocalSession(result);
-          return;
-        }
         if (sessionStore.getItem(tokenKey)) {
           try {
             const profile = await getMeApi();
@@ -83,12 +77,12 @@ function SessionProvider({ children, clerk }: React.PropsWithChildren<{ clerk?: 
           setError(error instanceof Error ? error.message : 'Sign-in could not be completed.');
         }
       } finally {
-        if (!cancelled && (clerkLoaded || sessionStore.getItem(tokenKey) || requestedDemo)) setLoaded(true);
+        if (!cancelled && (clerkLoaded || sessionStore.getItem(tokenKey))) setLoaded(true);
       }
     }
     void restoreSession();
     return () => { cancelled = true; };
-  }, [acceptLocalSession, clerkLoaded, clerkSessionId, getToken]);
+  }, [clerkLoaded, clerkSessionId, getToken]);
 
   const signIn: AuthContext['signIn'] = async (email, password) =>
     acceptLocalSession(await signInApi({ email, password }));
@@ -103,10 +97,6 @@ function SessionProvider({ children, clerk }: React.PropsWithChildren<{ clerk?: 
       sessionStore.removeItem(tokenKey);
       setUser(null);
       setError(null);
-      if (demoMode) {
-        leaveDemoMode();
-        window.location.replace('/sign-in');
-      }
     }
     if (clerkSessionId) await clerk?.signOut();
   };

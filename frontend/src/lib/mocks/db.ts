@@ -13,7 +13,6 @@ import {
   SEED_CATEGORIES,
   SEED_REPORTS,
   SEED_COLLECTION_RECORDS,
-  SEED_AUTH_USERS,
   SeedAuthUser,
 } from './seedData';
 import { generateWastePhotoSvg } from '@/lib/placeholders';
@@ -33,14 +32,9 @@ function loadDatabase(): MockDatabaseState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      // Refresh seeded accounts without clearing saved reports or citizen registrations.
-      const seededIds = new Set(SEED_AUTH_USERS.map((user) => user.id));
-      const seededEmails = new Set(SEED_AUTH_USERS.map((user) => user.email));
       const users: SeedAuthUser[] = Array.isArray(parsed.users) ? parsed.users : [];
-      parsed.users = [
-        ...SEED_AUTH_USERS,
-        ...users.filter((user) => user.role === 'citizen' && !seededIds.has(user.id) && !seededEmails.has(user.email)),
-      ];
+      // Keep locally registered mock citizens and discard accounts from the old seeds.
+      parsed.users = users.filter(user => user.role === 'citizen' && user.id.startsWith('cit-'));
       return parsed;
     }
   } catch (err) {
@@ -52,7 +46,7 @@ function loadDatabase(): MockDatabaseState {
     categories: [...SEED_CATEGORIES],
     reports: [...SEED_REPORTS],
     collectionRecords: [...SEED_COLLECTION_RECORDS],
-    users: [...SEED_AUTH_USERS],
+    users: [],
   };
 }
 
@@ -249,7 +243,7 @@ export const MockDB = {
       ward_id: ward ? ward.id : null,
       ward_name: ward ? ward.name : null,
       is_active: true,
-      password_hash: data.password || 'Demo@1234',
+      password_hash: data.password,
     };
 
     db.users.push(newCitizen);

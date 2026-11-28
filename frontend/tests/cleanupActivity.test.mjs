@@ -3,18 +3,6 @@ import { test } from 'node:test';
 import { createServer } from 'vite';
 
 test('the public reports client sends the cleanup filters and keeps the API total', async t => {
-  globalThis.window = { location: { pathname: '/' } };
-  const sessionStorage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
-  Object.defineProperty(globalThis, 'sessionStorage', {
-    configurable: true,
-    value: { getItem: () => null },
-  });
-  t.after(() => {
-    delete globalThis.window;
-    if (sessionStorage) Object.defineProperty(globalThis, 'sessionStorage', sessionStorage);
-    else delete globalThis.sessionStorage;
-  });
-
   const vite = await createServer({
     server: { middlewareMode: true, watch: null, ws: false },
   });

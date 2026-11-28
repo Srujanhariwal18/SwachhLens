@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { demoMode } from '@/features/auth/demoMode';
 import { Button } from '@/shared/ui/Button';
 import { NotificationBell } from '@/shared/components/NotificationBell';
 import {
@@ -151,7 +150,7 @@ export const PublicNavbar: React.FC = () => {
 
             {isSignedIn && (
               <Button variant="ghost" size="sm" onClick={() => void signOut()} className="hidden md:inline-flex">
-                {demoMode ? 'Exit demo' : 'Sign out'}
+                Sign out
               </Button>
             )}
 
@@ -244,7 +243,7 @@ export const PublicNavbar: React.FC = () => {
               </div>
               {isSignedIn && (
                 <Button variant="ghost" className="w-full" onClick={() => void signOut()}>
-                  {demoMode ? 'Exit demo' : 'Sign out'}
+                  Sign out
                 </Button>
               )}
             </nav>

@@ -1,25 +1,22 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
-import { DEMO_ACCOUNTS } from './demoAccounts';
-import { demoMode, requestedDemo } from './demoMode';
 import { clerkEnabled } from './clerkConfig';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/shared/ui/Card';
 import { Input } from '@/shared/ui/Input';
-import { Eye, EyeOff, AlertCircle, ChevronDown, ChevronUp, Leaf } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, Leaf } from 'lucide-react';
 
 export const SignInPage: React.FC = () => {
-  const { signIn, isSignedIn, isLoaded, role } = useAuth();
+  const { signIn, isSignedIn, role } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [email, setEmail] = useState(requestedDemo?.email ?? '');
-  const [password, setPassword] = useState(requestedDemo?.password ?? '');
+  const [email, setEmail] = useState(import.meta.env.VITE_ADMIN_EMAIL?.trim() ?? '');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isDemoPanelOpen, setIsDemoPanelOpen] = useState<boolean>(true);
 
   React.useEffect(() => {
     if (isSignedIn && role) {
@@ -35,15 +32,6 @@ export const SignInPage: React.FC = () => {
 
     if (!email.trim() || !password) {
       setErrorMessage('Please enter both your email and password.');
-      return;
-    }
-
-    const demo = DEMO_ACCOUNTS.find(
-      (account) =>
-        account.email === email.trim().toLowerCase() && account.password === password
-    );
-    if (demo && !demoMode) {
-      window.location.replace(`/sign-in?demo=${demo.role}`);
       return;
     }
 
@@ -64,12 +52,6 @@ export const SignInPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleAutofill = (demoEmail: string, demoPassword: string) => {
-    setEmail(demoEmail);
-    setPassword(demoPassword);
-    setErrorMessage(null);
   };
 
   return (
@@ -103,10 +85,11 @@ export const SignInPage: React.FC = () => {
               )}
 
               <div>
-                <label className="text-xs font-semibold text-foreground mb-1.5 block">
+                <label htmlFor="sign-in-email" className="text-xs font-semibold text-foreground mb-1.5 block">
                   Email Address
                 </label>
                 <Input
+                  id="sign-in-email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -118,13 +101,14 @@ export const SignInPage: React.FC = () => {
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-foreground">Password</label>
+                  <label htmlFor="sign-in-password" className="text-xs font-semibold text-foreground">Password</label>
                   <span className="text-[11px] text-muted-foreground">
                     Managed by municipal admin
                   </span>
                 </div>
                 <div className="relative">
                   <Input
+                    id="sign-in-password"
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -163,50 +147,6 @@ export const SignInPage: React.FC = () => {
           </CardContent>
         </Card>
 
-        {(!requestedDemo || isLoaded) && (
-          <Card className="border-dashed bg-card/70">
-            <button
-              type="button"
-              onClick={() => setIsDemoPanelOpen(!isDemoPanelOpen)}
-              className="w-full px-5 py-3.5 flex items-center justify-between text-left hover:bg-secondary/40 transition-colors rounded-2xl cursor-pointer"
-            >
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                <span className="text-xs font-semibold text-foreground">
-                  Quick Demo Accounts
-                </span>
-              </div>
-              {isDemoPanelOpen ? (
-                <ChevronUp className="w-4 h-4 text-muted-foreground" />
-              ) : (
-                <ChevronDown className="w-4 h-4 text-muted-foreground" />
-              )}
-            </button>
-
-            {isDemoPanelOpen && (
-              <div className="px-5 pb-4 pt-1 border-t border-border/50 space-y-2.5">
-                <p className="text-xs text-muted-foreground">
-                  Click an account below to autofill credentials:
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  {DEMO_ACCOUNTS.map((account) => (
-                    <button
-                      key={account.email}
-                      type="button"
-                      onClick={() => handleAutofill(account.email, account.password)}
-                      className="rounded-xl border border-border bg-background/70 p-2.5 text-left hover:border-primary/60 hover:bg-secondary/50 transition-colors cursor-pointer"
-                    >
-                      <span className="block font-semibold text-foreground">{account.label}</span>
-                      <span className="block text-[11px] text-muted-foreground truncate">
-                        {account.email}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </Card>
-        )}
       </div>
     </div>
   );

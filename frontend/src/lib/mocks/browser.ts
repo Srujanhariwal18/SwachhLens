@@ -1,9 +1,7 @@
-import { demoMode } from '@/features/auth/demoMode';
-
-
+import { mockMode } from './mockMode';
 
 export async function initMocks() {
-  if (!demoMode) {
+  if (!mockMode) {
     return;
   }
 

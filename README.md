@@ -11,12 +11,12 @@ Open the Vite URL (normally http://localhost:5173). Vite forwards `/api/v1` to t
 
 Check http://localhost:5000/ready to confirm the backend can reach PostgreSQL.
 
-Citizen reporting, the public feed, and report tracking do not require an account. To try a demo, open `/sign-in`, choose a demo account, and submit the prefilled credentials. The demo runs in the current browser tab without changing your environment settings or using the real backend. Sign out or choose **Exit demo** to return to the live site.
+Citizen reporting, the public feed, and report tracking do not require an account.
 
 ## Admin and citizen sign-in
 
 1. Set `ADMIN_EMAIL` in `backend/.env` and in the Render backend's Environment settings to the email of your administrator. If the account needs to be created or assigned the admin role, run `npm --prefix backend run user:set -- admin@example.com admin` with the chosen email. This command connects to the database configured in `backend/.env`.
-2. If the account needs a password, set `LOCAL_AUTH_PASSWORD` privately and run `node --env-file=.env bin/set-password.js admin@example.com` from the `backend` folder. Choose a password different from the demo credentials and remove the temporary environment variable after provisioning. The administrator signs in at `/sign-in`.
+2. If the account needs a password, set `LOCAL_AUTH_PASSWORD` privately and run `node --env-file=.env bin/set-password.js admin@example.com` from the `backend` folder. Remove the temporary environment variable after provisioning. The administrator signs in at `/sign-in`. To prefill the admin email on that form, set `VITE_ADMIN_EMAIL` in `frontend/.env`.
 3. In Clerk, enable email sign-in and email verification. Set `CLERK_SECRET_KEY` and `CLERK_PUBLISHABLE_KEY` from the same instance in `backend/.env` or Render. Add each frontend origin to `FRONTEND_ORIGINS`. If you set `CLERK_AUTHORIZED_PARTIES`, include each exact frontend origin where Clerk sign-in is allowed. Restart the backend after changing these values.
 4. Set `VITE_CLERK_PUBLISHABLE_KEY` in `frontend/.env` or the frontend hosting provider's build environment. Restart or rebuild the frontend. Citizens use `/citizen/sign-in` or `/sign-up`. Public reporting and tracking remain available.
 5. For an existing citizen profile, have the citizen sign up in Clerk and verify the same primary email. Run `npm --prefix backend run user:link-clerk -- citizen@example.com` to link their Clerk account to the existing profile. This preserves their report history.

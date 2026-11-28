@@ -1,4 +1,4 @@
-import { demoMode } from '@/features/auth/demoMode';
+import { mockMode } from '@/lib/mocks/mockMode';
 import React,{ useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -353,7 +353,7 @@ export const PublicReportWizard: React.FC = () => {
             </div>
 
             {/* Quick Sample Selector */}
-            {demoMode && !photoPreview && (
+            {mockMode && !photoPreview && (
               <div className="pt-2 flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-muted-foreground text-[11px] font-medium">Quick Test Photos:</span>
                 {['Organic Waste', 'Construction Debris', 'Hazardous / Chemical', 'Mixed Litter'].map((samp) => (
