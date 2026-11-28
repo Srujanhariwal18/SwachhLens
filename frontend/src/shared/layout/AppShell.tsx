@@ -22,6 +22,8 @@ export const AppShell: React.FC = () => {
     location.pathname.startsWith('/how-it-works') ||
     location.pathname.startsWith('/sign-in') ||
     location.pathname.startsWith('/sign-up') ||
+    location.pathname === '/citizen/sign-in' ||
+    location.pathname === '/citizen/session' ||
     location.pathname.startsWith('/inactive-account');
 
   const isLanding = location.pathname === '/';

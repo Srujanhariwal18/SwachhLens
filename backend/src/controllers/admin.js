@@ -1,4 +1,5 @@
 import { query } from '../config/database.js';
+import { isConfiguredAdminEmail } from '../config/adminIdentity.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -158,13 +159,17 @@ export async function updateUserRole(req, res, next) {
 
     const { role } = req.body || {};
     const validRoles = ['citizen', 'admin'];
-    if (!role || !validRoles.includes(role.toLowerCase().trim())) {
+    if (typeof role !== 'string' || !validRoles.includes(role.toLowerCase().trim())) {
       const err = new Error(`Invalid role. Permitted roles: ${validRoles.join(', ')}.`);
       err.statusCode = 400;
       return next(err);
     }
 
     const cleanRole = role.toLowerCase().trim();
+
+    if (cleanRole === 'admin' && admin.id !== id) {
+      return res.status(403).json({ message: 'Only the configured administrator can hold the admin role.' });
+    }
 
     if (admin.id === id && cleanRole !== 'admin') {
       const err = new Error('Administrators cannot demote their own account.');
@@ -550,6 +555,9 @@ export async function inviteStaff(req, res, next) {
       const err = new Error('role must be one of: citizen, admin.');
       err.statusCode = 400;
       return next(err);
+    }
+    if (cleanRole === 'admin' || isConfiguredAdminEmail(cleanEmail)) {
+      return res.status(403).json({ message: 'The administrator account is provisioned separately.' });
     }
 
     if (ward_id && !isValidUUID(ward_id)) {

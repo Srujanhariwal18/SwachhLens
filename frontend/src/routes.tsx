@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AppShell } from '@/shared/layout/AppShell';
 import { RouteGuard } from '@/features/auth/RouteGuard';
+import { clerkEnabled } from '@/features/auth/clerkConfig';
 import { Loader2 } from 'lucide-react';
 
 // Public Views
@@ -33,6 +34,9 @@ const SignInPage = lazy(() =>
 );
 const SignUpPage = lazy(() =>
   import('@/features/auth/SignUpPage').then((m) => ({ default: m.SignUpPage }))
+);
+const CitizenAuthPage = lazy(() =>
+  import('@/features/auth/CitizenAuthPage').then((m) => ({ default: m.CitizenAuthPage }))
 );
 const InactiveAccountPage = lazy(() =>
   import('@/features/auth/InactiveAccountPage').then((m) => ({ default: m.InactiveAccountPage }))
@@ -80,7 +84,9 @@ export const AppRoutes: React.FC = () => {
 
           {/* Auth Routes */}
           <Route path="/sign-in" element={<SignInPage />} />
-          <Route path="/sign-up" element={<SignUpPage />} />
+          <Route path="/sign-up" element={clerkEnabled ? <CitizenAuthPage mode="sign-up" /> : <SignUpPage />} />
+          {clerkEnabled && <Route path="/citizen/sign-in" element={<CitizenAuthPage mode="sign-in" />} />}
+          {clerkEnabled && <Route path="/citizen/session" element={<CitizenAuthPage mode="session" />} />}
           <Route path="/inactive-account" element={<InactiveAccountPage />} />
 
           {/* Citizen Routes - Redirected to Public Frictionless Views */}

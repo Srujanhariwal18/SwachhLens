@@ -44,7 +44,10 @@ export async function apiClient<T>(
   }
 
   // Attach the token for the current session.
-  if (globalTokenGetter) {
+  const anonymous = endpoint.startsWith('/public/') ||
+    endpoint === '/auth/sign-in' || endpoint === '/auth/sign-up' ||
+    ((options.method ?? 'GET') === 'GET' && /^\/(?:wards|bins|categories)(?:\/|\?|$)/.test(endpoint));
+  if (globalTokenGetter && !anonymous && !headers.has('Authorization')) {
     try {
       const token = await globalTokenGetter();
       if (token) {

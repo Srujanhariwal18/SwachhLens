@@ -15,9 +15,11 @@
     "seed": "node bin/seed.js",
     "supabase": "supabase",
     "user:list": "node bin/manage-user.js list",
-    "user:set": "node bin/manage-user.js"
+    "user:set": "node bin/manage-user.js",
+    "user:link-clerk": "node bin/link-clerk-citizen.js"
   },
   "dependencies": {
+    "@clerk/backend": "3.25.0",
     "@supabase/supabase-js": "^2.118.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.8",

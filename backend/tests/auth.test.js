@@ -14,6 +14,7 @@ const profile = {
 };
 const password = 'test-password';
 const passwordHash = `test-salt:${scryptSync(password, 'test-salt', 64).toString('hex')}`;
+const admin = { ...profile, email: 'admin@example.test', role: 'admin' };
 const sessions = new Set();
 let server;
 let url;
@@ -22,7 +23,8 @@ before(async () => {
   setPool({
     async query(sql, args) {
       if (sql.includes('FROM profiles WHERE LOWER(TRIM(email))')) {
-        return { rows: args[0] === profile.email ? [{ ...profile, password_hash: passwordHash }] : [] };
+        const account = [profile, admin].find(candidate => candidate.email === args[0]);
+        return { rows: account ? [{ ...account, password_hash: passwordHash }] : [] };
       }
       if (sql.startsWith('INSERT INTO auth_sessions')) {
         sessions.add(args[0]);
@@ -46,11 +48,11 @@ after(async () => {
   await new Promise(resolve => server.close(resolve));
 });
 
-function signIn(value) {
+function signIn(value, email = profile.email) {
   return fetch(`${url}/auth/sign-in`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: profile.email, password: value }),
+    body: JSON.stringify({ email, password: value }),
   });
 }
 
@@ -73,6 +75,20 @@ test('old profile IDs cannot be used as session tokens', async () => {
   assert.equal(response.status, 401);
 });
 
+test('local admin sign-in is limited to the configured address', async t => {
+  const previous = process.env.ADMIN_EMAIL;
+  t.after(() => {
+    if (previous === undefined) delete process.env.ADMIN_EMAIL;
+    else process.env.ADMIN_EMAIL = previous;
+  });
+  process.env.ADMIN_EMAIL = 'other@example.test';
+  assert.equal((await signIn(password, admin.email)).status, 403);
+  process.env.ADMIN_EMAIL = admin.email;
+  const response = await signIn(password, admin.email);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).data.user.role, 'admin');
+});
+
 test('retired workflows no longer expose API endpoints', async () => {
   for (const [method, path] of [
     ['POST', '/auth/forgot-password'],
@@ -85,8 +101,13 @@ test('retired workflows no longer expose API endpoints', async () => {
   }
 });
 
-test('admin resolves a verified report without changing historical assignments or proof', async () => {
-  const admin = { ...profile, role: 'admin' };
+test('admin resolves a verified report without changing historical assignments or proof', async t => {
+  const previous = process.env.ADMIN_EMAIL;
+  process.env.ADMIN_EMAIL = admin.email;
+  t.after(() => {
+    if (previous === undefined) delete process.env.ADMIN_EMAIL;
+    else process.env.ADMIN_EMAIL = previous;
+  });
   const token = 'a'.repeat(64);
   const report = { id: profile.id, status: 'verified', deleted_at: null };
   const history = [];

@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { closePool, query } from '../src/config/database.js';
+import { isConfiguredAdminEmail } from '../src/config/adminIdentity.js';
 
 const usage = 'Usage: node bin/manage-user.js list | <email> <admin|citizen> [fullName] [wardNumber]';
 
@@ -15,6 +16,9 @@ try {
     const email = emailArg.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !['admin', 'citizen'].includes(role)) {
       throw new Error(usage);
+    }
+    if (role === 'admin' && !isConfiguredAdminEmail(email)) {
+      throw new Error('Set ADMIN_EMAIL to this address before provisioning the administrator.');
     }
     let wardId = null;
     if (wardNumber !== undefined) {

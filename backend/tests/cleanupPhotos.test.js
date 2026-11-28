@@ -7,6 +7,8 @@ import { hashToken } from '../src/middlewares/auth.js';
 const reportId = '44444444-4444-4444-8444-444444444444';
 const adminId = '55555555-5555-4555-8555-555555555555';
 const adminToken = 'a'.repeat(64);
+const adminEmail = 'admin@example.test';
+process.env.ADMIN_EMAIL = adminEmail;
 const citizenToken = 'b'.repeat(64);
 const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aSioAAAAASUVORK5CYII=', 'base64');
 const stored = new Map();
@@ -18,7 +20,7 @@ before(async () => {
     async query(sql, params) {
       if (sql.includes('FROM auth_sessions s')) {
         const role = params[0] === hashToken(adminToken) ? 'admin' : 'citizen';
-        return { rows: [{ id: adminId, role, is_active: true }] };
+        return { rows: [{ id: adminId, email: role === 'admin' ? adminEmail : 'citizen@example.test', role, is_active: true }] };
       }
       assert.equal(params[0], reportId);
       if (sql.includes('INSERT INTO report_cleanup_photos')) {
@@ -110,7 +112,7 @@ test('review evidence is saved separately and required before an admin changes r
         return { rows: [{ id: reportId, report_number: ticket, status, admin_review: published || null }] };
       }
       if (sql.includes('FROM report_status_history')) return { rows: [] };
-      return { rows: [{ id: adminId, role: 'admin', is_active: true }] };
+      return { rows: [{ id: adminId, email: adminEmail, role: 'admin', is_active: true }] };
     },
   });
   const tracker = new URL(`/api/v1/public/reports/track/${ticket}`, url).href;

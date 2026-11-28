@@ -149,9 +149,9 @@ export const PublicNavbar: React.FC = () => {
               {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
             </button>
 
-            {demoMode && isSignedIn && (
+            {isSignedIn && (
               <Button variant="ghost" size="sm" onClick={() => void signOut()} className="hidden md:inline-flex">
-                Exit demo
+                {demoMode ? 'Exit demo' : 'Sign out'}
               </Button>
             )}
 
@@ -242,6 +242,11 @@ export const PublicNavbar: React.FC = () => {
                   </Link>
                 )}
               </div>
+              {isSignedIn && (
+                <Button variant="ghost" className="w-full" onClick={() => void signOut()}>
+                  {demoMode ? 'Exit demo' : 'Sign out'}
+                </Button>
+              )}
             </nav>
           </div>
         )}
