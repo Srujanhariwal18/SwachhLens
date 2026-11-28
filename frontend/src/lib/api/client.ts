@@ -7,9 +7,16 @@
 // BACKEND-SWAP: In production, points to Express or Supabase Edge Functions URL
 import { demoMode } from '@/features/auth/demoMode';
 
-export const API_BASE_URL = demoMode
-  ? '/api/v1'
-  : import.meta.env.VITE_API_URL || '/api/v1';
+const configuredBase = (import.meta.env.VITE_API_URL || '/api/v1').replace(/\/+$/, '');
+const apiBase = /^https?:\/\/[^/]+$/i.test(configuredBase)
+  ? configuredBase + '/api/v1'
+  : configuredBase || '/api/v1';
+
+// The development server forwards API calls so local previews use the same origin.
+export const API_BASE_URL = demoMode ? '/api/v1'
+  : import.meta.env.DEV && /^https?:\/\//i.test(apiBase)
+    ? '/api/v1'
+    : apiBase;
 
 export class ApiError extends Error {
   status: number;

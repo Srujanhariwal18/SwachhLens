@@ -5,7 +5,11 @@ import path from 'path';
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, __dirname, 'VITE_');
-  const backendUrl = process.env.VITE_BACKEND_URL || env.VITE_BACKEND_URL || 'http://127.0.0.1:5000';
+  const apiUrl = env.VITE_API_URL && /^https?:\/\//i.test(env.VITE_API_URL)
+    ? new URL(env.VITE_API_URL)
+    : undefined;
+  const backendUrl = process.env.VITE_BACKEND_URL || env.VITE_BACKEND_URL || apiUrl?.origin || 'http://127.0.0.1:5000';
+  const apiPath = apiUrl?.pathname.replace(/\/+$/, '') || '/api/v1';
   return {
   plugins: [react()],
   resolve: {
@@ -19,6 +23,7 @@ export default defineConfig(({ mode }) => {
     proxy: {
       '/api': {
         target: backendUrl,
+        rewrite: path => path.replace(/^\/api\/v1(?=\/|$)/, apiPath),
         changeOrigin: true,
         secure: false,
         timeout: 60000,
