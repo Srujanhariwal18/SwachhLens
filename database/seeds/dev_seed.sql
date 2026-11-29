@@ -44,18 +44,6 @@ VALUES
    'citizen.rahul@example.com',
    'Dev Citizen Rahul',
    'citizen',
-   NULL),
-
-  ('mock_clerk_demo_admin',
-   'admin@demo.in',
-   'System Administrator',
-   'admin',
-   NULL),
-
-  ('mock_clerk_demo_citizen',
-   'citizen@demo.in',
-   'Dev Citizen Priya',
-   'citizen',
    NULL)
 ON CONFLICT ((LOWER(TRIM(email)))) DO UPDATE
 SET full_name = EXCLUDED.full_name,

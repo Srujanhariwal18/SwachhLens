@@ -75,7 +75,7 @@ graph LR
 | **Frontend** | React 18, TypeScript, Vite, Tailwind CSS, TanStack React Query, React Router v6, Leaflet, Recharts, Lucide Icons, i18next |
 | **Backend** | Node.js (ESM), Express 5, Zod, Pino Logger, Helmet, CORS, Prom-client (Prometheus `/metrics`) |
 | **Database** | PostgreSQL (`pg` pool) / Supabase, 21 versioned SQL migrations, transactional state machine |
-| **Auth** | Local session authentication & Clerk integration (`@clerk/backend`, `@clerk/react`) |
+| **Auth** | Clerk (`@clerk/backend`, `@clerk/react`) and PostgreSQL roles |
 
 ---
 
@@ -164,6 +164,13 @@ npm install
 npm run dev
 ```
 Vite automatically proxies `/api/*` requests to `http://127.0.0.1:5000`.
+
+### Clerk login
+
+- Set `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, and `ADMIN_EMAIL` in `backend/.env`. The keys must come from the same Clerk instance. Set `FRONTEND_ORIGINS` to the exact origin where the frontend runs, such as `http://localhost:5173`. If you set `CLERK_AUTHORIZED_PARTIES`, include that same origin there.
+- Set `VITE_CLERK_PUBLISHABLE_KEY` in `frontend/.env` to the same publishable key. For two separate local servers, set `VITE_API_URL=/api/v1`, `VITE_BACKEND_URL=http://127.0.0.1:5000`, and `VITE_USE_MOCK=false`.
+- The administrator uses `/sign-in` with the verified primary email matching `ADMIN_EMAIL` and an active admin profile in PostgreSQL. Citizens use `/citizen/sign-in` or `/sign-up`. To link an existing citizen profile after they verify the same email in Clerk, run `npm --prefix backend run user:link-clerk -- citizen@example.com`.
+- For a hosted backend, set `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `ADMIN_EMAIL`, and `FRONTEND_ORIGINS` in the Render service's environment. Then redeploy the backend and point the frontend to its hosted API.
 
 ---
 
