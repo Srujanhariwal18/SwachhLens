@@ -5,12 +5,14 @@ import path from 'path';
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, __dirname, 'VITE_');
-  const apiUrl = env.VITE_API_URL && /^https?:\/\//i.test(env.VITE_API_URL)
-    ? new URL(env.VITE_API_URL)
+  const configuredApi = env.VITE_API_URL?.trim() || 'https://cleancity-backend-zfbz.onrender.com/api/v1';
+  const apiUrl = /^https?:\/\//i.test(configuredApi)
+    ? new URL(configuredApi)
     : undefined;
-  const backendUrl = process.env.VITE_BACKEND_URL || env.VITE_BACKEND_URL || apiUrl?.origin || 'http://127.0.0.1:5000';
+  const backendUrl = apiUrl?.origin || env.VITE_BACKEND_URL || 'http://127.0.0.1:5000';
   const apiPath = apiUrl?.pathname.replace(/\/+$/, '') || '/api/v1';
   return {
+  define: { 'import.meta.env.VITE_API_URL': JSON.stringify(configuredApi) },
   plugins: [react()],
   resolve: {
     alias: {
@@ -25,7 +27,7 @@ export default defineConfig(({ mode }) => {
         target: backendUrl,
         rewrite: path => path.replace(/^\/api\/v1(?=\/|$)/, apiPath),
         changeOrigin: true,
-        secure: false,
+        secure: true,
         timeout: 60000,
         proxyTimeout: 60000,
         configure: (proxy) => {

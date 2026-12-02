@@ -170,7 +170,7 @@ Vite automatically proxies `/api/*` requests to `http://127.0.0.1:5000`.
 - Set `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, and `ADMIN_EMAIL` in `backend/.env`. The keys must come from the same Clerk instance. Set `FRONTEND_ORIGINS` to the exact origin where the frontend runs, such as `http://localhost:5173`. If you set `CLERK_AUTHORIZED_PARTIES`, include that same origin there.
 - Set `VITE_CLERK_PUBLISHABLE_KEY` in `frontend/.env` to the same publishable key. For two separate local servers, set `VITE_API_URL=/api/v1`, `VITE_BACKEND_URL=http://127.0.0.1:5000`, and `VITE_USE_MOCK=false`.
 - The administrator uses `/sign-in` with the verified primary email matching `ADMIN_EMAIL` and an active admin profile in PostgreSQL. Citizens use `/citizen/sign-in` or `/sign-up`. To link an existing citizen profile after they verify the same email in Clerk, run `npm --prefix backend run user:link-clerk -- citizen@example.com`.
-- For a hosted backend, set `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `ADMIN_EMAIL`, and `FRONTEND_ORIGINS` in the Render service's environment. Then redeploy the backend and point the frontend to its hosted API.
+- For a hosted backend, set `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `ADMIN_EMAIL`, and `FRONTEND_ORIGINS` in the Render service's environment. The default VITE_API_URL is `https://cleancity-backend-zfbz.onrender.com/api/v1`. Vite proxies development requests to this service. Production builds call it directly. Rebuild the frontend after changing the URL.
 
 ---
 
