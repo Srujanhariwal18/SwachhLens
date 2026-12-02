@@ -78,7 +78,6 @@ export async function getVehicles(req, res, next) {
         v.id,
         v.vehicle_number,
         v.vehicle_type,
-        v.capacity_kg,
         v.ward_id,
         w.name AS ward_name,
         w.ward_number,
@@ -140,7 +139,6 @@ export async function getVehicleById(req, res, next) {
          v.id,
          v.vehicle_number,
          v.vehicle_type,
-         v.capacity_kg,
          v.ward_id,
          w.name AS ward_name,
          w.ward_number,
@@ -201,7 +199,6 @@ export async function createVehicle(req, res, next) {
     const {
       vehicle_number,
       vehicle_type,
-      capacity_kg,
       ward_id,
       assigned_driver_id,
     } = req.body || {};
@@ -219,12 +216,6 @@ export async function createVehicle(req, res, next) {
       return next(err);
     }
 
-    const capKg = parseFloat(capacity_kg);
-    if (isNaN(capKg) || capKg <= 0) {
-      const err = new Error('capacity_kg must be a positive number.');
-      err.statusCode = 400;
-      return next(err);
-    }
 
     if (ward_id && !isValidUUID(ward_id)) {
       const err = new Error('ward_id must be a valid UUID.');
@@ -253,25 +244,23 @@ export async function createVehicle(req, res, next) {
       INSERT INTO collection_vehicles (
         vehicle_number,
         vehicle_type,
-        capacity_kg,
         ward_id,
         assigned_driver_id
       )
-      VALUES ($1, $2, $3, $4, $5)
+      VALUES ($1, $2, $3, $4)
       RETURNING *
     `;
 
     const result = await query(insertSql, [
       vehicle_number.trim(),
       normType,
-      capKg,
       ward_id || null,
       assigned_driver_id || null,
     ]);
 
     res.status(201).json({
       status: 'success',
-      data: result.rows[0],
+      data: withoutLegacyField(result.rows[0]),
     });
   } catch (err) {
     if (err.code === '23505') {
@@ -316,7 +305,7 @@ export async function updateVehicle(req, res, next) {
       return next(err);
     }
 
-    const { vehicle_type, capacity_kg, ward_id, status } = req.body || {};
+    const { vehicle_type, ward_id, status } = req.body || {};
     const updates = [];
     const params = [];
     let paramIdx = 1;
@@ -332,16 +321,6 @@ export async function updateVehicle(req, res, next) {
       params.push(normType);
     }
 
-    if (capacity_kg !== undefined) {
-      const cap = parseFloat(capacity_kg);
-      if (isNaN(cap) || cap <= 0) {
-        const err = new Error('capacity_kg must be a positive number.');
-        err.statusCode = 400;
-        return next(err);
-      }
-      updates.push(`capacity_kg = $${paramIdx++}`);
-      params.push(cap);
-    }
 
     if (ward_id !== undefined) {
       if (ward_id !== null && !isValidUUID(ward_id)) {
@@ -367,7 +346,7 @@ export async function updateVehicle(req, res, next) {
     if (updates.length === 0) {
       return res.status(200).json({
         status: 'success',
-        data: currentCheck.rows[0],
+        data: withoutLegacyField(currentCheck.rows[0]),
       });
     }
 
@@ -384,7 +363,7 @@ export async function updateVehicle(req, res, next) {
 
     res.status(200).json({
       status: 'success',
-      data: result.rows[0],
+      data: withoutLegacyField(result.rows[0]),
     });
   } catch (err) {
     next(err);
@@ -481,7 +460,7 @@ export async function assignVehicleDriver(req, res, next) {
 
     res.status(200).json({
       status: 'success',
-      data: result.rows[0],
+      data: withoutLegacyField(result.rows[0]),
     });
   } catch (err) {
     if (err.code === '23505') {
@@ -665,7 +644,7 @@ export async function updateVehicleLocation(req, res, next) {
 
     res.status(200).json({
       status: 'success',
-      data: updated,
+      data: withoutLegacyField(updated),
     });
   } catch (err) {
     next(err);
@@ -701,7 +680,6 @@ export async function getVehicleLocations(req, res, next) {
         id,
         vehicle_number,
         vehicle_type,
-        capacity_kg,
         status,
         current_latitude,
         current_longitude,
@@ -727,84 +705,6 @@ export async function getVehicleLocations(req, res, next) {
     res.status(200).json({
       status: 'success',
       data: rows,
-    });
-  } catch (err) {
-    next(err);
-  }
-}
-
-/**
- * GET /api/v1/vehicles/:id/capacity
- */
-export async function getVehicleCapacity(req, res, next) {
-  try {
-    const actor = req.user;
-    if (!actor || !actor.id) {
-      const err = new Error('Authentication required.');
-      err.statusCode = 401;
-      return next(err);
-    }
-
-    const { id } = req.params;
-    if (!isValidUUID(id)) {
-      const err = new Error('Invalid vehicle ID format. Expected a valid UUID.');
-      err.statusCode = 400;
-      return next(err);
-    }
-
-    const vehicleResult = await query(
-      `SELECT id, vehicle_number, vehicle_type, capacity_kg, status
-       FROM collection_vehicles WHERE id = $1`,
-      [id]
-    );
-
-    if (vehicleResult.rows.length === 0) {
-      const err = new Error('Collection vehicle not found.');
-      err.statusCode = 404;
-      return next(err);
-    }
-
-    const vehicle = vehicleResult.rows[0];
-    const capacityKg = parseFloat(vehicle.capacity_kg) || 0;
-
-    // Sum weight collected today by this vehicle
-    const weightResult = await query(
-      `SELECT
-         COALESCE(SUM(cr.weight_collected_kg), 0)::numeric(10,2) AS weight_collected_today,
-         COUNT(ca.id) FILTER (WHERE ca.status IN ('assigned', 'in_progress'))::int AS active_tasks_count,
-         COUNT(ca.id) FILTER (WHERE ca.status = 'completed')::int AS completed_tasks_count
-       FROM collection_assignments ca
-       LEFT JOIN collection_records cr ON cr.assignment_id = ca.id
-       WHERE ca.vehicle_id = $1 AND ca.scheduled_date = CURRENT_DATE`,
-      [id]
-    );
-
-    const stats = weightResult.rows[0] || {
-      weight_collected_today: 0,
-      active_tasks_count: 0,
-      completed_tasks_count: 0,
-    };
-
-    const collectedWeight = parseFloat(stats.weight_collected_today) || 0;
-    const utilization = capacityKg > 0 ? Number(((collectedWeight / capacityKg) * 100).toFixed(2)) : 0;
-    const remainingKg = Math.max(0, capacityKg - collectedWeight);
-    const isOverCapacity = collectedWeight >= capacityKg;
-
-    res.status(200).json({
-      status: 'success',
-      data: {
-        vehicle_id: vehicle.id,
-        vehicle_number: vehicle.vehicle_number,
-        vehicle_type: vehicle.vehicle_type,
-        status: vehicle.status,
-        capacity_kg: capacityKg,
-        collected_weight_today_kg: collectedWeight,
-        remaining_capacity_kg: Number(remainingKg.toFixed(2)),
-        utilization_percentage: utilization,
-        is_over_capacity: isOverCapacity,
-        active_tasks_count: stats.active_tasks_count || 0,
-        completed_tasks_count: stats.completed_tasks_count || 0,
-      },
     });
   } catch (err) {
     next(err);
@@ -904,4 +804,10 @@ export async function checkVehicleGeofence(req, res, next) {
   } catch (err) {
     next(err);
   }
+}
+
+function withoutLegacyField(row) {
+  const copy = {...row};
+  delete copy.capacity_kg;
+  return copy;
 }

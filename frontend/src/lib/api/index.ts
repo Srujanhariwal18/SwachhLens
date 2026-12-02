@@ -123,7 +123,6 @@ export const FALLBACK_SMART_BINS: SmartBin[] = [
     address_description: 'Near Koramangala 80ft Road Junction, 4th Block',
     latitude: 12.9344,
     longitude: 77.6201,
-    capacity_liters: 1200,
     fill_level_percentage: 45,
     status: 'active',
     last_cleaned_at: new Date(Date.now() - 3600000 * 2).toISOString(),
@@ -140,7 +139,6 @@ export const FALLBACK_SMART_BINS: SmartBin[] = [
     address_description: 'Opposite Indiranagar 100ft Road Metro Pillar 142',
     latitude: 12.9784,
     longitude: 77.6408,
-    capacity_liters: 1500,
     fill_level_percentage: 88,
     status: 'full',
     last_cleaned_at: new Date(Date.now() - 3600000 * 6).toISOString(),
@@ -157,7 +155,6 @@ export const FALLBACK_SMART_BINS: SmartBin[] = [
     address_description: 'HSR Layout Sector 2 Main Market Entrance',
     latitude: 12.9121,
     longitude: 77.6446,
-    capacity_liters: 1200,
     fill_level_percentage: 30,
     status: 'active',
     last_cleaned_at: new Date(Date.now() - 3600000 * 1).toISOString(),
@@ -174,7 +171,6 @@ export const FALLBACK_SMART_BINS: SmartBin[] = [
     address_description: 'Whitefield Main Road near ITPL Gate 3',
     latitude: 12.9698,
     longitude: 77.7499,
-    capacity_liters: 2000,
     fill_level_percentage: 65,
     status: 'active',
     last_cleaned_at: new Date(Date.now() - 3600000 * 3).toISOString(),
@@ -191,7 +187,6 @@ export const FALLBACK_SMART_BINS: SmartBin[] = [
     address_description: 'Sampige Road Corner, Malleshwaram 8th Cross',
     latitude: 13.0031,
     longitude: 77.5643,
-    capacity_liters: 800,
     fill_level_percentage: 92,
     status: 'full',
     last_cleaned_at: new Date(Date.now() - 3600000 * 8).toISOString(),
@@ -208,7 +203,6 @@ export const FALLBACK_SMART_BINS: SmartBin[] = [
     address_description: 'MG Road Metro Station North Pedestrian Boulevard',
     latitude: 12.9716,
     longitude: 77.5946,
-    capacity_liters: 1200,
     fill_level_percentage: 15,
     status: 'maintenance',
     last_cleaned_at: new Date(Date.now() - 3600000 * 12).toISOString(),
@@ -404,7 +398,8 @@ export async function getReports(
   params?: GetReportsParams
 ): Promise<PaginatedResponse<WasteReport>> {
   const query = new URLSearchParams();
-  if (params?.status && params.status !== 'all') query.set('status', params.status);
+  if (params?.status === 'pending') query.set('pending','1');
+  else if (params?.status && params.status !== 'all') query.set('status', params.status);
   if (params?.category_id && params.category_id !== 'all') query.set('category_id', params.category_id);
   if (params?.reporter_id && params.reporter_id !== 'all') query.set('reporter_id', params.reporter_id);
   if (params?.page) query.set('page', params.page.toString());

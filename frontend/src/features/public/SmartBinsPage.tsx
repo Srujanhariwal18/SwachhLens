@@ -227,7 +227,7 @@ export const SmartBinsPage: React.FC = () => {
                           isCritical ? 'text-rose-600' : isMedium ? 'text-amber-600' : 'text-emerald-600'
                         }`}
                       >
-                        {bin.fill_level_percentage}% ({bin.capacity_liters}L)
+                        {bin.fill_level_percentage}%
                       </span>
                     </div>
                     <div className="w-full h-2 rounded-full bg-secondary overflow-hidden">

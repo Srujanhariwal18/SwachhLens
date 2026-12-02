@@ -10,6 +10,7 @@ const adminToken = 'a'.repeat(64);
 const adminEmail = 'admin@example.test';
 process.env.ADMIN_EMAIL = adminEmail;
 const citizenToken = 'b'.repeat(64);
+const workerId='66666666-6666-4666-8666-666666666666';
 const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aSioAAAAASUVORK5CYII=', 'base64');
 const stored = new Map();
 let server;
@@ -20,12 +21,12 @@ before(async () => {
     async query(sql, params) {
       if (sql.includes('FROM auth_sessions s')) {
         const role = params[0] === hashToken(adminToken) ? 'admin' : 'citizen';
-        return { rows: [{ id: adminId, email: role === 'admin' ? adminEmail : 'citizen@example.test', role, is_active: true }] };
+        return { rows: [{ id: role==='admin'?adminId:workerId, email: role === 'admin' ? adminEmail : 'citizen@example.test', role, is_active: true }] };
       }
       if (sql.includes('SELECT latitude,longitude')) return {rows:[{latitude:12,longitude:77}]};
       assert.equal(params[0], reportId);
       if (sql.includes('INSERT INTO report_cleanup_photos')) {
-        assert.equal(params[3], adminId);
+        assert.equal(params[3], params[4]==='cleanup'?workerId:adminId);
         stored.set(params[4], { content_type: params[1], image_data: params[2] });
         return { rowCount: 1 };
       }
@@ -43,20 +44,23 @@ after(async () => {
   await new Promise(resolve => server.close(resolve));
 });
 
-test('photo upload and retrieval are admin-only', async () => {
+test('officers cannot upload worker evidence and workers cannot read officer photos', async () => {
   assert.equal((await fetch(url)).status, 401);
   const headers = { Authorization: `Bearer ${citizenToken}`, 'Content-Type': 'image/png' };
   assert.equal((await fetch(url, { headers })).status, 403);
+  headers.Authorization='Bearer '+adminToken;
   assert.equal((await fetch(url, { method: 'PUT', headers, body: image })).status, 403);
 });
 
-test('admin can save and retrieve a cleanup photo', async () => {
+test('worker uploads on site and officer retrieves evidence', async () => {
   const headers = { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'image/png' };
   assert.equal((await fetch(url, { headers })).status, 204);
+  headers.Authorization='Bearer '+citizenToken;
   assert.equal((await fetch(url, { method: 'PUT', headers, body: 'invalid image' })).status, 415);
   for (const [suffix, expected] of [['',400], ['?lat=13&lng=77&accuracy=5',400], ['?lat=12&lng=77&accuracy=5',204]]) {
     assert.equal((await fetch(url+suffix, { method: 'PUT', headers, body: image })).status, expected);
   }
+  headers.Authorization='Bearer '+adminToken;
   const response = await fetch(url, { headers });
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /^image\/png/);

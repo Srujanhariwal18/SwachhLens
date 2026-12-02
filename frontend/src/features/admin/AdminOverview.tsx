@@ -223,14 +223,13 @@ export const AdminOverview: React.FC = () => {
                 <tr className="border-b border-border/60 text-muted-foreground uppercase font-mono text-[10px]">
                   <th className="py-2.5 px-3">Vehicle</th>
                   <th className="py-2.5 px-3">Type</th>
-                  <th className="py-2.5 px-3">Capacity</th>
                   <th className="py-2.5 px-3">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
                 {vehicles.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-8 text-center text-muted-foreground">
+                    <td colSpan={3} className="py-8 text-center text-muted-foreground">
                       No vehicles registered yet.
                     </td>
                   </tr>
@@ -242,9 +241,6 @@ export const AdminOverview: React.FC = () => {
                       </td>
                       <td className="py-3 px-3 capitalize text-muted-foreground">
                         {v.vehicle_type}
-                      </td>
-                      <td className="py-3 px-3 font-mono text-foreground">
-                        {v.capacity_kg ? `${v.capacity_kg} kg` : 'Standard'}
                       </td>
                       <td className="py-3 px-3">
                         <span

@@ -44,16 +44,28 @@ export async function saveCleanupPhoto(req, res, next, purpose = 'cleanup') {
       if (![lat,lng,accuracy].every(v => typeof v === 'string' && v.trim() && Number.isFinite(+v)) ||
           Math.abs(+lat)>90 || Math.abs(+lng)>180 || +accuracy<0 || +accuracy>50)
         return res.status(400).json({message:'Enable precise location within 50 m accuracy.'});
-      const { rows } = await query('SELECT latitude,longitude FROM waste_reports WHERE id=$1 AND deleted_at IS NULL',[req.params.id]);
-      if (!rows.length) return res.sendStatus(404);
+      const { rows } = await query(`SELECT latitude,longitude FROM waste_reports WHERE id=$1 AND deleted_at IS NULL
+        AND worker_id=$2 AND status='in_progress' AND proof_version IS NULL
+        AND EXISTS (SELECT 1 FROM profiles WHERE id=$2 AND field_worker AND is_active)`,[req.params.id,req.user.id]);
+      if (!rows.length) return res.status(403).json({message:'No active assignment available for evidence.'});
       distance = calculateDistanceMeters(+lat,+lng,parseFloat(rows[0].latitude),parseFloat(rows[0].longitude));
       if (!(distance<=50)) return res.status(400).json({message:'Upload cleanup evidence within 50 m of the report pin.'});
     }
     const result = await query(
-      `INSERT INTO report_cleanup_photos (report_id, content_type, image_data, uploaded_by, purpose, distance_m)
-       SELECT id, $2, $3, $4, $5, $6 FROM waste_reports
-       WHERE id = $1 AND deleted_at IS NULL AND ($5 = 'cleanup' OR status = 'rejected')
-       FOR UPDATE
+      `WITH eligible AS (
+         UPDATE waste_reports SET proof_version=CASE WHEN $5='cleanup' THEN gen_random_uuid() ELSE proof_version END,
+           updated_at=now()
+         WHERE id=$1 AND deleted_at IS NULL AND (
+           ($5='cleanup' AND worker_id=$4 AND status='in_progress' AND proof_version IS NULL
+             AND EXISTS (SELECT 1 FROM profiles WHERE id=$4 AND field_worker AND is_active))
+           OR ($5='rejection_review' AND status='rejected'))
+         RETURNING id
+       ), audit AS (
+         INSERT INTO report_status_history(report_id,previous_status,new_status,changed_by,reason)
+         SELECT id,'in_progress','in_progress',$4,'Cleanup submitted for officer approval' FROM eligible WHERE $5='cleanup'
+       )
+       INSERT INTO report_cleanup_photos (report_id, content_type, image_data, uploaded_by, purpose, distance_m)
+       SELECT id, $2, $3, $4, $5, $6 FROM eligible WHERE true
        ON CONFLICT (report_id, purpose) DO UPDATE SET
          content_type = EXCLUDED.content_type, image_data = EXCLUDED.image_data,
          distance_m = EXCLUDED.distance_m, uploaded_by = EXCLUDED.uploaded_by, uploaded_at = NOW()`,

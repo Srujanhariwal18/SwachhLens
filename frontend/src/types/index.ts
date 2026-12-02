@@ -82,6 +82,7 @@ export interface WasteReport {
   description: string;
   photo_url?: string;
   initial_photo_url?: string;
+  awaiting_review?: boolean;
   triage_score?: number;
   priority: 'low' | 'medium' | 'high' | 'urgent';
   status: ReportStatus;
@@ -226,7 +227,6 @@ export interface SmartBin {
   address_description: string;
   latitude: number;
   longitude: number;
-  capacity_liters: number;
   fill_level_percentage: number;
   status: BinStatus;
   last_cleaned_at?: string | null;
@@ -238,7 +238,6 @@ export interface CollectionVehicle {
   id: string;
   vehicle_number: string;
   vehicle_type: 'compactor' | 'tipper' | 'e-rickshaw' | 'open_truck';
-  capacity_kg: number;
   status: VehicleStatus;
   driver_id?: string | null;
   driver_name?: string | null;

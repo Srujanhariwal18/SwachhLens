@@ -47,55 +47,9 @@ function createMockPool(queryHandler) {
 }
 
 describe('Vehicle Capacity and Geofencing API', () => {
-  test('GET /api/v1/vehicles/:id/capacity returns capacity utilization', async () => {
-    setPool(
-      createMockPool(async (text, params) => {
-        if (text.includes('role') && text.includes('FROM profiles')) {
-          return { rows: [{ role: 'admin', is_active: true }] };
-        }
-        if (text.includes('FROM collection_vehicles WHERE id = $1')) {
-          return {
-            rows: [
-              {
-                id: sampleVehicleId,
-                vehicle_number: 'KA-01-EA-1234',
-                vehicle_type: 'tipper_truck',
-                capacity_kg: '2500.00',
-                status: 'on_route',
-              },
-            ],
-          };
-        }
-        if (text.includes('SUM(cr.weight_collected_kg)')) {
-          return {
-            rows: [
-              {
-                weight_collected_today: '1250.00',
-                active_tasks_count: 2,
-                completed_tasks_count: 3,
-              },
-            ],
-          };
-        }
-        return { rows: [] };
-      })
-    );
-
-    const res = await fetch(`${baseUrl}/api/v1/vehicles/${sampleVehicleId}/capacity`, {
-      headers: {
-        Authorization: `Bearer ${sampleAdminId}`,
-        'x-test-role': 'admin',
-      },
-    });
-
-    assert.equal(res.status, 200);
-    const body = await res.json();
-    assert.equal(body.status, 'success');
-    assert.equal(body.data.capacity_kg, 2500);
-    assert.equal(body.data.collected_weight_today_kg, 1250);
-    assert.equal(body.data.utilization_percentage, 50);
-    assert.equal(body.data.is_over_capacity, false);
-    assert.equal(body.data.active_tasks_count, 2);
+  test('vehicle capacity endpoint is retired', async () => {
+    const {default:router} = await import('../src/routes/vehicles.js');
+    assert.ok(!router.stack.some(layer => layer.route?.path === '/:id/capacity'));
   });
 
   test('GET /api/v1/vehicles/locations includes is_stale calculation', async () => {

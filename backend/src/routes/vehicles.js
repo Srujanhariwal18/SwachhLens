@@ -9,7 +9,6 @@ import {
   getVehicleHistory,
   updateVehicleLocation,
   getVehicleLocations,
-  getVehicleCapacity,
   checkVehicleGeofence,
 } from '../controllers/vehicles.js';
 
@@ -24,7 +23,6 @@ router.get('/:id', getVehicleById);
 router.patch('/:id', requireRole('admin'), updateVehicle);
 router.patch('/:id/driver', requireRole('admin'), assignVehicleDriver);
 router.get('/:id/history', getVehicleHistory);
-router.get('/:id/capacity', getVehicleCapacity);
 router.post('/:id/location', updateVehicleLocation);
 router.post('/:id/geofence-check', checkVehicleGeofence);
 

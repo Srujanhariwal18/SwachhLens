@@ -101,7 +101,7 @@ test('retired workflows no longer expose API endpoints', async () => {
   }
 });
 
-test('admin resolves a verified report without changing historical assignments or proof', async t => {
+test('admin resolves an in-progress report without changing historical assignments or proof', async t => {
   const previous = process.env.ADMIN_EMAIL;
   process.env.ADMIN_EMAIL = admin.email;
   t.after(() => {
@@ -109,7 +109,7 @@ test('admin resolves a verified report without changing historical assignments o
     else process.env.ADMIN_EMAIL = previous;
   });
   const token = 'a'.repeat(64);
-  const report = { id: profile.id, status: 'verified', deleted_at: null };
+  const report = { id: profile.id, status: 'in_progress', deleted_at: null };
   const history = [];
   const client = {
     async query(sql, args) {
@@ -118,10 +118,10 @@ test('admin resolves a verified report without changing historical assignments o
       if (statement.startsWith('SELECT') && statement.includes('FROM waste_reports')) {
         return { rows: [report] };
       }
-      if (statement.includes('FROM report_cleanup_photos')) return { rows: [{}] };
+      if (statement.includes('FROM report_cleanup_photos')) return { rows: args[1]===report.id && args[2]===admin.id ? [{}] : [] };
       if (statement.startsWith('UPDATE waste_reports')) {
         assert.match(statement, /resolved_at = NOW\(\)/);
-        assert.equal(args[2], 'verified');
+        assert.equal(args[2], 'in_progress');
         return { rows: [{ ...report, status: args[0], resolved_at: new Date().toISOString() }] };
       }
       if (statement.startsWith('INSERT INTO report_status_history')) {
@@ -139,12 +139,14 @@ test('admin resolves a verified report without changing historical assignments o
       return { rows: [admin] };
     },
   });
-  const response = await fetch(`${url}/reports/${report.id}/status`, {
+  const approve = proof_version => fetch(`${url}/reports/${report.id}/status`, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status: 'resolved' }),
+    body: JSON.stringify({ status: 'resolved', proof_version }),
   });
+  assert.equal((await approve('stale')).status,400);
+  const response = await approve(report.id);
   assert.equal(response.status, 200);
   assert.equal((await response.json()).data.status, 'resolved');
-  assert.deepEqual(history[0].slice(0, 4), [report.id, 'verified', 'resolved', admin.id]);
+  assert.deepEqual(history[0].slice(0, 4), [report.id, 'in_progress', 'resolved', admin.id]);
 });

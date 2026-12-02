@@ -1,3 +1,4 @@
+import { WorkerTasks } from '../admin/FieldWork';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -51,7 +52,7 @@ export const PublicFeedPage: React.FC = () => {
 
   return (
     <div className="max-w-6xl mx-auto py-4 sm:py-6 space-y-6 animate-in fade-in duration-200">
-      {/* Clean Page Header */}
+      <WorkerTasks />
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-border/60">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-primary">

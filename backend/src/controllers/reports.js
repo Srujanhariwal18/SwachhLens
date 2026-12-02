@@ -453,6 +453,7 @@ export async function getReports(req, res, next) {
     }
 
     const conditions = ['r.deleted_at IS NULL'];
+    if (req.query?.pending === '1') conditions.push("r.status='in_progress' AND r.proof_version IS NOT NULL");
     const params = [];
     let paramIdx = 1;
 
@@ -563,7 +564,8 @@ export async function getReports(req, res, next) {
         r.resolved_at,
         r.created_at,
         r.updated_at,
-        dp.full_name AS driver_name,
+        (r.proof_version IS NOT NULL AND r.status='in_progress') AS awaiting_review,
+        coalesce((SELECT full_name FROM profiles WHERE id=r.worker_id),dp.full_name) AS driver_name,
         v.vehicle_number AS vehicle_registration,
         rec.after_photo_url AS proof_photo_url,
         rec.weight_collected_kg AS proof_weight_kg,
@@ -847,9 +849,11 @@ export async function updateReportStatus(req, res, next, { reReview = false } = 
       let updateParams;
 
       if (newStatus === 'resolved') {
-        const proof = await client.query(`SELECT 1 FROM report_cleanup_photos WHERE report_id=$1
-          AND purpose='cleanup' AND distance_m BETWEEN 0 AND 50`, [req.params.id]);
-        if (!proof.rows.length) throw Object.assign(new Error('Save an on-site cleanup photo before resolving.'), {statusCode:400});
+        const proof = await client.query(`SELECT 1 FROM report_cleanup_photos p JOIN waste_reports w ON w.id=p.report_id
+          WHERE w.id=$1 AND w.status='in_progress' AND w.proof_version::text=$2
+          AND p.uploaded_by=w.worker_id AND w.worker_id<>$3
+          AND purpose='cleanup' AND distance_m BETWEEN 0 AND 50`, [id, req.body.proof_version || null, req.user.id]);
+        if (!proof.rows.length) throw Object.assign(new Error('Review the current worker submission before approving.'), {statusCode:400});
         updateSql = `
           UPDATE waste_reports
           SET status = $1, resolved_at = NOW(), updated_at = NOW()
@@ -1190,7 +1194,7 @@ export async function reopenReport(req, res, next) {
              resolved_at = NULL,
              is_escalated = TRUE,
              escalated_at = NOW(),
-             reopened_count = reopened_count + 1,
+             worker_id=NULL, proof_version=NULL, worker_note=NULL, reopened_count = reopened_count + 1,
              sla_deadline = NOW() + INTERVAL '24 hours',
              updated_at = NOW()
          WHERE id = $1 AND status = 'resolved'

@@ -88,8 +88,8 @@ import { incidentMatches } from '../services/duplicateDetection.js';
 router.post('/nearby', publicTrackingLimiter, async (req, res, next) => {
   try {
     const matches = await incidentMatches(req.body);
-    res.json(matches.map(({id, report_number, distance_meters, status}) =>
-      ({id, report_number, distance_meters, status})));
+    res.json({status:"success",data:matches.map(({id, report_number, distance_meters, status}) =>
+      ({id, report_number, distance_meters, status}))});
   } catch (error) { next(error); }
 });
 

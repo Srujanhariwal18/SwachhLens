@@ -1,0 +1,2 @@
+ALTER TABLE collection_vehicles ALTER COLUMN capacity_kg DROP NOT NULL, ALTER COLUMN capacity_kg DROP DEFAULT;
+ALTER TABLE bins ALTER COLUMN capacity_liters DROP NOT NULL, ALTER COLUMN capacity_liters DROP DEFAULT;

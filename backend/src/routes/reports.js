@@ -1,3 +1,4 @@
+import fieldRoutes from './field.js';
 import { Router, raw } from 'express';
 import { requireAuth, requireRole } from '../middlewares/auth.js';
 import { createRateLimiter } from '../middlewares/rateLimiter.js';
@@ -62,6 +63,7 @@ router.post('/check-duplicate', reportMutationLimiter, checkDuplicateReport);
 router.get('/escalations', requireRole('admin'), getEscalatedReports);
 router.post('/', reportMutationLimiter, createReport);
 router.get('/', getReports);
+router.use('/field', fieldRoutes);
 router.get('/:id', getReportById);
 router.get('/:id/history', getReportHistory);
 router.get('/:id/cleanup-photo', requireRole('admin'), getCleanupPhoto);
@@ -70,7 +72,7 @@ router.get('/:id/review-photo', requireRole('admin'), (req, res, next) =>
 );
 router.put(
   '/:id/cleanup-photo',
-  requireRole('admin'),
+  requireRole('citizen'), reportMutationLimiter,
   raw({ type: cleanupPhotoTypes, limit: '5mb', inflate: false }),
   saveCleanupPhoto
 );

@@ -10,9 +10,12 @@ import { Input } from '@/shared/ui/Input';
 const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const maxPhotoBytes = 5 * 1024 * 1024;
 
-export function CleanupPhotoCard({ reportId, before, historicalPhoto, kind = 'cleanup', readOnly = false, onReadyChange }: {
+export function CleanupPhotoCard({ reportId, worker, version, onViewed, before, historicalPhoto, kind = 'cleanup', readOnly = false, onReadyChange }: {
   before?: string | null;
   reportId: string;
+  worker?:boolean;
+  version?:string;
+  onViewed?:()=>void;
   historicalPhoto?: string | null;
   kind?: 'cleanup' | 'review';
   readOnly?: boolean;
@@ -25,9 +28,9 @@ export function CleanupPhotoCard({ reportId, before, historicalPhoto, kind = 'cl
   const [validationError, setValidationError] = useState('');
   const label = kind === 'cleanup' ? 'Cleanup photo' : 'Review photo';
   const endpoint = `/reports/${reportId}/${kind}-photo`;
-  const queryKey = ['report-photo', reportId, kind];
+  const queryKey = ['report-photo', reportId, kind, version, worker];
   const photo = useQuery({
-    queryKey,
+    queryKey, enabled:!worker,
     queryFn: async ({ signal }) => (await apiClient<Blob | undefined>(endpoint, { signal })) ?? null,
   });
   const upload = useMutation({
@@ -41,7 +44,8 @@ export function CleanupPhotoCard({ reportId, before, historicalPhoto, kind = 'cl
       return apiClient<void>(url, { method: 'PUT', headers: { 'Content-Type': image.type }, body: image });
     },
     onSuccess: (_, image) => {
-      queryClient.setQueryData(queryKey, image);
+      if (worker) void queryClient.invalidateQueries({queryKey:['field-mine']});
+      else queryClient.setQueryData(queryKey, image);
       setFile(null);
     },
   });
@@ -64,27 +68,27 @@ export function CleanupPhotoCard({ reportId, before, historicalPhoto, kind = 'cl
 
   const source = preview || historicalPhoto;
   const error = validationError || upload.error?.message || photo.error?.message;
-  if (readOnly && !source) return null;
+  if (readOnly && !source) return version ? <p>{photo.error?.message || 'Loading evidence...'}</p> : null;
 
   return (
     <Card className="overflow-hidden">
       <div className="p-2.5 bg-secondary/50 border-b border-border text-xs font-semibold flex items-center justify-between">
         <span>{label}</span>
         <span className="text-[10px] text-muted-foreground">
-          {file ? 'Preview' : photo.data ? 'Uploaded by admin' : historicalPhoto ? 'Historical proof' : null}
+          {file ? 'Preview' : photo.data ? 'Saved evidence' : historicalPhoto ? 'Historical proof' : null}
         </span>
       </div>
        {kind === 'cleanup' && source && <PhotoAdvice key={source} source={source} before={before} labels={['A clean site','Scattered litter or piled garbage','An unrelated scene']} />}
       {source ? (
-        <img src={source} alt={kind === 'cleanup' ? 'Waste site after cleanup' : 'Evidence for the rejection review'} className="w-full h-44 object-cover" />
+        <img onLoad={onViewed} src={source} alt={kind === 'cleanup' ? 'Waste site after cleanup' : 'Evidence for the rejection review'} className="w-full h-44 object-cover" />
       ) : (
         <div className="h-44 flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground bg-secondary/20">
           <Camera className="w-6 h-6" aria-hidden="true" />
-          {photo.isPending ? 'Loading photo…' : 'No photo saved'}
+          {!worker && photo.isPending ? 'Loading photo…' : 'No photo saved'}
         </div>
       )}
       {!readOnly && <div className="p-3 space-y-2">
-        {kind === "cleanup" && <p className="text-xs">Saving checks your current GPS location within 50 m of the pin.</p>}
+        {kind === "cleanup" && <p className="text-xs">Saving submits for officer approval and checks your current GPS location within 50 m of the pin.</p>}
         <label htmlFor={fileInputId} className="block text-xs font-semibold">
           {photo.data || historicalPhoto ? `Replace ${label.toLowerCase()}` : `Choose a ${label.toLowerCase()}`}
         </label>
@@ -92,7 +96,7 @@ export function CleanupPhotoCard({ reportId, before, historicalPhoto, kind = 'cl
           id={fileInputId}
           type="file" capture={kind === "cleanup" ? "environment" : undefined}
           accept={allowedTypes.join(',')}
-          disabled={upload.isPending || photo.isPending}
+          disabled={upload.isPending || (!worker && photo.isPending)}
           onChange={(event) => {
             const selected = event.currentTarget.files?.[0];
             event.currentTarget.value = '';

@@ -65,7 +65,6 @@ export async function getBins(req, res, next) {
         b.latitude,
         b.longitude,
         b.address_description,
-        b.capacity_liters,
         b.fill_level_percentage,
         b.status,
         b.last_cleaned_at,
@@ -120,7 +119,6 @@ export async function getBinById(req, res, next) {
          b.latitude,
          b.longitude,
          b.address_description,
-         b.capacity_liters,
          b.fill_level_percentage,
          b.status,
          b.last_cleaned_at,
@@ -178,7 +176,6 @@ export async function createBin(req, res, next) {
       latitude,
       longitude,
       address_description,
-      capacity_liters = 240,
     } = req.body || {};
 
     if (!bin_code || typeof bin_code !== 'string' || !bin_code.trim()) {
@@ -232,10 +229,9 @@ export async function createBin(req, res, next) {
         category_id,
         latitude,
         longitude,
-        address_description,
-        capacity_liters
+        address_description
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      VALUES ($1, $2, $3, $4, $5, $6)
       RETURNING *
     `;
 
@@ -246,12 +242,11 @@ export async function createBin(req, res, next) {
       lat,
       lon,
       address_description ? String(address_description).trim().slice(0, 500) : null,
-      Math.max(1, parseInt(capacity_liters, 10) || 240),
     ]);
 
     res.status(201).json({
       status: 'success',
-      data: result.rows[0],
+      data: withoutLegacyField(result.rows[0]),
     });
   } catch (err) {
     if (err.code === '23505') {
@@ -299,7 +294,7 @@ export async function updateBin(req, res, next) {
 
     // Supervisor ward authorization
 
-    const { status, address_description, capacity_liters, category_id } = req.body || {};
+    const { status, address_description, category_id } = req.body || {};
 
     const updates = [];
     const params = [];
@@ -321,16 +316,6 @@ export async function updateBin(req, res, next) {
       params.push(address_description ? String(address_description).trim().slice(0, 500) : null);
     }
 
-    if (capacity_liters !== undefined) {
-      const cap = parseInt(capacity_liters, 10);
-      if (isNaN(cap) || cap <= 0) {
-        const err = new Error('capacity_liters must be a positive integer.');
-        err.statusCode = 400;
-        return next(err);
-      }
-      updates.push(`capacity_liters = $${paramIdx++}`);
-      params.push(cap);
-    }
 
     if (category_id !== undefined) {
       if (category_id !== null && !isValidUUID(category_id)) {
@@ -345,7 +330,7 @@ export async function updateBin(req, res, next) {
     if (updates.length === 0) {
       return res.status(200).json({
         status: 'success',
-        data: currentBin,
+        data: withoutLegacyField(currentBin),
       });
     }
 
@@ -363,7 +348,7 @@ export async function updateBin(req, res, next) {
 
     res.status(200).json({
       status: 'success',
-      data: result.rows[0],
+      data: withoutLegacyField(result.rows[0]),
     });
   } catch (err) {
     next(err);
@@ -456,7 +441,7 @@ export async function updateBinFillLevel(req, res, next) {
             await createNotification(client, {
               recipient_id: admin.id,
               title: `Bin Alert: ${bin.bin_code} Full (${fillLevel}%)`,
-              message: `Bin ${bin.bin_code} has reached ${fillLevel}% capacity and requires scheduled collection.`,
+              message: `Bin ${bin.bin_code} has reached ${fillLevel}% full and requires scheduled collection.`,
               type: 'bin_alert',
               entity_type: 'bin',
               entity_id: id,
@@ -470,9 +455,15 @@ export async function updateBinFillLevel(req, res, next) {
 
     res.status(200).json({
       status: 'success',
-      data: updatedBin,
+      data: withoutLegacyField(updatedBin),
     });
   } catch (err) {
     next(err);
   }
+}
+
+function withoutLegacyField(row) {
+  const copy = {...row};
+  delete copy.capacity_liters;
+  return copy;
 }

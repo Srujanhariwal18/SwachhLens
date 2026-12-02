@@ -11,6 +11,7 @@ import { Select } from '@/shared/ui/Select';
 import { Card } from '@/shared/ui/Card';
 import { formatDate } from '@/lib/utils';
 import { generateWastePhotoSvg } from '@/lib/placeholders';
+import { OfficerReview, WorkerAccess } from './FieldWork';
 import { CleanupPhotoCard } from './CleanupPhotoCard';
 import { RejectedReportReview } from './RejectedReportReview';
 import { ReportStatus, WasteReport } from '@/types';
@@ -23,7 +24,7 @@ import {
   Eye, 
   X, 
   MapPin, 
-  CheckCircle2, 
+
   AlertTriangle,
   ShieldCheck
 } from 'lucide-react';
@@ -103,6 +104,7 @@ export const ReportsExplorer: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      <WorkerAccess />
       {/* Header & Export CTA */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-border/60">
         <div>
@@ -150,6 +152,7 @@ export const ReportsExplorer: React.FC = () => {
               <option value="all">All Statuses</option>
               <option value="submitted">Submitted</option>
               <option value="verified">Verified</option>
+              <option value="pending">Awaiting officer review</option>
               <option value="assigned">Assigned</option>
               <option value="in_progress">In Progress</option>
               <option value="resolved">Resolved</option>
@@ -221,7 +224,7 @@ export const ReportsExplorer: React.FC = () => {
                     </td>
 
                     <td className="py-3 px-4">
-                      <StatusBadge status={r.status} size="sm" />
+                      <StatusBadge status={r.status} size="sm" />{r.awaiting_review && <p className="text-xs font-semibold">Awaiting review</p>}
                     </td>
 
                     <td className="py-3 px-4 text-xs">
@@ -352,11 +355,13 @@ export const ReportsExplorer: React.FC = () => {
                   </div>
                 </Card>
 
-                <CleanupPhotoCard before={selectedReport.photo_url}
+                 {['verified','assigned','in_progress'].includes(selectedReport.status)
+                  ? <OfficerReview key={selectedReport.id} id={selectedReport.id} before={selectedReport.photo_url} close={()=>setSelectedReport(null)} />
+                  : <CleanupPhotoCard readOnly before={selectedReport.photo_url}
                   key={selectedReport.id}
                   reportId={selectedReport.id}
                   historicalPhoto={selectedReport.proof_photo_url}
-                />
+                />}
               </div>
 
               {selectedReport.status === 'rejected' ? (
@@ -445,16 +450,7 @@ export const ReportsExplorer: React.FC = () => {
                     <ShieldCheck className="w-3.5 h-3.5" /> Verify Incident
                   </Button>
                 )}
-                {['verified', 'assigned', 'in_progress'].includes(selectedReport.status) && (
-                  <Button
-                    size="sm"
-                    onClick={() => statusMutation.mutate({ id: selectedReport.id, status: 'resolved' })}
-                    isLoading={statusMutation.isPending}
-                    className="gap-1.5"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Mark resolved
-                  </Button>
-                )}
+
                 <Button variant="outline" size="sm" onClick={() => setSelectedReport(null)}>
                   Close
                 </Button>
