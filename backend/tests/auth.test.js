@@ -118,6 +118,7 @@ test('admin resolves a verified report without changing historical assignments o
       if (statement.startsWith('SELECT') && statement.includes('FROM waste_reports')) {
         return { rows: [report] };
       }
+      if (statement.includes('FROM report_cleanup_photos')) return { rows: [{}] };
       if (statement.startsWith('UPDATE waste_reports')) {
         assert.match(statement, /resolved_at = NOW\(\)/);
         assert.equal(args[2], 'verified');

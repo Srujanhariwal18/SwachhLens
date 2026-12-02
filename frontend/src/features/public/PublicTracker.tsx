@@ -175,6 +175,7 @@ export const PublicTracker: React.FC = () => {
                   </span>
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-secondary border border-border text-foreground font-mono font-extrabold text-sm sm:text-base">
                     <span>{report.report_number}</span>
+                    <a className="underline text-xs" href={'https://wa.me/?text='+encodeURIComponent(window.location.origin+'/track/'+report.report_number)} target="_blank" rel="noreferrer">Share on WhatsApp</a>
                     <button
                       onClick={() => handleCopyTicket(report.report_number)}
                       title="Copy Ticket ID"

@@ -1,3 +1,4 @@
+import { PhotoAdvice } from '@/shared/PhotoAdvice';
 import { useEffect, useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Camera } from 'lucide-react';
@@ -9,7 +10,8 @@ import { Input } from '@/shared/ui/Input';
 const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const maxPhotoBytes = 5 * 1024 * 1024;
 
-export function CleanupPhotoCard({ reportId, historicalPhoto, kind = 'cleanup', readOnly = false, onReadyChange }: {
+export function CleanupPhotoCard({ reportId, before, historicalPhoto, kind = 'cleanup', readOnly = false, onReadyChange }: {
+  before?: string | null;
   reportId: string;
   historicalPhoto?: string | null;
   kind?: 'cleanup' | 'review';
@@ -29,8 +31,15 @@ export function CleanupPhotoCard({ reportId, historicalPhoto, kind = 'cleanup', 
     queryFn: async ({ signal }) => (await apiClient<Blob | undefined>(endpoint, { signal })) ?? null,
   });
   const upload = useMutation({
-    mutationFn: (image: File) =>
-      apiClient<void>(endpoint, { method: 'PUT', headers: { 'Content-Type': image.type }, body: image }),
+    mutationFn: async (image: File) => {
+      let url = endpoint;
+      if (kind === 'cleanup') {
+        const {coords} = await new Promise<GeolocationPosition>((resolve,reject) =>
+          navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000}));
+        url += `?lat=${coords.latitude}&lng=${coords.longitude}&accuracy=${coords.accuracy}`;
+      }
+      return apiClient<void>(url, { method: 'PUT', headers: { 'Content-Type': image.type }, body: image });
+    },
     onSuccess: (_, image) => {
       queryClient.setQueryData(queryKey, image);
       setFile(null);
@@ -65,6 +74,7 @@ export function CleanupPhotoCard({ reportId, historicalPhoto, kind = 'cleanup', 
           {file ? 'Preview' : photo.data ? 'Uploaded by admin' : historicalPhoto ? 'Historical proof' : null}
         </span>
       </div>
+       {kind === 'cleanup' && source && <PhotoAdvice key={source} source={source} before={before} labels={['A clean site','Scattered litter or piled garbage','An unrelated scene']} />}
       {source ? (
         <img src={source} alt={kind === 'cleanup' ? 'Waste site after cleanup' : 'Evidence for the rejection review'} className="w-full h-44 object-cover" />
       ) : (
@@ -74,12 +84,13 @@ export function CleanupPhotoCard({ reportId, historicalPhoto, kind = 'cleanup', 
         </div>
       )}
       {!readOnly && <div className="p-3 space-y-2">
+        {kind === "cleanup" && <p className="text-xs">Saving checks your current GPS location within 50 m of the pin.</p>}
         <label htmlFor={fileInputId} className="block text-xs font-semibold">
           {photo.data || historicalPhoto ? `Replace ${label.toLowerCase()}` : `Choose a ${label.toLowerCase()}`}
         </label>
         <Input
           id={fileInputId}
-          type="file"
+          type="file" capture={kind === "cleanup" ? "environment" : undefined}
           accept={allowedTypes.join(',')}
           disabled={upload.isPending || photo.isPending}
           onChange={(event) => {

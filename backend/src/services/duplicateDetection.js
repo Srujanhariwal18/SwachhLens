@@ -15,7 +15,7 @@ export function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
     Math.cos(phi1) * Math.cos(phi2) * Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 
-  return Math.round(R * c);
+  return Math.ceil(R * c);
 }
 
 /**
@@ -63,7 +63,7 @@ export async function findNearbyActiveReports(clientOrParams, maybeParams) {
     FROM waste_reports
     WHERE deleted_at IS NULL
       AND status IN ('submitted', 'verified', 'assigned', 'in_progress')
-      AND created_at >= NOW() - ($1 || ' hours')::interval
+      AND ($1::integer IS NULL OR created_at >= NOW() - $1 * interval '1 hour')
       AND latitude BETWEEN $2 AND $3
       AND longitude BETWEEN $4 AND $5
   `;
@@ -90,4 +90,13 @@ export async function findNearbyActiveReports(clientOrParams, maybeParams) {
 
   duplicates.sort((a, b) => a.distance_meters - b.distance_meters);
   return duplicates;
+}
+
+export async function incidentMatches({latitude, longitude, category_id} = {}, client = defaultQuery) {
+  if (!Number.isFinite(latitude) || Math.abs(latitude)>90 ||
+      !Number.isFinite(longitude) || Math.abs(longitude)>180 ||
+      !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(category_id)) {
+    throw Object.assign(new Error('Invalid location or category.'), {statusCode:400});
+  }
+  return (await findNearbyActiveReports(client, {latitude, longitude, category_id, hours:null})).slice(0,3);
 }

@@ -352,7 +352,7 @@ export const ReportsExplorer: React.FC = () => {
                   </div>
                 </Card>
 
-                <CleanupPhotoCard
+                <CleanupPhotoCard before={selectedReport.photo_url}
                   key={selectedReport.id}
                   reportId={selectedReport.id}
                   historicalPhoto={selectedReport.proof_photo_url}

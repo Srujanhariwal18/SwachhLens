@@ -8,6 +8,7 @@ import { setPool } from '../src/config/database.js';
 test('Clerk signs in citizens and only links the verified, preconfigured admin', async t => {
   const origin = 'http://localhost:5173';
   process.env.CLERK_SECRET_KEY = 'sk_test_fixture';
+  process.env.CLERK_PUBLISHABLE_KEY = 'pk_test_fixture';
   process.env.CLERK_AUTHORIZED_PARTIES = origin;
   process.env.ADMIN_EMAIL = 'admin@example.test';
   const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -112,4 +113,14 @@ test('Clerk signs in citizens and only links the verified, preconfigured admin',
   const oldSession = await fetch(base + '/auth/me', { headers: { Authorization: `Bearer ${'a'.repeat(64)}` } });
   assert.equal(oldSession.status, 401);
   assert.equal((await fetch(base + '/auth/sign-in', { method: 'POST' })).status, 403);
+
+  process.env.CLERK_SECRET_KEY = '   ';
+  const missingSecret = await request('/auth/me');
+  assert.equal(missingSecret.status, 503);
+  assert.match((await missingSecret.json()).message, /CLERK_SECRET_KEY/);
+
+  process.env.CLERK_SECRET_KEY = 'sk_test_fixture';
+  process.env.CLERK_AUTHORIZED_PARTIES = '   ';
+  process.env.FRONTEND_ORIGINS = origin;
+  assert.equal((await request('/auth/me')).status, 200);
 });

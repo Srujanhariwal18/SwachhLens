@@ -26,6 +26,7 @@ export interface MapMarker {
   color?: string;
   status?: string;
   popupContent?: React.ReactNode | string;
+  onMove?: (position: {lat:number; lng:number}) => void;
   onClick?: () => void;
 }
 
@@ -91,7 +92,8 @@ export const MapView: React.FC<MapViewProps> = ({
     validMarkers.forEach((m) => {
 
       const icon = createCustomIcon(m.color || '#10B981');
-      const marker = L.marker([m.latitude, m.longitude], { icon });
+      const marker = L.marker([m.latitude, m.longitude], { icon, draggable: !!m.onMove });
+      if (m.onMove) marker.on('dragend', () => m.onMove?.(marker.getLatLng().wrap()));
 
       if (typeof m.popupContent === 'string') {
         const popup = document.createElement('div');

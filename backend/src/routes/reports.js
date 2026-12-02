@@ -36,6 +36,28 @@ router.use(requireAuth);
 router.get('/me', getCurrentProfile);
 router.patch('/me', updateProfile);
 router.get('/export/csv', requireRole('admin'), exportReportsCsv);
+import { incidentMatches } from '../services/duplicateDetection.js';
+import { withTransaction } from '../config/database.js';
+
+router.post('/:id/support', requireRole('citizen'), reportMutationLimiter, async (req, res, next) => {
+  try {
+    const joined = await withTransaction(async client => {
+      const matches = await incidentMatches(req.body, client);
+      if (!matches.some(row => row.id === req.params.id)) return false;
+      const { rows } = await client.query(`SELECT reporter_id FROM waste_reports
+        WHERE id=$1 AND deleted_at IS NULL AND status IN ('submitted','verified','assigned','in_progress') FOR UPDATE`, [req.params.id]);
+      if (!rows.length) return false;
+      if (rows[0].reporter_id !== req.user.id) {
+        await client.query('INSERT INTO report_support VALUES ($1,$2) ON CONFLICT DO NOTHING',
+          [req.params.id, req.user.id]);
+      }
+      return true;
+    });
+    if (!joined) return res.status(409).json({message:'Report no longer matches. Check nearby reports again.'});
+    res.sendStatus(204);
+  } catch (error) { next(error); }
+});
+
 router.post('/check-duplicate', reportMutationLimiter, checkDuplicateReport);
 router.get('/escalations', requireRole('admin'), getEscalatedReports);
 router.post('/', reportMutationLimiter, createReport);

@@ -18,7 +18,7 @@ export const ReportTriage: React.FC = () => {
 
   const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['admin-triage-reports'],
-    queryFn: () => getReports({ limit: 50 }),
+    queryFn: () => getReports({ limit: 50, status: 'submitted' }),
   });
   const reports = (data?.items || []).filter((report) => report.status === 'submitted');
 
@@ -51,7 +51,7 @@ export const ReportTriage: React.FC = () => {
             Report Triage
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Review submitted citizen reports to verify valid complaints or reject duplicates.
+            Highest scores first. Priority contributes up to 40 points, reporters up to 30 (10 reports), and waiting time up to 30 (7 days).
           </p>
         </div>
 
@@ -105,7 +105,7 @@ export const ReportTriage: React.FC = () => {
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs font-semibold text-foreground">
-                      {report.report_number}
+                      {report.report_number} {report.triage_score != null && ` · ${report.triage_score}/100`}
                     </span>
                     <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
                       {report.category_name || 'Solid Waste'}

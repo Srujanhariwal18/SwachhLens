@@ -1,4 +1,7 @@
+import { PhotoAdvice } from '@/shared/PhotoAdvice';
 import { mockMode } from '@/lib/mocks/mockMode';
+import { apiClient } from '@/lib/api/client';
+import { clerkEnabled } from '@/features/auth/clerkConfig';
 import React,{ useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -102,18 +105,22 @@ export const PublicReportWizard: React.FC = () => {
   };
 
   // Geolocation detector
+  const [locationNote,setLocationNote] = useState('');
+  const [pinSet,setPinSet] = useState(false);
   const detectLocation = () => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
+          setPinSet(true);
+          setLocationNote('GPS accuracy '+Math.ceil(pos.coords.accuracy)+' m.'+(pos.coords.accuracy>50?' Check the pin carefully.':''));
           setCoordinates({
             lat: Number(pos.coords.latitude.toFixed(6)),
             lng: Number(pos.coords.longitude.toFixed(6)),
           });
         },
         () => {
-          setCoordinates({ lat: 12.9352, lng: 77.6245 });
-        }
+          setLocationNote('GPS unavailable. Move the pin manually.');
+        }, {enableHighAccuracy:true,timeout:15000}
       );
     }
   };
@@ -140,6 +147,7 @@ export const PublicReportWizard: React.FC = () => {
 
   // Step 2 Validation
   const handleNextStep2 = () => {
+    if (!pinSet && !mockMode) {setLocationNote('Place the pin before continuing.');return;}
     setErrorMessage(null);
     if (!wardId && availableWards.length > 0) {
       setWardId(availableWards[0].id);
@@ -190,6 +198,11 @@ export const PublicReportWizard: React.FC = () => {
     }
   };
 
+  const nearbyBody = JSON.stringify({latitude:coordinates?.lat, longitude:coordinates?.lng, category_id:categoryId});
+  const nearby = useQuery({
+    queryKey:['nearby', nearbyBody], enabled:step === 3 && !mockMode, retry:false,
+    queryFn:()=>apiClient<{id:string; report_number:string; distance_meters:number; status:string}[]>('/public/nearby',{method:'POST',body:nearbyBody})
+  });
   const selectedCategory = availableCategories.find((c) => c.id === categoryId);
 
   const landmarkPresets = [
@@ -353,6 +366,7 @@ export const PublicReportWizard: React.FC = () => {
             </div>
 
             {/* Quick Sample Selector */}
+            {photoPreview && <PhotoAdvice key={photoPreview} source={photoPreview} labels={[...availableCategories.map(c=>c.name),'No visible waste']} />}
             {mockMode && !photoPreview && (
               <div className="pt-2 flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-muted-foreground text-[11px] font-medium">Quick Test Photos:</span>
@@ -472,7 +486,7 @@ export const PublicReportWizard: React.FC = () => {
             </Button>
           </div>
 
-          {/* Map Preview */}
+          <p role="status" className="text-sm">Drag the marker to the incident or use GPS. {locationNote}</p>
           <div className="rounded-2xl overflow-hidden border border-border shadow-xs">
             <MapView
               center={[coordinates.lat, coordinates.lng]}
@@ -480,6 +494,7 @@ export const PublicReportWizard: React.FC = () => {
               markers={[
                 {
                   id: 'current-incident',
+                  onMove: position => {setCoordinates(position);setPinSet(true);setLocationNote('Pin placed manually.');},
                   latitude: coordinates.lat,
                   longitude: coordinates.lng,
                   title: addressDescription || 'Selected Waste Incident Location',
@@ -491,7 +506,7 @@ export const PublicReportWizard: React.FC = () => {
             <div className="p-3 bg-secondary/60 text-[11px] text-muted-foreground font-mono flex flex-wrap items-center justify-between gap-2 border-t border-border/60">
               <span className="flex items-center gap-1.5">
                 <Compass className="w-3.5 h-3.5 text-primary" />
-                GPS: {coordinates.lat.toFixed(5)}° N, {coordinates.lng.toFixed(5)}° E
+                Pin {coordinates.lat.toFixed(5)}, {coordinates.lng.toFixed(5)}
               </span>
               <span className="text-emerald-600 dark:text-emerald-400 font-sans font-semibold inline-flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Satellite Coordinates Active
@@ -553,6 +568,21 @@ export const PublicReportWizard: React.FC = () => {
       )}
 
       {/* STEP 3: REVIEW & SUBMIT */}
+      {step === 3 && !mockMode && <Card className="p-5 space-y-3 mb-4" aria-live="polite">
+        <h2 className="font-bold">Nearby reports within 50 m</h2>
+        <p className="text-sm">{nearby.isPending ? 'Checking nearby reports...' : nearby.isError ? 'Nearby search unavailable.' : nearby.data?.length ? 'Same issue? Join with a citizen account. Only your support is added. For a separate issue, continue below.' : 'No matching active reports.'}</p>
+         {!!nearby.data?.length && clerkEnabled && <a className="underline text-sm" target="_blank" rel="noreferrer" href="/citizen/sign-in">Citizen sign-in</a>}
+        {nearby.data?.map(row => <div key={row.id} className="flex flex-wrap gap-3 items-center text-sm">
+          <a className="underline" target="_blank" rel="noreferrer" href={'/track/'+row.report_number}>{row.report_number}</a>
+          {row.distance_meters} m / {row.status.replace('_',' ')}
+          <Button onClick={async () => {
+            try {
+              await apiClient('/reports/'+row.id+'/support',{method:'POST',body:nearbyBody});
+              navigate('/track/'+row.report_number);
+            } catch(error) { setErrorMessage((error as Error).message); }
+          }}>Join report</Button>
+        </div>)}
+      </Card>}
       {step === 3 && (
         <Card className="p-6 sm:p-8 space-y-6 rounded-3xl border border-border/80 shadow-md">
           <div className="border-b border-border/60 pb-4">
@@ -719,7 +749,7 @@ export const PublicReportWizard: React.FC = () => {
                 variant="ghost"
                 size="sm"
                 onClick={() => {
-                  setSubmittedTicket(null);
+                  setSubmittedTicket(null);setPinSet(false);setLocationNote('');
                   setStep(1);
                   setPhotoPreview('');
                   setPhotoUrl('');

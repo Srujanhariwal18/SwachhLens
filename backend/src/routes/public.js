@@ -84,6 +84,15 @@ router.get('/stats', async (req, res, next) => {
  * POST /api/v1/public/reports
  * Public citizen waste report submission (Zero authentication required)
  */
+import { incidentMatches } from '../services/duplicateDetection.js';
+router.post('/nearby', publicTrackingLimiter, async (req, res, next) => {
+  try {
+    const matches = await incidentMatches(req.body);
+    res.json(matches.map(({id, report_number, distance_meters, status}) =>
+      ({id, report_number, distance_meters, status})));
+  } catch (error) { next(error); }
+});
+
 router.post('/reports', publicReportLimiter, async (req, res, next) => {
   try {
     const {

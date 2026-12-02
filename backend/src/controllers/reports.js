@@ -557,6 +557,9 @@ export async function getReports(req, res, next) {
         r.photo_url,
         r.status,
         r.priority,
+        round((CASE r.priority WHEN 'urgent' THEN 40 WHEN 'high' THEN 32 WHEN 'medium' THEN 24 ELSE 8 END
+          + least(10, 1 + (SELECT count(*) FROM report_support s WHERE s.report_id=r.id))*3
+          + least(7,greatest(0,extract(epoch FROM now()-r.created_at)/86400))*30/7)::numeric)::int AS triage_score,
         r.resolved_at,
         r.created_at,
         r.updated_at,
@@ -584,7 +587,7 @@ export async function getReports(req, res, next) {
       LEFT JOIN collection_vehicles v ON ca.vehicle_id = v.id
       LEFT JOIN collection_records rec ON rec.assignment_id = ca.id
       ${whereClause}
-      ORDER BY r.created_at DESC
+      ORDER BY ${status === 'submitted' ? 'triage_score DESC, r.created_at ASC' : 'r.created_at DESC'}, r.id
       LIMIT $${paramIdx++} OFFSET $${paramIdx++}
     `;
 
@@ -844,6 +847,9 @@ export async function updateReportStatus(req, res, next, { reReview = false } = 
       let updateParams;
 
       if (newStatus === 'resolved') {
+        const proof = await client.query(`SELECT 1 FROM report_cleanup_photos WHERE report_id=$1
+          AND purpose='cleanup' AND distance_m BETWEEN 0 AND 50`, [req.params.id]);
+        if (!proof.rows.length) throw Object.assign(new Error('Save an on-site cleanup photo before resolving.'), {statusCode:400});
         updateSql = `
           UPDATE waste_reports
           SET status = $1, resolved_at = NOW(), updated_at = NOW()
@@ -1177,6 +1183,7 @@ export async function reopenReport(req, res, next) {
         throw err;
       }
 
+      await client.query("UPDATE report_cleanup_photos SET distance_m=NULL WHERE report_id=$1 AND purpose='cleanup'", [id]);
       const updateResult = await client.query(
         `UPDATE waste_reports
          SET status = 'verified',

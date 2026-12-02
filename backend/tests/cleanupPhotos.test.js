@@ -22,6 +22,7 @@ before(async () => {
         const role = params[0] === hashToken(adminToken) ? 'admin' : 'citizen';
         return { rows: [{ id: adminId, email: role === 'admin' ? adminEmail : 'citizen@example.test', role, is_active: true }] };
       }
+      if (sql.includes('SELECT latitude,longitude')) return {rows:[{latitude:12,longitude:77}]};
       assert.equal(params[0], reportId);
       if (sql.includes('INSERT INTO report_cleanup_photos')) {
         assert.equal(params[3], adminId);
@@ -53,7 +54,9 @@ test('admin can save and retrieve a cleanup photo', async () => {
   const headers = { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'image/png' };
   assert.equal((await fetch(url, { headers })).status, 204);
   assert.equal((await fetch(url, { method: 'PUT', headers, body: 'invalid image' })).status, 415);
-  assert.equal((await fetch(url, { method: 'PUT', headers, body: image })).status, 204);
+  for (const [suffix, expected] of [['',400], ['?lat=13&lng=77&accuracy=5',400], ['?lat=12&lng=77&accuracy=5',204]]) {
+    assert.equal((await fetch(url+suffix, { method: 'PUT', headers, body: image })).status, expected);
+  }
   const response = await fetch(url, { headers });
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /^image\/png/);

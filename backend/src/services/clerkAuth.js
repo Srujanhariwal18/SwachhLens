@@ -2,7 +2,7 @@ import { query } from '../config/database.js';
 import { isConfiguredAdminEmail } from '../config/adminIdentity.js';
 
 export function clerkAuthEnabled() {
-  return Boolean(process.env.CLERK_SECRET_KEY || process.env.CLERK_PUBLISHABLE_KEY);
+  return Boolean(process.env.CLERK_SECRET_KEY?.trim() || process.env.CLERK_PUBLISHABLE_KEY?.trim());
 }
 
 function authError(statusCode, message) {
@@ -18,11 +18,16 @@ export function getVerifiedPrimaryEmail(account) {
 }
 
 export async function authenticateClerk(token, { allowProvisioning = false } = {}) {
-  const secretKey = process.env.CLERK_SECRET_KEY;
-  const authorizedParties = (process.env.CLERK_AUTHORIZED_PARTIES || process.env.FRONTEND_ORIGINS || '')
-    .split(',').map(origin => origin.trim().replace(/\/+$/, '')).filter(Boolean);
   if (!clerkAuthEnabled()) throw authError(401, 'Invalid session.');
-  if (!secretKey || !authorizedParties.length) throw authError(503, 'Clerk sign-in is not configured.');
+  const secretKey = process.env.CLERK_SECRET_KEY?.trim();
+  if (!secretKey || !/^sk_(test|live)_\S+$/.test(secretKey)) {
+    throw authError(503, 'Clerk sign-in requires a valid CLERK_SECRET_KEY on the backend.');
+  }
+  const authorizedParties = (process.env.CLERK_AUTHORIZED_PARTIES?.trim() || process.env.FRONTEND_ORIGINS || '')
+    .split(',').map(origin => origin.trim().replace(/\/+$/, '')).filter(Boolean);
+  if (!authorizedParties.length) {
+    throw authError(503, 'Clerk sign-in requires an allowed frontend origin on the backend.');
+  }
 
   const { createClerkClient, verifyToken } = await import('@clerk/backend');
   let claims;

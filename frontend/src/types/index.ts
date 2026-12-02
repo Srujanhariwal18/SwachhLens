@@ -82,6 +82,7 @@ export interface WasteReport {
   description: string;
   photo_url?: string;
   initial_photo_url?: string;
+  triage_score?: number;
   priority: 'low' | 'medium' | 'high' | 'urgent';
   status: ReportStatus;
   created_at: string;

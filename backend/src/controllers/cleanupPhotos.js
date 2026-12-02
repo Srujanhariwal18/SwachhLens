@@ -1,3 +1,4 @@
+import { calculateDistanceMeters } from '../services/duplicateDetection.js';
 import { query } from '../config/database.js';
 import { isValidUUID } from '../utils/validation.js';
 
@@ -37,15 +38,26 @@ export async function saveCleanupPhoto(req, res, next, purpose = 'cleanup') {
     if (!isExpectedImage(contentType, req.body)) {
       return res.status(415).json({ message: 'Choose a valid JPEG, PNG, or WebP image.' });
     }
+    let distance = null;
+    if (purpose === 'cleanup') {
+      const {lat, lng, accuracy} = req.query || {};
+      if (![lat,lng,accuracy].every(v => typeof v === 'string' && v.trim() && Number.isFinite(+v)) ||
+          Math.abs(+lat)>90 || Math.abs(+lng)>180 || +accuracy<0 || +accuracy>50)
+        return res.status(400).json({message:'Enable precise location within 50 m accuracy.'});
+      const { rows } = await query('SELECT latitude,longitude FROM waste_reports WHERE id=$1 AND deleted_at IS NULL',[req.params.id]);
+      if (!rows.length) return res.sendStatus(404);
+      distance = calculateDistanceMeters(+lat,+lng,parseFloat(rows[0].latitude),parseFloat(rows[0].longitude));
+      if (!(distance<=50)) return res.status(400).json({message:'Upload cleanup evidence within 50 m of the report pin.'});
+    }
     const result = await query(
-      `INSERT INTO report_cleanup_photos (report_id, content_type, image_data, uploaded_by, purpose)
-       SELECT id, $2, $3, $4, $5 FROM waste_reports
+      `INSERT INTO report_cleanup_photos (report_id, content_type, image_data, uploaded_by, purpose, distance_m)
+       SELECT id, $2, $3, $4, $5, $6 FROM waste_reports
        WHERE id = $1 AND deleted_at IS NULL AND ($5 = 'cleanup' OR status = 'rejected')
        FOR UPDATE
        ON CONFLICT (report_id, purpose) DO UPDATE SET
          content_type = EXCLUDED.content_type, image_data = EXCLUDED.image_data,
-         uploaded_by = EXCLUDED.uploaded_by, uploaded_at = NOW()`,
-      [req.params.id, contentType, req.body, req.user.id, purpose]
+         distance_m = EXCLUDED.distance_m, uploaded_by = EXCLUDED.uploaded_by, uploaded_at = NOW()`,
+      [req.params.id, contentType, req.body, req.user.id, purpose, distance]
     );
     if (!result.rowCount) {
       return purpose === 'cleanup'
