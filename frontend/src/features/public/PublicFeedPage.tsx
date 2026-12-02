@@ -16,7 +16,6 @@ import {
   ArrowRight,
   PlusCircle,
   MapPin,
-  Scale,
   RefreshCw,
   SlidersHorizontal,
 } from 'lucide-react';
@@ -234,11 +233,6 @@ export const PublicFeedPage: React.FC = () => {
                       {report.category_name}
                     </span>
 
-                    {report.proof_weight_kg && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
-                        <Scale className="w-3 h-3" /> {report.proof_weight_kg} kg
-                      </span>
-                    )}
                   </div>
                 </div>
               </div>

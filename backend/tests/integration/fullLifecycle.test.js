@@ -99,7 +99,6 @@ class InMemoryDatabase {
         vehicle_number: 'KA-01-EA-1001',
         registration_number: 'KA-01-EA-1001',
         vehicle_type: 'compactor',
-        capacity_kg: 5000,
         status: 'available',
         assigned_driver_id: sampleDriverId,
         is_active: true,
@@ -361,7 +360,6 @@ class InMemoryDatabase {
       const row = {
         id: recId,
         assignment_id: params[0],
-        weight_collected_kg: params[1],
         before_photo_url: params[2],
         after_photo_url: params[3],
         driver_notes: params[4] || null,

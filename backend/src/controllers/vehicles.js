@@ -260,7 +260,7 @@ export async function createVehicle(req, res, next) {
 
     res.status(201).json({
       status: 'success',
-      data: withoutLegacyField(result.rows[0]),
+      data: result.rows[0],
     });
   } catch (err) {
     if (err.code === '23505') {
@@ -346,7 +346,7 @@ export async function updateVehicle(req, res, next) {
     if (updates.length === 0) {
       return res.status(200).json({
         status: 'success',
-        data: withoutLegacyField(currentCheck.rows[0]),
+        data: currentCheck.rows[0],
       });
     }
 
@@ -363,7 +363,7 @@ export async function updateVehicle(req, res, next) {
 
     res.status(200).json({
       status: 'success',
-      data: withoutLegacyField(result.rows[0]),
+      data: result.rows[0],
     });
   } catch (err) {
     next(err);
@@ -460,7 +460,7 @@ export async function assignVehicleDriver(req, res, next) {
 
     res.status(200).json({
       status: 'success',
-      data: withoutLegacyField(result.rows[0]),
+      data: result.rows[0],
     });
   } catch (err) {
     if (err.code === '23505') {
@@ -644,7 +644,7 @@ export async function updateVehicleLocation(req, res, next) {
 
     res.status(200).json({
       status: 'success',
-      data: withoutLegacyField(updated),
+      data: updated,
     });
   } catch (err) {
     next(err);
@@ -804,10 +804,4 @@ export async function checkVehicleGeofence(req, res, next) {
   } catch (err) {
     next(err);
   }
-}
-
-function withoutLegacyField(row) {
-  const copy = {...row};
-  delete copy.capacity_kg;
-  return copy;
 }

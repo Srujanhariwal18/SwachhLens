@@ -111,7 +111,6 @@ async function run() {
       categoryName: 'Dry / Recyclable Waste',
       assignmentId: null,
       driverName: 'Dev Driver Ravi',
-      collectedWeight: '72.0 kg',
       finalStatus: null,
     };
 
@@ -256,15 +255,6 @@ async function run() {
     await clickByText('button', 'Submit Collection Proof');
     await new Promise((r) => setTimeout(r, 1000));
 
-    // Fill in collected weight
-    const weightInput = await page.$('input[type="number"]');
-    if (weightInput) {
-      await weightInput.click();
-      await page.keyboard.down('Control');
-      await page.keyboard.press('A');
-      await page.keyboard.up('Control');
-      await weightInput.type('72');
-    }
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '16_driver_proof_modal.png') });
 
     log('Submitting proof...');

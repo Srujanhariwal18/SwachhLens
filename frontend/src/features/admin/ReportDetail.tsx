@@ -250,14 +250,13 @@ export const ReportDetail: React.FC = () => {
                   <span className="flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5" /> Driver Cleanup Proof
                   </span>
-                  <span className="font-mono">{report.proof_weight_kg || 0} kg collected</span>
                 </div>
                 <img
                   src={report.proof_photo_url}
                   alt="Driver proof evidence"
                   className="w-full h-56 object-cover"
                   onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).src = generateProofPhotoSvg(report.report_number || 'CLEANUP', `${report.proof_weight_kg || 0} kg collected`);
+                    (e.currentTarget as HTMLImageElement).src = generateProofPhotoSvg(report.report_number || 'CLEANUP', 'Cleanup evidence');
                   }}
                 />
                 <div className="p-3 text-xs text-muted-foreground">
@@ -269,7 +268,7 @@ export const ReportDetail: React.FC = () => {
                 <Truck className="w-8 h-8 text-muted-foreground mb-2" />
                 <h4 className="text-sm font-semibold text-foreground">Awaiting Cleanup Proof</h4>
                 <p className="text-xs text-muted-foreground mt-1 max-w-xs">
-                  Once the driver cleans the area, photographic evidence and collected waste weight will appear here.
+                  Once the driver cleans the area, photographic evidence will appear here.
                 </p>
               </Card>
             )}

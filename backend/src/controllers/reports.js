@@ -568,7 +568,6 @@ export async function getReports(req, res, next) {
         coalesce((SELECT full_name FROM profiles WHERE id=r.worker_id),dp.full_name) AS driver_name,
         v.vehicle_number AS vehicle_registration,
         rec.after_photo_url AS proof_photo_url,
-        rec.weight_collected_kg AS proof_weight_kg,
         rec.driver_notes AS proof_notes,
         (SELECT h.reason FROM report_status_history h
           WHERE h.report_id = r.id AND h.new_status = 'rejected'
@@ -669,8 +668,6 @@ export async function getReportById(req, res, next) {
         dp.full_name AS driver_name,
         v.vehicle_number AS vehicle_registration,
         rec.after_photo_url AS proof_photo_url,
-        rec.weight_collected_kg AS proof_weight_kg,
-        rec.weight_collected_kg,
         rec.driver_notes AS proof_notes,
         (
           SELECT reason 

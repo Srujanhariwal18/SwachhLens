@@ -225,7 +225,6 @@ describe('Ward Cleanliness Scoring & Automated Performance Insights', () => {
             rows: [
               {
                 total_collections: 40,
-                total_weight_kg: '15400.50',
               },
             ],
           };
@@ -253,7 +252,6 @@ describe('Ward Cleanliness Scoring & Automated Performance Insights', () => {
     assert.equal(body.data.total_resolved_reports, 45);
     assert.equal(body.data.average_resolution_hours, 4.25);
     assert.equal(body.data.escalation_rate_percent, 10);
-    assert.equal(body.data.total_weight_collected_kg, 15400.5);
     assert.equal(body.data.average_satisfaction_rating, 4.65);
   });
 });

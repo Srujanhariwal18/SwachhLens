@@ -278,7 +278,6 @@ router.get('/reports/track/:identifier', publicTrackingLimiter, async (req, res,
         dp.full_name AS driver_name,
         v.vehicle_number AS vehicle_registration,
         rec.after_photo_url AS proof_photo_url,
-        rec.weight_collected_kg AS proof_weight_kg,
         rec.driver_notes AS proof_notes,
         (
           SELECT reason 
@@ -372,7 +371,6 @@ router.get('/reports/track/:identifier', publicTrackingLimiter, async (req, res,
         ...report,
         latitude: parseFloat(report.latitude),
         longitude: parseFloat(report.longitude),
-        proof_weight_kg: report.proof_weight_kg ? parseFloat(report.proof_weight_kg) : null,
         history,
         notifications,
       },
@@ -468,8 +466,7 @@ router.get('/reports', async (req, res, next) => {
         r.created_at,
         r.resolved_at,
         dp.full_name AS driver_name,
-        rec.after_photo_url AS proof_photo_url,
-        rec.weight_collected_kg AS proof_weight_kg
+        rec.after_photo_url AS proof_photo_url
       FROM waste_reports r
       LEFT JOIN wards w ON r.ward_id = w.id
       LEFT JOIN waste_categories c ON r.category_id = c.id
@@ -492,7 +489,6 @@ router.get('/reports', async (req, res, next) => {
       ...r,
       latitude: parseFloat(r.latitude),
       longitude: parseFloat(r.longitude),
-      proof_weight_kg: r.proof_weight_kg ? parseFloat(r.proof_weight_kg) : null,
     }));
 
     res.status(200).json({

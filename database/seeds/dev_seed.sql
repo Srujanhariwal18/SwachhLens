@@ -51,18 +51,16 @@ SET full_name = EXCLUDED.full_name,
     ward_id = COALESCE(EXCLUDED.ward_id, profiles.ward_id);
 
 -- ─── COLLECTION VEHICLES ────────────────────────────────────────────────────
-INSERT INTO collection_vehicles (vehicle_number, vehicle_type, capacity_kg, ward_id, assigned_driver_id, status)
+INSERT INTO collection_vehicles (vehicle_number, vehicle_type, ward_id, assigned_driver_id, status)
 VALUES
   ('KA-01-E-1001',
    'compactor',
-   3000.00,
    (SELECT id FROM wards WHERE ward_number = 101),
    NULL,
    'available'),
 
   ('KA-01-E-2002',
    'electric_cart',
-   800.00,
    (SELECT id FROM wards WHERE ward_number = 102),
    NULL,
    'available')

@@ -403,7 +403,6 @@ export const handlers = [
       'Longitude',
       'Reported At',
       'Driver',
-      'Weight (kg)',
     ];
 
     const rows = reports.map((r) => [
@@ -417,7 +416,6 @@ export const handlers = [
       r.longitude,
       `"${r.created_at}"`,
       `"${r.driver_name || 'Unassigned'}"`,
-      r.proof_weight_kg || 0,
     ]);
 
     const csvContent = [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');

@@ -535,7 +535,6 @@ export const PublicTracker: React.FC = () => {
                       <span className="flex items-center gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5" /> Driver Cleanup Proof
                       </span>
-                      <span className="font-mono">{report.proof_weight_kg || '0'} kg collected</span>
                     </div>
                     <img
                       src={report.proof_photo_url}

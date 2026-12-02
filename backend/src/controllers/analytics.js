@@ -64,8 +64,7 @@ export async function getOverviewAnalytics(req, res, next) {
     let collectionSql = `
       SELECT
         cr.verification_status,
-        COUNT(cr.id)::int AS count,
-        COALESCE(SUM(cr.weight_collected_kg), 0)::numeric(10,2) AS weight
+        COUNT(cr.id)::int AS count
       FROM collection_records cr
       JOIN collection_assignments ca ON cr.assignment_id = ca.id
       LEFT JOIN waste_reports wr ON ca.report_id = wr.id
@@ -80,12 +79,10 @@ export async function getOverviewAnalytics(req, res, next) {
     let approvedRecords = 0;
     let rejectedRecords = 0;
     let pendingRecords = 0;
-    let totalWeight = 0;
 
     for (const row of collectionResult.rows) {
       const c = row.count;
       totalRecords += c;
-      totalWeight += parseFloat(row.weight || 0);
 
       if (row.verification_status === 'approved') approvedRecords = c;
       if (row.verification_status === 'rejected') rejectedRecords = c;
@@ -124,7 +121,6 @@ export async function getOverviewAnalytics(req, res, next) {
           approved_records: approvedRecords,
           rejected_records: rejectedRecords,
           pending_records: pendingRecords,
-          total_weight_kg: Number(totalWeight.toFixed(2)),
         },
         ward_breakdown: wardResult.rows,
         active_personnel: personnel,
@@ -329,11 +325,10 @@ export async function getPerformanceInsights(req, res, next) {
     const escalated = repStats.escalated_count || 0;
     const escalationRate = total > 0 ? Number(((escalated / total) * 100).toFixed(1)) : 0;
 
-    // 2. Collection weight and verified tasks stats
+    // 2. Verified task counts
     let collSql = `
       SELECT
-        COUNT(cr.id)::int AS total_collections,
-        COALESCE(SUM(cr.weight_collected_kg), 0)::numeric(10,2) AS total_weight_kg
+        COUNT(cr.id)::int AS total_collections
       FROM collection_records cr
       JOIN collection_assignments ca ON cr.assignment_id = ca.id
       LEFT JOIN waste_reports wr ON ca.report_id = wr.id
@@ -363,7 +358,6 @@ export async function getPerformanceInsights(req, res, next) {
         escalation_rate_percent: escalationRate,
         reopened_reports_count: repStats.total_reopened || 0,
         total_collections_approved: collStats.total_collections || 0,
-        total_weight_collected_kg: parseFloat(collStats.total_weight_kg) || 0,
         average_satisfaction_rating: avgSatisfaction,
       },
     });

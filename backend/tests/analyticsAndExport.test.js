@@ -58,8 +58,8 @@ describe('Dashboard Analytics & Hotspots API', () => {
         if (text.includes('cr.verification_status') && text.includes('FROM collection_records cr')) {
           return {
             rows: [
-              { verification_status: 'approved', count: 25, weight: '1250.00' },
-              { verification_status: 'pending', count: 3, weight: '150.00' },
+              { verification_status: 'approved', count: 25 },
+              { verification_status: 'pending', count: 3 },
             ],
           };
         }
@@ -95,7 +95,6 @@ describe('Dashboard Analytics & Hotspots API', () => {
     assert.equal(body.data.reports_summary.total, 50);
     assert.equal(body.data.reports_summary.resolved, 27);
     assert.equal(body.data.reports_summary.resolution_rate_percent, 54.0);
-    assert.equal(body.data.collections_summary.total_weight_kg, 1400.0);
     assert.equal(body.data.active_personnel.active_drivers, 6);
   });
 

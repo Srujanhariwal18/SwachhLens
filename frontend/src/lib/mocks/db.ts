@@ -294,16 +294,12 @@ export const MockDB = {
     const resolved = db.reports.filter((r) => r.status === 'resolved').length;
     const inProgress = db.reports.filter((r) => r.status === 'in_progress' || r.status === 'assigned').length;
     const activeWards = db.wards.length;
-    const totalCollected = db.collectionRecords
-      .filter((rec) => rec.verification_status === 'approved')
-      .reduce((acc, rec) => acc + (rec.collected_weight_kg || 0), 1420);
 
     return {
       resolved_reports_count: resolved,
       in_progress_count: inProgress,
       active_wards_count: activeWards,
       clean_rate_percent: 94.2,
-      total_waste_collected_kg: totalCollected,
     };
   },
 };

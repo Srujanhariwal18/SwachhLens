@@ -99,8 +99,6 @@ export interface WasteReport {
   vehicle_registration?: string | null;
   after_photo_url?: string | null;
   proof_photo_url?: string | null;
-  weight_collected_kg?: number | null;
-  proof_weight_kg?: number | null;
   proof_notes?: string | null;
 }
 
@@ -161,8 +159,6 @@ export interface CollectionAssignment {
   photo_url?: string;
   before_photo_url?: string | null;
   after_photo_url?: string | null;
-  collected_weight_kg?: number | null;
-  weight_collected_kg?: number | null;
   driver_notes?: string | null;
   supervisor_notes?: string | null;
   verification_status?: string | null;
@@ -194,8 +190,6 @@ export interface CollectionRecord {
   ward_id?: string;
   ward_name?: string;
   assignment_code?: string;
-  weight_collected_kg?: number | null;
-  collected_weight_kg?: number | null;
   before_photo_url?: string | null;
   after_photo_url: string;
   driver_notes?: string | null;
@@ -276,7 +270,6 @@ export interface OverviewAnalytics {
     approved_records: number;
     rejected_records: number;
     pending_records: number;
-    total_weight_kg: number;
   };
   active_personnel: {
     active_drivers: number;
@@ -328,7 +321,6 @@ export interface PublicStats {
   city_coverage_percentage?: number;
   active_patrol_vehicles?: number;
   total_waste_cleared_tons?: number;
-  total_waste_collected_kg?: number;
   active_cleanups_today?: number;
   active_wards_count?: number;
   in_progress_count?: number;
