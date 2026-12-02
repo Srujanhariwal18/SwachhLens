@@ -87,3 +87,6 @@ gsd/
 ehthumbs.db
 Thumbs.db
 desktop.ini
+
+# Local database recovery exports
+database/backups/
