@@ -5,6 +5,7 @@ import { ArrowRight, ArrowUpRight, Camera, CircleCheck, MapPin, MapPinned, Newsp
 import { getPublicReportsFeed } from '@/lib/api';
 import { formatDate } from '@/lib/utils';
 import './landing.css';
+import { CityStory, FeatureJourney } from './CityStory';
 
 const MapView = lazy(() => import('@/shared/components/MapView').then(module => ({ default: module.MapView })));
 
@@ -43,14 +44,16 @@ export function LandingPage() {
     <section className="city-hero">
       <div className="city-intro">
         <p className="city-location"><MapPin size={15}/> {t('Bengaluru, Karnataka', 'ಬೆಂಗಳೂರು, ಕರ್ನಾಟಕ')}</p>
-        <h1>{t('Cleaner streets.', 'ಸ್ವಚ್ಛ ಬೀದಿಗಳು.')}<br/><em>{t('Start here.', 'ಇಲ್ಲಿಂದ ಆರಂಭಿಸಿ.')}</em></h1>
+        <h1>{t('Your street.', 'ಸ್ವಚ್ಛ ಬೀದಿಗಳು.')}<br/><em>{t('Our responsibility.', 'ಇಲ್ಲಿಂದ ಆರಂಭಿಸಿ.')}</em></h1>
         <p className="city-summary">{t('Spot waste on your street? Tell the city where it is and follow the cleanup. You can report without an account.', 'ನಿಮ್ಮ ಬೀದಿಯಲ್ಲಿ ತ್ಯಾಜ್ಯ ಕಂಡರೆ ಸ್ಥಳವನ್ನು ತಿಳಿಸಿ ಮತ್ತು ಸ್ವಚ್ಛತೆಯ ಪ್ರಗತಿಯನ್ನು ಗಮನಿಸಿ. ಖಾತೆ ಅಗತ್ಯವಿಲ್ಲ.')}</p>
         <div className="city-actions">
           <Link to="/report" className="city-cta"><Camera size={18}/>{t('Report an issue', 'ಸಮಸ್ಯೆ ವರದಿ ಮಾಡಿ')}</Link>
           <Link to="/track" className="city-ghost"><Search size={16}/>{t('Track a report', 'ವರದಿಯನ್ನು ಟ್ರ್ಯಾಕ್ ಮಾಡಿ')}</Link>
         </div>
       </div>
+      <CityStory />
     </section>
+    <FeatureJourney kn={kn} />
 
     <section className="city-section" aria-labelledby="services">
       <div className="city-heading"><h2 id="services">{t('City services', 'ನಗರ ಸೇವೆಗಳು')}</h2>
