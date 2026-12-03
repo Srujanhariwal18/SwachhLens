@@ -1,3 +1,4 @@
+import { WardDirectory } from '@/features/public/WardDirectory';
 import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AppShell } from '@/shared/layout/AppShell';
@@ -80,7 +81,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/bins" element={<SmartBinsPage />} />
           <Route path="/categories" element={<CategoriesPublicPage />} />
           <Route path="/how-it-works" element={<HowItWorksPage />} />
-          <Route path="/wards" element={<Navigate to="/feed" replace />} />
+          <Route path="/wards" element={<WardDirectory />} />
 
           {/* Auth Routes */}
           <Route path="/sign-in" element={clerkEnabled ? <ClerkAuthPage mode="admin" /> : <SignInPage />} />
@@ -113,7 +114,7 @@ export const AppRoutes: React.FC = () => {
               </RouteGuard>
             }
           />
-          <Route path="/admin/wards" element={<Navigate to="/admin" replace />} />
+          <Route path="/admin/wards" element={<Navigate to="/wards" replace />} />
           <Route
             path="/admin/reports"
             element={

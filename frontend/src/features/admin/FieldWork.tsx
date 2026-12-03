@@ -98,10 +98,28 @@ export function WorkerTasks() {
       <a className="underline font-bold" href={'/track/'+t.report_number}>{t.report_number}</a>
       <p>{t.address_description}</p>
       <a className="underline" target="_blank" rel="noreferrer" href={'https://www.google.com/maps/dir/?api=1&destination='+t.latitude+','+t.longitude}>Directions to pin</a>
+      <WorkerAttendance id={t.id}/>
       <p>{t.proof_version?'Awaiting officer approval':t.worker_note}</p>
       {t.status==='assigned' ? <Button disabled={action.isPending} onClick={()=>action.mutate({path:t.id+'/start'})}>Start cleanup</Button>
        : !t.proof_version && <CleanupPhotoCard worker reportId={t.id} before={t.photo_url}/>}
     </article>)}
     </div>
   </section>;
+}
+
+function WorkerAttendance({id}:{id:string}) {
+ const action=useMutation({mutationFn:async()=>{
+   const position=await new Promise<GeolocationPosition>((resolve,reject)=>{
+     if(!navigator.geolocation)return reject(new Error('GPS is unavailable on this device.'));
+     navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+   });
+   const {latitude,longitude,accuracy}=position.coords;
+   return apiClient<{checked_in_at:string;distance_m:number}>(base+id+'/check-in',{
+     method:'POST',body:JSON.stringify({latitude,longitude,accuracy})});
+ }});
+ return <div className="space-y-2">
+   <Button variant="outline" disabled={action.isPending} onClick={()=>action.mutate()}>{action.isPending?'Getting precise GPS...':'Check in at incident'}</Button>
+   <p role="status">{action.data && 'Attendance saved · '+action.data.distance_m+' m from incident'}</p>
+   <p role="alert">{action.error?.message}</p>
+ </div>;
 }

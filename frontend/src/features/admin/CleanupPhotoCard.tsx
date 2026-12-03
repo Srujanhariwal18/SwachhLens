@@ -1,3 +1,4 @@
+import { LiveCamera } from '@/shared/LiveCamera';
 import { PhotoAdvice } from '@/shared/PhotoAdvice';
 import { useEffect, useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -89,6 +90,7 @@ export function CleanupPhotoCard({ reportId, worker, version, onViewed, before, 
       )}
       {!readOnly && <div className="p-3 space-y-2">
         {kind === "cleanup" && <p className="text-xs">Saving submits for officer approval and checks your current GPS location within 50 m of the pin.</p>}
+        {worker ? <LiveCamera disabled={upload.isPending} onCapture={image=>{upload.reset();setValidationError('');setFile(image);}}/> : <>
         <label htmlFor={fileInputId} className="block text-xs font-semibold">
           {photo.data || historicalPhoto ? `Replace ${label.toLowerCase()}` : `Choose a ${label.toLowerCase()}`}
         </label>
@@ -111,6 +113,7 @@ export function CleanupPhotoCard({ reportId, worker, version, onViewed, before, 
             setFile(selected);
           }}
         />
+        </>}
         <p className="text-xs text-muted-foreground">{file?.name ?? 'JPEG, PNG, or WebP · Up to 5 MB'}</p>
         {error && <p role="alert" className="text-xs text-rose-600">{error}</p>}
         {upload.isSuccess && <p role="status" className="text-xs text-emerald-700 dark:text-emerald-400">Photo saved.</p>}

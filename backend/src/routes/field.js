@@ -1,3 +1,4 @@
+import { calculateDistanceMeters } from '../services/duplicateDetection.js';
 import { Router } from 'express';
 import { requireRole } from '../middlewares/auth.js';
 import { query, withTransaction } from '../config/database.js';
@@ -37,6 +38,20 @@ router.get('/mine', resident, run(async ({user}) => {
   return {enabled:true,tasks:rows};
 }));
 
+router.post('/:id/check-in', resident, run(({params,user,body}) => withTransaction(async db=>{
+  const {latitude,longitude,accuracy}=body || {};
+  check([latitude,longitude,accuracy].every(Number.isFinite) && Math.abs(latitude)<=90 &&
+    Math.abs(longitude)<=180 && accuracy>=0 && accuracy<=50,'Precise GPS within 50 m accuracy is required.',400);
+  const {rows:[task]}=await db.query(`SELECT latitude,longitude FROM waste_reports
+    WHERE id=$1 AND worker_id=$2 AND deleted_at IS NULL AND status IN ('assigned','in_progress')
+    AND EXISTS(SELECT 1 FROM profiles WHERE id=$2 AND field_worker AND is_active) FOR UPDATE`,[params.id,user.id]);
+  check(task,'No active assignment.',403);
+  const distance=calculateDistanceMeters(latitude,longitude,+task.latitude,+task.longitude);
+  check(distance<=50,'Check in within 50 m of the incident.',400);
+  const {rows:[entry]}=await db.query(`INSERT INTO worker_attendance(report_id,worker_id,latitude,longitude,accuracy,distance_m)
+    VALUES($1,$2,$3,$4,$5,$6) RETURNING checked_in_at,distance_m`,[params.id,user.id,latitude,longitude,accuracy,distance]);
+  return entry;
+})));
 router.get('/:id', officer, run(async ({params}) => {
   const {rows} = await query(`SELECT r.worker_id,r.status,r.worker_note,r.proof_version,p.full_name,
     c.distance_m FROM waste_reports r LEFT JOIN profiles p ON p.id=r.worker_id
