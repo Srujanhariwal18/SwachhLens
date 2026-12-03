@@ -37,6 +37,7 @@ interface MapViewProps {
   className?: string;
   interactive?: boolean;
   fitMarkers?: boolean;
+  onLocationSelect?: (position: { lat: number; lng: number }) => void;
 }
 
 export const MapView: React.FC<MapViewProps> = ({
@@ -46,10 +47,13 @@ export const MapView: React.FC<MapViewProps> = ({
   className = 'h-64 md:h-80 w-full rounded-xl',
   interactive = true,
   fitMarkers = false,
+  onLocationSelect,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const locationSelectRef = useRef(onLocationSelect);
+  locationSelectRef.current = onLocationSelect;
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -68,6 +72,9 @@ export const MapView: React.FC<MapViewProps> = ({
 
       markersLayerRef.current = L.layerGroup().addTo(map);
       mapRef.current = map;
+      map.on('click', (event: L.LeafletMouseEvent) => {
+        if (interactive) locationSelectRef.current?.(event.latlng.wrap());
+      });
     } else {
       mapRef.current.setView(center, zoom);
     }
@@ -126,7 +133,7 @@ export const MapView: React.FC<MapViewProps> = ({
   }, [fitMarkers, markers, zoom]);
 
   return (
-    <div className={`relative overflow-hidden border border-border ${className}`}>
+    <div className={`relative isolate overflow-hidden border border-border ${className}`}>
       <div ref={containerRef} className="h-full w-full" />
     </div>
   );

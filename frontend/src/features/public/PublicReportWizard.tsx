@@ -107,7 +107,17 @@ export const PublicReportWizard: React.FC = () => {
   // Geolocation detector
   const [locationNote,setLocationNote] = useState('');
   const [pinSet,setPinSet] = useState(false);
+  const selectLocation = (position: {lat:number; lng:number}) => {
+    setCoordinates(position);
+    setPinSet(true);
+    setErrorMessage(null);
+    setLocationNote('Location confirmed. Add the address below and continue.');
+  };
   const detectLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationNote('GPS is unavailable. Tap the map or enter coordinates below.');
+      return;
+    }
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
@@ -147,13 +157,17 @@ export const PublicReportWizard: React.FC = () => {
 
   // Step 2 Validation
   const handleNextStep2 = () => {
-    if (!pinSet && !mockMode) {setLocationNote('Place the pin before continuing.');return;}
+    if (!pinSet && !mockMode) {
+      setErrorMessage('Tap the map to place the pin, use GPS, or confirm the displayed pin below the map.');
+      return;
+    }
     setErrorMessage(null);
     if (!wardId && availableWards.length > 0) {
       setWardId(availableWards[0].id);
     }
     if (!addressDescription.trim()) {
-      setAddressDescription('Koramangala 80ft Road Junction, near Metro Pillar');
+      setErrorMessage('Enter a street address or nearby landmark.');
+      return;
     }
     setStep(3);
   };
@@ -449,6 +463,7 @@ export const PublicReportWizard: React.FC = () => {
             </div>
           </div>
 
+          {errorMessage && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{errorMessage}</p>}
           {/* Action Row */}
           <div className="pt-4 border-t border-border/60 flex justify-end">
             <Button
@@ -486,15 +501,16 @@ export const PublicReportWizard: React.FC = () => {
             </Button>
           </div>
 
-          <p role="status" className="text-sm">Drag the marker to the incident or use GPS. {locationNote}</p>
+          <p role="status" className="text-sm">Tap anywhere on the map to place the pin, drag it to adjust, or use GPS. {locationNote}</p>
           <div className="rounded-2xl overflow-hidden border border-border shadow-xs">
             <MapView
               center={[coordinates.lat, coordinates.lng]}
+              onLocationSelect={selectLocation}
               zoom={15}
               markers={[
                 {
                   id: 'current-incident',
-                  onMove: position => {setCoordinates(position);setPinSet(true);setLocationNote('Pin placed manually.');},
+                  onMove: selectLocation,
                   latitude: coordinates.lat,
                   longitude: coordinates.lng,
                   title: addressDescription || 'Selected Waste Incident Location',
@@ -509,9 +525,34 @@ export const PublicReportWizard: React.FC = () => {
                 Pin {coordinates.lat.toFixed(5)}, {coordinates.lng.toFixed(5)}
               </span>
               <span className="text-emerald-600 dark:text-emerald-400 font-sans font-semibold inline-flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Satellite Coordinates Active
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> {pinSet ? 'Location confirmed' : 'Choose incident location'}
               </span>
             </div>
+          </div>
+
+          <div className="space-y-3">
+            <Button type="button" variant="outline" onClick={() => selectLocation(coordinates)}>
+              Use this pin as the incident location
+            </Button>
+            <p className="text-xs text-muted-foreground">The address describes the pin. Typing an address alone does not move it.</p>
+            <details className="text-sm">
+              <summary className="cursor-pointer font-medium">Enter coordinates manually</summary>
+              <div className="grid grid-cols-2 gap-3 mt-3">
+                {(['lat', 'lng'] as const).map(axis => <label key={axis} className="space-y-1">
+                  <span>{axis === 'lat' ? 'Latitude' : 'Longitude'}</span>
+                  <Input type="number" step="any" min={axis === 'lat' ? -90 : -180} max={axis === 'lat' ? 90 : 180}
+                    value={coordinates[axis]} onChange={event => {
+                      const value = event.target.valueAsNumber;
+                      if (!Number.isFinite(value) || Math.abs(value) > (axis === 'lat' ? 90 : 180)) {
+                        setPinSet(false);
+                        setLocationNote('Enter valid coordinates, then confirm the pin.');
+                        return;
+                      }
+                      selectLocation({...coordinates, [axis]:value});
+                    }}/>
+                </label>)}
+              </div>
+            </details>
           </div>
 
           {/* Landmark Address */}
@@ -546,6 +587,7 @@ export const PublicReportWizard: React.FC = () => {
             </div>
           </div>
 
+          {errorMessage && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{errorMessage}</p>}
           {/* Action Row */}
           <div className="pt-4 border-t border-border/60 flex items-center justify-between">
             <Button 
@@ -666,6 +708,7 @@ export const PublicReportWizard: React.FC = () => {
             </div>
           </div>
 
+          {errorMessage && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{errorMessage}</p>}
           {/* Action Row */}
           <div className="pt-4 border-t border-border/60 flex items-center justify-between">
             <Button 
