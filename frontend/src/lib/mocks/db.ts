@@ -1,5 +1,4 @@
 import {
-  Ward,
   WasteCategory,
   WasteReport,
   CollectionRecord,
@@ -9,7 +8,6 @@ import {
   PublishedReportReview,
 } from '@/types';
 import {
-  SEED_WARDS,
   SEED_CATEGORIES,
   SEED_REPORTS,
   SEED_COLLECTION_RECORDS,
@@ -20,7 +18,6 @@ import { generateWastePhotoSvg } from '@/lib/placeholders';
 const STORAGE_KEY = 'pwm_v2_mock_db';
 
 interface MockDatabaseState {
-  wards: Ward[];
   categories: WasteCategory[];
   reports: (WasteReport & { admin_review?: PublishedReportReview })[];
   collectionRecords: CollectionRecord[];
@@ -42,7 +39,6 @@ function loadDatabase(): MockDatabaseState {
   }
 
   return {
-    wards: [...SEED_WARDS],
     categories: [...SEED_CATEGORIES],
     reports: [...SEED_REPORTS],
     collectionRecords: [...SEED_COLLECTION_RECORDS],
@@ -70,21 +66,17 @@ export function resetDb() {
 // -------------------------------------------------------------
 
 export const MockDB = {
-  getWards: () => [...db.wards],
-  getWardById: (id: string) => db.wards.find((w) => w.id === id) || null,
 
   getCategories: () => [...db.categories],
   getCategoryById: (id: string) => db.categories.find((c) => c.id === id) || null,
 
   // 1. Report queries
-  getReports: (filters?: { status?: string; ward_id?: string; reporter_id?: string }) => {
+  getReports: (filters?: { status?: string; reporter_id?: string }) => {
     let list = [...db.reports];
     if (filters?.status) {
       list = list.filter((r) => r.status === filters.status);
     }
-    if (filters?.ward_id) {
-      list = list.filter((r) => r.ward_id === filters.ward_id);
-    }
+
     if (filters?.reporter_id) {
       list = list.filter((r) => r.reporter_id === filters.reporter_id);
     }
@@ -95,7 +87,6 @@ export const MockDB = {
 
   // Create report (Citizen)
   createReport: (data: {
-    ward_id: string;
     category_id: string;
     latitude: number;
     longitude: number;
@@ -106,16 +97,12 @@ export const MockDB = {
     reporter_id: string;
     reporter_name: string;
   }): WasteReport => {
-    const ward = db.wards.find((w) => w.id === data.ward_id);
     const category = db.categories.find((c) => c.id === data.category_id);
     const reportNum = `REP-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     const newReport: WasteReport = {
       id: `rep-${Date.now()}`,
       report_number: reportNum,
-      ward_id: data.ward_id,
-      ward_name: ward?.name || 'Assigned Ward',
-      ward_number: ward?.ward_number || 100,
       category_id: data.category_id,
       category_name: category?.name || 'General Refuse',
       category_color: category?.color_code || '#6B7280',
@@ -189,9 +176,6 @@ export const MockDB = {
       name: user.name,
       email: user.email,
       role: user.role,
-      ward_id: user.ward_id,
-      ward_name: user.ward_name,
-      assigned_ward_ids: user.assigned_ward_ids,
       vehicle_registration: user.vehicle_registration,
       is_active: user.is_active,
     };
@@ -212,9 +196,6 @@ export const MockDB = {
       name: user.name,
       email: user.email,
       role: user.role,
-      ward_id: user.ward_id,
-      ward_name: user.ward_name,
-      assigned_ward_ids: user.assigned_ward_ids,
       vehicle_registration: user.vehicle_registration,
       is_active: user.is_active,
     };
@@ -224,7 +205,6 @@ export const MockDB = {
     name: string;
     email: string;
     password: string;
-    ward_id?: string | null;
   }): { token: string; user: UserProfile } => {
     const cleanEmail = (data.email || '').trim().toLowerCase();
     const existing = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
@@ -232,7 +212,6 @@ export const MockDB = {
       throw new Error('An account with this email address already exists. Please sign in.');
     }
 
-    const ward = data.ward_id ? db.wards.find((w) => w.id === data.ward_id) : null;
     const newId = `cit-${Date.now()}`;
 
     const newCitizen: SeedAuthUser = {
@@ -240,8 +219,6 @@ export const MockDB = {
       name: data.name,
       email: cleanEmail,
       role: 'citizen',
-      ward_id: ward ? ward.id : null,
-      ward_name: ward ? ward.name : null,
       is_active: true,
       password_hash: data.password,
     };
@@ -255,24 +232,18 @@ export const MockDB = {
       name: newCitizen.name,
       email: newCitizen.email,
       role: 'citizen',
-      ward_id: newCitizen.ward_id,
-      ward_name: newCitizen.ward_name,
       is_active: true,
     };
 
     return { token, user: userProfile };
   },
 
-  updateUserProfile: (userId: string, data: { name?: string; ward_id?: string | null }): UserProfile => {
+  updateUserProfile: (userId: string, data: { name?: string }): UserProfile => {
     const user = db.users.find((u) => u.id === userId);
     if (!user) throw new Error('User profile not found');
 
     if (data.name) user.name = data.name;
-    if (data.ward_id !== undefined) {
-      user.ward_id = data.ward_id;
-      const ward = data.ward_id ? db.wards.find((w) => w.id === data.ward_id) : null;
-      user.ward_name = ward ? ward.name : null;
-    }
+
 
     persistDb();
 
@@ -281,9 +252,6 @@ export const MockDB = {
       name: user.name,
       email: user.email,
       role: user.role,
-      ward_id: user.ward_id,
-      ward_name: user.ward_name,
-      assigned_ward_ids: user.assigned_ward_ids,
       vehicle_registration: user.vehicle_registration,
       is_active: user.is_active,
     };
@@ -293,12 +261,10 @@ export const MockDB = {
   getPublicStats: (): PublicStats => {
     const resolved = db.reports.filter((r) => r.status === 'resolved').length;
     const inProgress = db.reports.filter((r) => r.status === 'in_progress' || r.status === 'assigned').length;
-    const activeWards = db.wards.length;
 
     return {
       resolved_reports_count: resolved,
       in_progress_count: inProgress,
-      active_wards_count: activeWards,
       clean_rate_percent: 94.2,
     };
   },

@@ -9,7 +9,7 @@ function authError(statusCode, message) {
   return Object.assign(new Error(message), { statusCode });
 }
 
-const profileFields = 'id, email, full_name, role, ward_id, is_active';
+const profileFields = 'id, email, full_name, role, is_active';
 
 export function getVerifiedPrimaryEmail(account) {
   const address = account.emailAddresses.find(item => item.id === account.primaryEmailAddressId);

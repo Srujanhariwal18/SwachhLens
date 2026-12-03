@@ -63,10 +63,6 @@ export const PublicNavbar: React.FC = () => {
       active: location.pathname === '/feed' || location.pathname === '/complaints',
     },
     {
-      to: '/wards',
-      label: 'Wards', icon: Globe, active: location.pathname === '/wards',
-    },
-    {
       to: '/bins',
       label: lang === 'kn' ? 'ಸ್ಮಾರ್ಟ್ ಬಿನ್‌ಗಳು' : 'Smart Bins',
       icon: Cpu,

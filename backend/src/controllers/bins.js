@@ -6,11 +6,10 @@ const ALLOWED_BIN_STATUSES = new Set(['active', 'full', 'damaged', 'maintenance'
 
 /**
  * GET /api/v1/bins
- * Ward-scoped list of waste bins with pagination.
  */
 export async function getBins(req, res, next) {
   try {
-    const { ward_id, status } = req.query;
+    const { status } = req.query;
     let page = parseInt(req.query.page, 10);
     if (isNaN(page) || page < 1) page = 1;
 
@@ -22,16 +21,7 @@ export async function getBins(req, res, next) {
     const params = [];
     let paramIdx = 1;
 
-    // Ward scoping when actor is supervisor
-    if (ward_id) {
-      if (!isValidUUID(ward_id)) {
-        const err = new Error('Invalid ward_id format. Expected a valid UUID.');
-        err.statusCode = 400;
-        return next(err);
-      }
-      conditions.push(`b.ward_id = $${paramIdx++}`);
-      params.push(ward_id);
-    }
+
 
     if (status) {
       const normStatus = status.trim().toLowerCase();
@@ -57,9 +47,6 @@ export async function getBins(req, res, next) {
       SELECT
         b.id,
         b.bin_code,
-        b.ward_id,
-        w.name AS ward_name,
-        w.ward_number,
         b.category_id,
         c.name AS category_name,
         b.latitude,
@@ -71,7 +58,6 @@ export async function getBins(req, res, next) {
         b.created_at,
         b.updated_at
       FROM bins b
-      LEFT JOIN wards w ON b.ward_id = w.id
       LEFT JOIN waste_categories c ON b.category_id = c.id
       ${whereClause}
       ORDER BY b.created_at DESC
@@ -111,9 +97,6 @@ export async function getBinById(req, res, next) {
       `SELECT
          b.id,
          b.bin_code,
-         b.ward_id,
-         w.name AS ward_name,
-         w.ward_number,
          b.category_id,
          c.name AS category_name,
          b.latitude,
@@ -125,7 +108,6 @@ export async function getBinById(req, res, next) {
          b.created_at,
          b.updated_at
        FROM bins b
-       LEFT JOIN wards w ON b.ward_id = w.id
        LEFT JOIN waste_categories c ON b.category_id = c.id
        WHERE b.id = $1`,
       [id]
@@ -139,7 +121,6 @@ export async function getBinById(req, res, next) {
 
     const bin = result.rows[0];
 
-    // Ward scoping for supervisors
 
     res.status(200).json({
       status: 'success',
@@ -152,7 +133,6 @@ export async function getBinById(req, res, next) {
 
 /**
  * POST /api/v1/bins
- * Create a new bin (Admin, or Supervisor for assigned ward).
  */
 export async function createBin(req, res, next) {
   try {
@@ -171,7 +151,7 @@ export async function createBin(req, res, next) {
 
     const {
       bin_code,
-      ward_id,
+
       category_id,
       latitude,
       longitude,
@@ -184,11 +164,7 @@ export async function createBin(req, res, next) {
       return next(err);
     }
 
-    if (!ward_id || !isValidUUID(ward_id)) {
-      const err = new Error('Valid ward_id UUID is required.');
-      err.statusCode = 400;
-      return next(err);
-    }
+
 
     if (category_id && !isValidUUID(category_id)) {
       const err = new Error('category_id must be a valid UUID.');
@@ -204,15 +180,8 @@ export async function createBin(req, res, next) {
       return next(err);
     }
 
-    // Ward authorization for supervisor
 
-    // Verify ward exists and is active
-    const wardCheck = await query('SELECT id, is_active FROM wards WHERE id = $1', [ward_id]);
-    if (wardCheck.rows.length === 0 || !wardCheck.rows[0].is_active) {
-      const err = new Error('Ward not found or inactive.');
-      err.statusCode = 400;
-      return next(err);
-    }
+
 
     // Check bin_code uniqueness
     const codeCheck = await query('SELECT id FROM bins WHERE bin_code = $1', [bin_code.trim()]);
@@ -225,19 +194,18 @@ export async function createBin(req, res, next) {
     const insertSql = `
       INSERT INTO bins (
         bin_code,
-        ward_id,
         category_id,
         latitude,
         longitude,
         address_description
       )
-      VALUES ($1, $2, $3, $4, $5, $6)
+      VALUES ($1, $2, $3, $4, $5)
       RETURNING *
     `;
 
     const result = await query(insertSql, [
       bin_code.trim(),
-      ward_id,
+
       category_id || null,
       lat,
       lon,
@@ -260,7 +228,6 @@ export async function createBin(req, res, next) {
 
 /**
  * PATCH /api/v1/bins/:id
- * Update bin details or status (Admin, or Supervisor for assigned ward).
  */
 export async function updateBin(req, res, next) {
   try {
@@ -292,7 +259,6 @@ export async function updateBin(req, res, next) {
     }
     const currentBin = currentResult.rows[0];
 
-    // Supervisor ward authorization
 
     const { status, address_description, category_id } = req.body || {};
 
@@ -398,7 +364,7 @@ export async function updateBinFillLevel(req, res, next) {
 
     const updatedBin = await withTransaction(async (client) => {
       const binResult = await client.query(
-        'SELECT id, bin_code, ward_id, status, fill_level_percentage FROM bins WHERE id = $1 FOR UPDATE',
+        'SELECT id, bin_code, status, fill_level_percentage FROM bins WHERE id = $1 FOR UPDATE',
         [id]
       );
 
@@ -422,7 +388,6 @@ export async function updateBinFillLevel(req, res, next) {
         [fillLevel, newStatus, id]
       );
 
-      // If full (>=90%), trigger deduplicated bin_alert notification to ward supervisors
       if (isNowFull) {
         // Deduplicate notification: check if a bin_alert for this bin was created in the last 30 minutes
         const recentNotif = await client.query(

@@ -3,7 +3,6 @@ import helmet from 'helmet';
 import cors from 'cors';
 import { extractAuth } from './middlewares/auth.js';
 import { createRateLimiter } from './middlewares/rateLimiter.js';
-import wardsRouter from './routes/wards.js';
 import categoriesRouter from './routes/categories.js';
 import reportsRouter from './routes/reports.js';
 import adminRouter from './routes/admin.js';
@@ -146,7 +145,7 @@ const apiLimiter = createRateLimiter({
 // Enforce Cache-Control: no-store on sensitive authenticated API routes
 app.use('/api/v1', (req, res, next) => {
   // Allow caching only on GET for public reference data
-  if (req.method === 'GET' && (req.path === '/wards' || req.path === '/categories')) {
+  if (req.method === 'GET' && req.path === '/categories') {
     res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
   } else {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
@@ -157,7 +156,6 @@ app.use('/api/v1', (req, res, next) => {
 
 // API Routes
 app.use('/api/v1', apiLimiter);
-app.use('/api/v1/wards', wardsRouter);
 app.use('/api/v1/categories', categoriesRouter);
 app.use('/api/v1/reports', reportsRouter);
 app.use('/api/v1/admin', adminRouter);

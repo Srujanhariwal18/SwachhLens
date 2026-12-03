@@ -43,7 +43,7 @@ async function main() {
     shell: true,
   });
 
-  await waitForHttp('http://127.0.0.1:5000/api/v1/wards');
+  await waitForHttp('http://127.0.0.1:5000/api/v1/categories');
   console.log('Backend server verified healthy on port 5000.');
 
   // 2. Start frontend server

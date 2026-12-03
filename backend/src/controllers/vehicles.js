@@ -14,7 +14,6 @@ export function resetVehiclePingRateLimits() {
 
 /**
  * GET /api/v1/vehicles
- * List collection vehicles with ward-scoping and pagination.
  */
 export async function getVehicles(req, res, next) {
   try {
@@ -31,7 +30,7 @@ export async function getVehicles(req, res, next) {
       return next(err);
     }
 
-    const { ward_id, status } = req.query;
+    const { status } = req.query;
     let page = parseInt(req.query.page, 10);
     if (isNaN(page) || page < 1) page = 1;
 
@@ -43,15 +42,7 @@ export async function getVehicles(req, res, next) {
     const params = [];
     let paramIdx = 1;
 
-    if (ward_id) {
-      if (!isValidUUID(ward_id)) {
-        const err = new Error('Invalid ward_id format. Expected a valid UUID.');
-        err.statusCode = 400;
-        return next(err);
-      }
-      conditions.push(`v.ward_id = $${paramIdx++}`);
-      params.push(ward_id);
-    }
+
 
     if (status) {
       const normStatus = status.trim().toLowerCase();
@@ -78,9 +69,6 @@ export async function getVehicles(req, res, next) {
         v.id,
         v.vehicle_number,
         v.vehicle_type,
-        v.ward_id,
-        w.name AS ward_name,
-        w.ward_number,
         v.assigned_driver_id,
         p.full_name AS driver_name,
         p.phone_number AS driver_phone,
@@ -91,7 +79,6 @@ export async function getVehicles(req, res, next) {
         v.created_at,
         v.updated_at
       FROM collection_vehicles v
-      LEFT JOIN wards w ON v.ward_id = w.id
       LEFT JOIN profiles p ON v.assigned_driver_id = p.id
       ${whereClause}
       ORDER BY v.vehicle_number ASC
@@ -139,9 +126,6 @@ export async function getVehicleById(req, res, next) {
          v.id,
          v.vehicle_number,
          v.vehicle_type,
-         v.ward_id,
-         w.name AS ward_name,
-         w.ward_number,
          v.assigned_driver_id,
          p.full_name AS driver_name,
          p.phone_number AS driver_phone,
@@ -152,7 +136,6 @@ export async function getVehicleById(req, res, next) {
          v.created_at,
          v.updated_at
        FROM collection_vehicles v
-       LEFT JOIN wards w ON v.ward_id = w.id
        LEFT JOIN profiles p ON v.assigned_driver_id = p.id
        WHERE v.id = $1`,
       [id]
@@ -199,7 +182,7 @@ export async function createVehicle(req, res, next) {
     const {
       vehicle_number,
       vehicle_type,
-      ward_id,
+
       assigned_driver_id,
     } = req.body || {};
 
@@ -217,11 +200,7 @@ export async function createVehicle(req, res, next) {
     }
 
 
-    if (ward_id && !isValidUUID(ward_id)) {
-      const err = new Error('ward_id must be a valid UUID.');
-      err.statusCode = 400;
-      return next(err);
-    }
+
 
     if (assigned_driver_id) {
       if (!isValidUUID(assigned_driver_id)) {
@@ -244,17 +223,15 @@ export async function createVehicle(req, res, next) {
       INSERT INTO collection_vehicles (
         vehicle_number,
         vehicle_type,
-        ward_id,
         assigned_driver_id
       )
-      VALUES ($1, $2, $3, $4)
+      VALUES ($1, $2, $3)
       RETURNING *
     `;
 
     const result = await query(insertSql, [
       vehicle_number.trim(),
       normType,
-      ward_id || null,
       assigned_driver_id || null,
     ]);
 
@@ -305,7 +282,7 @@ export async function updateVehicle(req, res, next) {
       return next(err);
     }
 
-    const { vehicle_type, ward_id, status } = req.body || {};
+    const { vehicle_type, status } = req.body || {};
     const updates = [];
     const params = [];
     let paramIdx = 1;
@@ -322,15 +299,7 @@ export async function updateVehicle(req, res, next) {
     }
 
 
-    if (ward_id !== undefined) {
-      if (ward_id !== null && !isValidUUID(ward_id)) {
-        const err = new Error('ward_id must be a valid UUID or null.');
-        err.statusCode = 400;
-        return next(err);
-      }
-      updates.push(`ward_id = $${paramIdx++}`);
-      params.push(ward_id || null);
-    }
+
 
     if (status !== undefined) {
       const normStatus = String(status).trim().toLowerCase();
@@ -372,7 +341,6 @@ export async function updateVehicle(req, res, next) {
 
 /**
  * PATCH /api/v1/vehicles/:id/driver
- * Assign or unassign driver (Admin or Supervisor for vehicle's ward).
  */
 export async function assignVehicleDriver(req, res, next) {
   try {
@@ -474,7 +442,6 @@ export async function assignVehicleDriver(req, res, next) {
 
 /**
  * GET /api/v1/vehicles/:id/history
- * Returns the last N locations for a vehicle (ward-authorized).
  */
 export async function getVehicleHistory(req, res, next) {
   try {
@@ -492,7 +459,7 @@ export async function getVehicleHistory(req, res, next) {
       return next(err);
     }
 
-    const vehicleResult = await query('SELECT id, ward_id, assigned_driver_id FROM collection_vehicles WHERE id = $1', [id]);
+    const vehicleResult = await query('SELECT id, assigned_driver_id FROM collection_vehicles WHERE id = $1', [id]);
     if (vehicleResult.rows.length === 0) {
       const err = new Error('Collection vehicle not found.');
       err.statusCode = 404;

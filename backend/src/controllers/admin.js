@@ -111,13 +111,10 @@ export async function listUsers(req, res, next) {
         p.full_name,
         p.phone_number,
         p.role,
-        p.ward_id,
-        w.name AS ward_name,
         p.is_active,
         p.created_at,
         p.updated_at
       FROM profiles p
-      LEFT JOIN wards w ON p.ward_id = w.id
       ${whereClause}
       ORDER BY p.created_at DESC
       LIMIT $${paramIndex++} OFFSET $${paramIndex++}
@@ -181,7 +178,7 @@ export async function updateUserRole(req, res, next) {
       UPDATE profiles
       SET role = $1, updated_at = NOW()
       WHERE id = $2
-      RETURNING id, clerk_user_id, email, full_name, role, ward_id, is_active, updated_at
+      RETURNING id, clerk_user_id, email, full_name, role, is_active, updated_at
     `;
 
     const result = await query(updateSql, [cleanRole, id]);
@@ -231,7 +228,7 @@ export async function updateUserStatus(req, res, next) {
       UPDATE profiles
       SET is_active = $1, updated_at = NOW()
       WHERE id = $2
-      RETURNING id, clerk_user_id, email, full_name, role, ward_id, is_active, updated_at
+      RETURNING id, clerk_user_id, email, full_name, role, is_active, updated_at
     `;
 
     const result = await query(updateSql, [is_active, id]);
@@ -251,145 +248,12 @@ export async function updateUserStatus(req, res, next) {
 }
 
 /**
- * POST /api/v1/admin/wards
- * Create a new ward.
  */
-export async function createWard(req, res, next) {
-  try {
-    await verifyAdminActor({ query }, req);
-    const { ward_number, name, zone_name, description, boundary_geojson } = req.body || {};
 
-    const num = parseInt(ward_number, 10);
-    if (isNaN(num) || num <= 0) {
-      const err = new Error('ward_number must be a positive integer.');
-      err.statusCode = 400;
-      return next(err);
-    }
-
-    if (!name || typeof name !== 'string' || !name.trim()) {
-      const err = new Error('Ward name is required.');
-      err.statusCode = 400;
-      return next(err);
-    }
-
-    if (!zone_name || typeof zone_name !== 'string' || !zone_name.trim()) {
-      const err = new Error('Zone name is required.');
-      err.statusCode = 400;
-      return next(err);
-    }
-
-    const insertSql = `
-      INSERT INTO wards (ward_number, name, zone_name, description, boundary_geojson)
-      VALUES ($1, $2, $3, $4, $5)
-      RETURNING id, ward_number, name, zone_name, description, boundary_geojson, created_at, updated_at
-    `;
-
-    try {
-      const result = await query(insertSql, [
-        num,
-        name.trim(),
-        zone_name.trim(),
-        description ? description.trim() : null,
-        boundary_geojson || null,
-      ]);
-
-      res.status(201).json({
-        status: 'success',
-        data: result.rows[0],
-      });
-    } catch (dbErr) {
-      if (dbErr.code === '23505') {
-        const err = new Error(`Ward with number ${num} already exists.`);
-        err.statusCode = 409;
-        return next(err);
-      }
-      throw dbErr;
-    }
-  } catch (err) {
-    next(err);
-  }
-}
 
 /**
- * PATCH /api/v1/admin/wards/:id
- * Update an existing ward.
  */
-export async function updateWard(req, res, next) {
-  try {
-    await verifyAdminActor({ query }, req);
-    const { id } = req.params;
-    if (!isValidUUID(id)) {
-      const err = new Error('Invalid ward ID format. Expected a valid UUID.');
-      err.statusCode = 400;
-      return next(err);
-    }
 
-    const { name, zone_name, description, boundary_geojson } = req.body || {};
-    const updates = [];
-    const params = [];
-    let paramIndex = 1;
-
-    if (name !== undefined) {
-      if (!name || typeof name !== 'string' || !name.trim()) {
-        const err = new Error('Ward name cannot be empty.');
-        err.statusCode = 400;
-        return next(err);
-      }
-      updates.push(`name = $${paramIndex++}`);
-      params.push(name.trim());
-    }
-
-    if (zone_name !== undefined) {
-      if (!zone_name || typeof zone_name !== 'string' || !zone_name.trim()) {
-        const err = new Error('Zone name cannot be empty.');
-        err.statusCode = 400;
-        return next(err);
-      }
-      updates.push(`zone_name = $${paramIndex++}`);
-      params.push(zone_name.trim());
-    }
-
-    if (description !== undefined) {
-      updates.push(`description = $${paramIndex++}`);
-      params.push(typeof description === 'string' ? description.trim() : null);
-    }
-
-    if (boundary_geojson !== undefined) {
-      updates.push(`boundary_geojson = $${paramIndex++}`);
-      params.push(boundary_geojson);
-    }
-
-    if (updates.length === 0) {
-      const err = new Error('No valid fields provided to update.');
-      err.statusCode = 400;
-      return next(err);
-    }
-
-    updates.push('updated_at = NOW()');
-    params.push(id);
-
-    const updateSql = `
-      UPDATE wards
-      SET ${updates.join(', ')}
-      WHERE id = $${paramIndex}
-      RETURNING id, ward_number, name, zone_name, description, boundary_geojson, created_at, updated_at
-    `;
-
-    const result = await query(updateSql, params);
-    if (result.rows.length === 0) {
-      const err = new Error('Ward not found.');
-      err.statusCode = 404;
-      return next(err);
-    }
-
-    res.status(200).json({
-      status: 'success',
-      data: result.rows[0],
-    });
-  } catch (err) {
-    next(err);
-  }
-}
 
 /**
  * POST /api/v1/admin/categories
@@ -540,7 +404,7 @@ export async function updateCategory(req, res, next) {
 export async function inviteStaff(req, res, next) {
   try {
     const admin = await verifyAdminActor({ query }, req);
-    const { email, role, ward_id } = req.body || {};
+    const { email, role } = req.body || {};
 
     if (!email || typeof email !== 'string' || !email.includes('@')) {
       const err = new Error('A valid email address is required.');
@@ -560,33 +424,21 @@ export async function inviteStaff(req, res, next) {
       return res.status(403).json({ message: 'The administrator account is provisioned separately.' });
     }
 
-    if (ward_id && !isValidUUID(ward_id)) {
-      const err = new Error('ward_id must be a valid UUID.');
-      err.statusCode = 400;
-      return next(err);
-    }
 
-    if (ward_id) {
-      const wardCheck = await query('SELECT id FROM wards WHERE id = $1', [ward_id]);
-      if (wardCheck.rows.length === 0) {
-        const err = new Error('Ward not found.');
-        err.statusCode = 400;
-        return next(err);
-      }
-    }
+
+
 
     const result = await query(
-      `INSERT INTO invitations (email, role, ward_id, invited_by, status)
-       VALUES ($1, $2, $3, $4, 'pending')
+      `INSERT INTO invitations (email, role, invited_by, status)
+       VALUES ($1, $2, $3, 'pending')
        ON CONFLICT (email)
        DO UPDATE SET
          role = EXCLUDED.role,
-         ward_id = EXCLUDED.ward_id,
          invited_by = EXCLUDED.invited_by,
          status = 'pending',
          updated_at = NOW()
-       RETURNING id, email, role, ward_id, invited_by, status, created_at, updated_at`,
-      [cleanEmail, cleanRole, ward_id || null, admin.id]
+       RETURNING id, email, role, invited_by, status, created_at, updated_at`,
+      [cleanEmail, cleanRole, admin.id]
     );
 
     await logAdminAction({ query }, {
@@ -594,7 +446,7 @@ export async function inviteStaff(req, res, next) {
       action: 'staff_invite',
       target_type: 'invitation',
       target_id: result.rows[0].id,
-      details: { email: cleanEmail, role: cleanRole, ward_id },
+      details: { email: cleanEmail, role: cleanRole },
     });
 
     res.status(201).json({

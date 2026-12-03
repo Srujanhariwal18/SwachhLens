@@ -53,7 +53,7 @@ export async function findNearbyActiveReports(clientOrParams, maybeParams) {
       id,
       report_number,
       category_id,
-      ward_id,
+
       latitude,
       longitude,
       status,

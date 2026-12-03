@@ -1,69 +1,12 @@
-import { 
-  Ward, 
-  WasteCategory, 
-  WasteReport, 
-  CollectionRecord, 
+import {
+  WasteCategory,
+  WasteReport,
+  CollectionRecord,
   UserProfile,
 } from '@/types';
 import { generateWastePhotoSvg, generateProofPhotoSvg } from '@/lib/placeholders';
 
-// 6 Canonical Wards (Bengaluru Municipal BBMP)
-export const SEED_WARDS: Ward[] = [
-  {
-    id: '150-bellandur-uuid',
-    ward_number: 150,
-    name: 'Ward 150 - Bellandur',
-    zone_name: 'Mahadevapura Zone',
-    description: 'High-density tech corridor, Outer Ring Road & lake perimeter.',
-    supervisor_id: '8d39b3ee-39f7-4de9-8ae6-b5728c914532',
-    supervisor_name: 'Ananya Rao',
-  },
-  {
-    id: '151-koramangala-uuid',
-    ward_number: 151,
-    name: 'Ward 151 - Koramangala',
-    zone_name: 'South Zone',
-    description: 'Commercial 80ft Road, mixed dining, startups & residential blocks.',
-    supervisor_id: '8d39b3ee-39f7-4de9-8ae6-b5728c914532',
-    supervisor_name: 'Ananya Rao',
-  },
-  {
-    id: '174-hsr-uuid',
-    ward_number: 174,
-    name: 'Ward 174 - HSR Layout',
-    zone_name: 'Bommanahalli Zone',
-    description: 'Planned residential sectors 1 through 7 with sector community parks.',
-    supervisor_id: 'sup-2-vikram',
-    supervisor_name: 'Vikram Seth',
-  },
-  {
-    id: '082-shivajinagar-uuid',
-    ward_number: 82,
-    name: 'Ward 082 - Shivajinagar',
-    zone_name: 'East Zone',
-    description: 'Historic central market, transit hub & Russell Market precinct.',
-    supervisor_id: 'sup-3-meenakshi',
-    supervisor_name: 'Meenakshi Sundaram',
-  },
-  {
-    id: '045-malleshwaram-uuid',
-    ward_number: 45,
-    name: 'Ward 045 - Malleshwaram',
-    zone_name: 'West Zone',
-    description: 'Heritage cultural streets, Sampige Road & temple square.',
-    supervisor_id: 'sup-4-harish',
-    supervisor_name: 'Harish Gowda',
-  },
-  {
-    id: '112-indiranagar-uuid',
-    ward_number: 112,
-    name: 'Ward 112 - Indiranagar',
-    zone_name: 'East Zone',
-    description: '100ft Road commercial hub, CMH Road retail & Defence Colony.',
-    supervisor_id: 'sup-3-meenakshi',
-    supervisor_name: 'Meenakshi Sundaram',
-  },
-];
+
 
 // 6 Canonical Waste Categories
 export const SEED_CATEGORIES: WasteCategory[] = [
@@ -123,9 +66,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-01',
     report_number: 'REP-20261101-01',
-    ward_id: '151-koramangala-uuid',
-    ward_name: 'Ward 151 - Koramangala',
-    ward_number: 151,
     category_id: 'cat-organic-uuid',
     category_name: 'Organic / Wet Waste',
     category_color: '#10B981',
@@ -144,9 +84,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-02',
     report_number: 'REP-20261101-02',
-    ward_id: '151-koramangala-uuid',
-    ward_name: 'Ward 151 - Koramangala',
-    ward_number: 151,
     category_id: 'cat-recyclable-uuid',
     category_name: 'Dry / Recyclable Waste',
     category_color: '#3B82F6',
@@ -165,9 +102,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-03',
     report_number: 'REP-20261101-03',
-    ward_id: '150-bellandur-uuid',
-    ward_name: 'Ward 150 - Bellandur',
-    ward_number: 150,
     category_id: 'cat-construction-uuid',
     category_name: 'Construction & Demolition',
     category_color: '#8B5CF6',
@@ -186,9 +120,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-04',
     report_number: 'REP-20261101-04',
-    ward_id: '174-hsr-uuid',
-    ward_name: 'Ward 174 - HSR Layout',
-    ward_number: 174,
     category_id: 'cat-hazardous-uuid',
     category_name: 'Hazardous & E-Waste',
     category_color: '#EF4444',
@@ -207,9 +138,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-05',
     report_number: 'REP-20261101-05',
-    ward_id: '082-shivajinagar-uuid',
-    ward_name: 'Ward 082 - Shivajinagar',
-    ward_number: 82,
     category_id: 'cat-sanitary-uuid',
     category_name: 'Sanitary Waste',
     category_color: '#F59E0B',
@@ -228,9 +156,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-06',
     report_number: 'REP-20261101-06',
-    ward_id: '045-malleshwaram-uuid',
-    ward_name: 'Ward 045 - Malleshwaram',
-    ward_number: 45,
     category_id: 'cat-general-uuid',
     category_name: 'General Refuse',
     category_color: '#6B7280',
@@ -249,9 +174,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-07',
     report_number: 'REP-20261101-07',
-    ward_id: '112-indiranagar-uuid',
-    ward_name: 'Ward 112 - Indiranagar',
-    ward_number: 112,
     category_id: 'cat-recyclable-uuid',
     category_name: 'Dry / Recyclable Waste',
     category_color: '#3B82F6',
@@ -272,9 +194,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-08',
     report_number: 'REP-20261101-08',
-    ward_id: '151-koramangala-uuid',
-    ward_name: 'Ward 151 - Koramangala',
-    ward_number: 151,
     category_id: 'cat-organic-uuid',
     category_name: 'Organic / Wet Waste',
     category_color: '#10B981',
@@ -293,9 +212,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-09',
     report_number: 'REP-20261101-09',
-    ward_id: '150-bellandur-uuid',
-    ward_name: 'Ward 150 - Bellandur',
-    ward_number: 150,
     category_id: 'cat-construction-uuid',
     category_name: 'Construction & Demolition',
     category_color: '#8B5CF6',
@@ -314,9 +230,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-10',
     report_number: 'REP-20261101-10',
-    ward_id: '082-shivajinagar-uuid',
-    ward_name: 'Ward 082 - Shivajinagar',
-    ward_number: 82,
     category_id: 'cat-general-uuid',
     category_name: 'General Refuse',
     category_color: '#6B7280',
@@ -337,9 +250,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-11',
     report_number: 'REP-20261101-11',
-    ward_id: '151-koramangala-uuid',
-    ward_name: 'Ward 151 - Koramangala',
-    ward_number: 151,
     category_id: 'cat-construction-uuid',
     category_name: 'Construction & Demolition',
     category_color: '#8B5CF6',
@@ -359,9 +269,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-12',
     report_number: 'REP-20261101-12',
-    ward_id: '174-hsr-uuid',
-    ward_name: 'Ward 174 - HSR Layout',
-    ward_number: 174,
     category_id: 'cat-general-uuid',
     category_name: 'General Refuse',
     category_color: '#6B7280',
@@ -383,9 +290,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-13',
     report_number: 'REP-20261101-13',
-    ward_id: '151-koramangala-uuid',
-    ward_name: 'Ward 151 - Koramangala',
-    ward_number: 151,
     category_id: 'cat-organic-uuid',
     category_name: 'Organic / Wet Waste',
     category_color: '#10B981',
@@ -408,9 +312,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-14',
     report_number: 'REP-20261101-14',
-    ward_id: '151-koramangala-uuid',
-    ward_name: 'Ward 151 - Koramangala',
-    ward_number: 151,
     category_id: 'cat-recyclable-uuid',
     category_name: 'Dry / Recyclable Waste',
     category_color: '#3B82F6',
@@ -433,9 +334,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-15',
     report_number: 'REP-20261101-15',
-    ward_id: '150-bellandur-uuid',
-    ward_name: 'Ward 150 - Bellandur',
-    ward_number: 150,
     category_id: 'cat-general-uuid',
     category_name: 'General Refuse',
     category_color: '#6B7280',
@@ -463,9 +361,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-16',
     report_number: 'REP-20261101-16',
-    ward_id: '151-koramangala-uuid',
-    ward_name: 'Ward 151 - Koramangala',
-    ward_number: 151,
     category_id: 'cat-organic-uuid',
     category_name: 'Organic / Wet Waste',
     category_color: '#10B981',
@@ -488,9 +383,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-17',
     report_number: 'REP-20261101-17',
-    ward_id: '151-koramangala-uuid',
-    ward_name: 'Ward 151 - Koramangala',
-    ward_number: 151,
     category_id: 'cat-hazardous-uuid',
     category_name: 'Hazardous & E-Waste',
     category_color: '#EF4444',
@@ -517,9 +409,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-18',
     report_number: 'REP-20261101-18',
-    ward_id: '150-bellandur-uuid',
-    ward_name: 'Ward 150 - Bellandur',
-    ward_number: 150,
     category_id: 'cat-organic-uuid',
     category_name: 'Organic / Wet Waste',
     category_color: '#10B981',
@@ -546,9 +435,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-19',
     report_number: 'REP-20261101-19',
-    ward_id: '151-koramangala-uuid',
-    ward_name: 'Ward 151 - Koramangala',
-    ward_number: 151,
     category_id: 'cat-construction-uuid',
     category_name: 'Construction & Demolition',
     category_color: '#8B5CF6',
@@ -574,9 +460,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-20',
     report_number: 'REP-20261031-20',
-    ward_id: '151-koramangala-uuid',
-    ward_name: 'Ward 151 - Koramangala',
-    ward_number: 151,
     category_id: 'cat-organic-uuid',
     category_name: 'Organic / Wet Waste',
     category_color: '#10B981',
@@ -603,9 +486,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-21',
     report_number: 'REP-20261031-21',
-    ward_id: '150-bellandur-uuid',
-    ward_name: 'Ward 150 - Bellandur',
-    ward_number: 150,
     category_id: 'cat-recyclable-uuid',
     category_name: 'Dry / Recyclable Waste',
     category_color: '#3B82F6',
@@ -632,9 +512,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-22',
     report_number: 'REP-20261031-22',
-    ward_id: '082-shivajinagar-uuid',
-    ward_name: 'Ward 082 - Shivajinagar',
-    ward_number: 82,
     category_id: 'cat-general-uuid',
     category_name: 'General Refuse',
     category_color: '#6B7280',
@@ -657,9 +534,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-23',
     report_number: 'REP-20261031-23',
-    ward_id: '045-malleshwaram-uuid',
-    ward_name: 'Ward 045 - Malleshwaram',
-    ward_number: 45,
     category_id: 'cat-organic-uuid',
     category_name: 'Organic / Wet Waste',
     category_color: '#10B981',
@@ -682,9 +556,6 @@ export const SEED_REPORTS: WasteReport[] = [
   {
     id: 'rep-24',
     report_number: 'REP-20261031-24',
-    ward_id: '174-hsr-uuid',
-    ward_name: 'Ward 174 - HSR Layout',
-    ward_number: 174,
     category_id: 'cat-sanitary-uuid',
     category_name: 'Sanitary Waste',
     category_color: '#F59E0B',
@@ -717,8 +588,6 @@ export const SEED_COLLECTION_RECORDS: CollectionRecord[] = [
     assignment_id: 'asg-05',
     report_id: 'rep-17',
     report_number: 'REP-20261101-17',
-    ward_id: '151-koramangala-uuid',
-    ward_name: 'Ward 151 - Koramangala',
     driver_id: '0ebceab7-63da-40d1-a3ee-d72e3b7c07d3',
     driver_name: 'Ravi Kumar',
     address_description: 'Koramangala 1st Block, Near Wipro Park',
@@ -735,8 +604,6 @@ export const SEED_COLLECTION_RECORDS: CollectionRecord[] = [
     assignment_id: 'asg-06',
     report_id: 'rep-18',
     report_number: 'REP-20261101-18',
-    ward_id: '150-bellandur-uuid',
-    ward_name: 'Ward 150 - Bellandur',
     driver_id: 'driver-2-kiran',
     driver_name: 'Kiran Patel',
     address_description: 'Iblur Junction, Near Sun City Apartments Entrance',

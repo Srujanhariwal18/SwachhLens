@@ -21,13 +21,10 @@ export async function runSlaEscalationJob(options = {}) {
       SELECT
         wr.id,
         wr.report_number,
-        wr.ward_id,
         wr.priority,
         wr.sla_deadline,
-        wr.created_at,
-        w.name AS ward_name
+        wr.created_at
       FROM waste_reports wr
-      LEFT JOIN wards w ON wr.ward_id = w.id
       WHERE wr.deleted_at IS NULL
         AND wr.status NOT IN ('resolved', 'rejected')
         AND wr.is_escalated = FALSE
@@ -59,12 +56,8 @@ export async function runSlaEscalationJob(options = {}) {
         [report.id]
       );
 
-      // Identify supervisors assigned to the ward
       const supResult = await queryFn(
-        `SELECT supervisor_id
-         FROM supervisor_ward_assignments
-         WHERE ward_id = $1`,
-        [report.ward_id]
+        "SELECT id AS supervisor_id FROM profiles WHERE role='admin' AND is_active"
       );
 
       const recipientIds = supResult.rows.map((r) => r.supervisor_id);
@@ -87,7 +80,7 @@ export async function runSlaEscalationJob(options = {}) {
             {
               recipient_id: recipientId,
               title: `SLA Escalation: ${report.report_number}`,
-              message: `Report ${report.report_number} in ward "${report.ward_name || report.ward_id}" has exceeded its SLA resolution deadline. Immediate action is required.`,
+              message: `Report ${report.report_number} has exceeded its SLA resolution deadline. Immediate action is required.`,
               type: 'system',
               entity_type: 'waste_report',
               entity_id: report.id,

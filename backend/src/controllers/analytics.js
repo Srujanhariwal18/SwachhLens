@@ -8,7 +8,6 @@ function isValidUUID(id) {
 
 /**
  * GET /api/v1/analytics/overview
- * High-level system dashboard analytics scoped by role (Admin: system-wide, Supervisor: assigned wards).
  */
 export async function getOverviewAnalytics(req, res, next) {
   try {
@@ -89,25 +88,7 @@ export async function getOverviewAnalytics(req, res, next) {
       if (row.verification_status === 'pending') pendingRecords = c;
     }
 
-    // 3. Ward Breakdown
-    let wardSql = `
-      SELECT
-        w.id AS ward_id,
-        w.ward_number,
-        w.name AS ward_name,
-        COUNT(wr.id)::int AS total_reports,
-        COUNT(wr.id) FILTER (WHERE wr.status = 'resolved')::int AS resolved_reports,
-        COUNT(wr.id) FILTER (WHERE wr.status IN ('submitted', 'verified', 'assigned', 'in_progress'))::int AS active_reports
-      FROM wards w
-      LEFT JOIN waste_reports wr ON w.id = wr.ward_id AND wr.deleted_at IS NULL
-    `;
-    const wardParams = [];
-    wardSql += ' GROUP BY w.id, w.ward_number, w.name ORDER BY w.ward_number ASC';
-
-    const wardResult = await query(wardSql, wardParams);
-
     const personnel = { active_drivers: 0, active_supervisors: 0 };
-
     res.status(200).json({
       status: 'success',
       data: {
@@ -122,7 +103,6 @@ export async function getOverviewAnalytics(req, res, next) {
           rejected_records: rejectedRecords,
           pending_records: pendingRecords,
         },
-        ward_breakdown: wardResult.rows,
         active_personnel: personnel,
       },
     });
@@ -136,7 +116,6 @@ export const getAnalyticsOverview = getOverviewAnalytics;
 /**
  * GET /api/v1/analytics/hotspots
  * Spatial clustering of waste reports over recent days to detect recurring accumulation hotspots.
- * Restricted to staff members with supervisor ward scoping.
  */
 export async function getHotspotAnalytics(req, res, next) {
   try {
@@ -167,7 +146,6 @@ export async function getHotspotAnalytics(req, res, next) {
         ROUND(latitude, 3) AS latitude,
         ROUND(longitude, 3) AS longitude,
         COUNT(*)::int AS report_count,
-        MAX(ward_id) AS ward_id,
         CASE
           WHEN COUNT(*) >= 10 THEN 'critical'
           WHEN COUNT(*) >= 5 THEN 'high'
@@ -197,92 +175,8 @@ export async function getHotspotAnalytics(req, res, next) {
 }
 
 /**
- * GET /api/v1/analytics/ward-cleanliness
- * Calculate composite cleanliness index (0 - 100) and grade per ward.
  */
-export async function getWardCleanliness(req, res, next) {
-  try {
-    const actor = req.user;
-    if (!actor || !actor.id) {
-      const err = new Error('Authentication required.');
-      err.statusCode = 401;
-      return next(err);
-    }
 
-    if (!['admin', 'supervisor'].includes(actor.role)) {
-      const err = new Error('Forbidden. Cleanliness analytics require supervisor or admin permissions.');
-      err.statusCode = 403;
-      return next(err);
-    }
-
-
-    let sql = `
-      SELECT
-        w.id AS ward_id,
-        w.ward_number,
-        w.name AS ward_name,
-        COUNT(wr.id)::int AS total_reports,
-        COUNT(wr.id) FILTER (WHERE wr.status = 'resolved')::int AS resolved_reports,
-        COUNT(wr.id) FILTER (WHERE wr.status IN ('submitted', 'verified', 'assigned', 'in_progress'))::int AS active_reports,
-        COUNT(wr.id) FILTER (WHERE wr.is_escalated = TRUE)::int AS escalated_reports,
-        COALESCE(AVG(rf.rating), 0)::numeric(3, 2) AS avg_feedback_rating
-      FROM wards w
-      LEFT JOIN waste_reports wr ON w.id = wr.ward_id AND wr.deleted_at IS NULL
-      LEFT JOIN report_feedback rf ON wr.id = rf.report_id
-    `;
-    const params = [];
-    sql += ' GROUP BY w.id, w.ward_number, w.name ORDER BY w.ward_number ASC';
-
-    const result = await query(sql, params);
-
-    const wards = result.rows.map((row) => {
-      const total = row.total_reports;
-      const resolved = row.resolved_reports;
-      const escalated = row.escalated_reports;
-      const feedback = parseFloat(row.avg_feedback_rating) || 0;
-
-      // 1. Resolution rate score (0 - 40 points)
-      const resRate = total > 0 ? resolved / total : 1.0;
-      const resScore = resRate * 40;
-
-      // 2. SLA compliance score (0 - 30 points)
-      const slaRate = total > 0 ? (total - escalated) / total : 1.0;
-      const slaScore = Math.max(0, slaRate * 30);
-
-      // 3. Citizen satisfaction score (0 - 30 points). If no feedback yet, default to 24 (4/5 baseline).
-      const satScore = feedback > 0 ? (feedback / 5) * 30 : 24;
-
-      const cleanlinessScore = Number((resScore + slaScore + satScore).toFixed(1));
-
-      let grade = 'D';
-      if (cleanlinessScore >= 90) grade = 'A';
-      else if (cleanlinessScore >= 75) grade = 'B';
-      else if (cleanlinessScore >= 60) grade = 'C';
-
-      return {
-        ward_id: row.ward_id,
-        ward_number: row.ward_number,
-        ward_name: row.ward_name,
-        total_reports: total,
-        resolved_reports: resolved,
-        active_reports: row.active_reports,
-        escalated_reports: escalated,
-        avg_feedback_rating: feedback,
-        cleanliness_score: cleanlinessScore,
-        cleanliness_grade: grade,
-      };
-    });
-
-    res.status(200).json({
-      status: 'success',
-      data: {
-        wards,
-      },
-    });
-  } catch (err) {
-    next(err);
-  }
-}
 
 /**
  * GET /api/v1/analytics/performance

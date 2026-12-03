@@ -30,7 +30,7 @@ router.post('/sign-in',async(req,res,next)=>{
     if (clerkAuthEnabled()) return res.status(403).json({ message: 'Sign in through Clerk.' });
     const {email,password}=req.body||{};
     if(typeof email!=='string'||typeof password!=='string'||password.length>128) return res.status(400).json({message:'Email and password required.'});
-    const result=await query('SELECT id,email,full_name,role,is_active,ward_id,password_hash FROM profiles WHERE LOWER(TRIM(email))=$1',[email.trim().toLowerCase()]);
+    const result=await query('SELECT id,email,full_name,role,is_active,password_hash FROM profiles WHERE LOWER(TRIM(email))=$1',[email.trim().toLowerCase()]);
     const user=result.rows[0], [salt,stored]=(user?.password_hash||`${'0'.repeat(32)}:${'0'.repeat(128)}`).split(':');
     const actual=await scrypt(password,salt,64), expected=Buffer.from(stored,'hex');
     if(!user?.password_hash||expected.length!==actual.length||!timingSafeEqual(actual,expected)) return res.status(401).json({message:'Invalid email or password.'});

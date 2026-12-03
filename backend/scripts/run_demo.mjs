@@ -46,7 +46,7 @@ async function run() {
   try {
     log('Waiting for backend and frontend to be reachable...');
     await Promise.all([
-      waitForHttp('http://127.0.0.1:5000/api/v1/wards', 25000),
+      waitForHttp('http://127.0.0.1:5000/api/v1/categories', 25000),
       waitForHttp('http://localhost:5173/', 25000),
     ]);
     log('Both servers are online and responsive!');

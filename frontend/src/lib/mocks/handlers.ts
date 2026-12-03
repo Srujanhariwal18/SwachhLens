@@ -106,7 +106,6 @@ export const handlers = [
     const input = await request.json() as PublicReportSubmission;
     const report = MockDB.createReport({
       ...input,
-      ward_id: input.ward_id || '',
       category_id: input.category_id || '',
       reporter_id: 'public-demo',
       reporter_name: input.reporter_name || 'Public reporter',
@@ -183,7 +182,6 @@ export const handlers = [
         name: body.name,
         email: body.email,
         password: body.password,
-        ward_id: body.ward_id || null,
       });
 
       return HttpResponse.json(
@@ -259,29 +257,6 @@ export const handlers = [
   // -------------------------------------------------------------
   // Reference Data Endpoints (Public)
   // -------------------------------------------------------------
-  http.get('/api/v1/wards', async () => {
-    await networkDelay();
-    return HttpResponse.json({
-      status: 'success',
-      data: MockDB.getWards(),
-    });
-  }),
-
-  http.get('/api/v1/wards/:id', async ({ params }) => {
-    await networkDelay();
-    const ward = MockDB.getWardById(params.id as string);
-    if (!ward) {
-      return HttpResponse.json(
-        { status: 'error', message: `Ward ${params.id} not found` },
-        { status: 404 }
-      );
-    }
-    return HttpResponse.json({
-      status: 'success',
-      data: ward,
-    });
-  }),
-
   http.get('/api/v1/categories', async () => {
     await networkDelay();
     return HttpResponse.json({
@@ -297,12 +272,11 @@ export const handlers = [
     await networkDelay();
     const url = new URL(request.url);
     const status = url.searchParams.get('status') || undefined;
-    const ward_id = url.searchParams.get('ward_id') || undefined;
     const reporter_id = url.searchParams.get('reporter_id') || undefined;
     const page = parseInt(url.searchParams.get('page') || '1', 10);
     const limit = parseInt(url.searchParams.get('limit') || '50', 10);
 
-    const allReports = MockDB.getReports({ status, ward_id, reporter_id });
+    const allReports = MockDB.getReports({status,reporter_id});
     const startIndex = (page - 1) * limit;
     const paginated = allReports.slice(startIndex, startIndex + limit);
 
@@ -324,9 +298,8 @@ export const handlers = [
     await networkDelay();
     try {
       const body = (await request.json()) as any;
-      if (!body.ward_id || !body.category_id || !body.latitude || !body.longitude) {
+      if (!Number.isFinite(body.latitude) || !Number.isFinite(body.longitude)) {
         return HttpResponse.json(
-          { status: 'error', message: 'Missing required report fields: ward_id, category_id, location coordinates.' },
           { status: 400 }
         );
       }
@@ -394,7 +367,6 @@ export const handlers = [
     const reports = MockDB.getReports();
     const headers = [
       'Report Number',
-      'Ward',
       'Category',
       'Priority',
       'Status',
@@ -407,7 +379,6 @@ export const handlers = [
 
     const rows = reports.map((r) => [
       `"${r.report_number}"`,
-      `"${r.ward_name || ''}"`,
       `"${r.category_name || ''}"`,
       `"${r.priority}"`,
       `"${r.status}"`,

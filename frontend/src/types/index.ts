@@ -28,9 +28,6 @@ export interface UserProfile {
   role: UserRole;
   is_active: boolean;
   vehicle_registration?: string | null;
-  ward_id?: string | null;
-  ward_name?: string | null;
-  assigned_ward_ids?: string[];
   token?: string;
   created_at?: string;
   updated_at?: string;
@@ -41,16 +38,7 @@ export interface AuthResponse {
   token?: string;
 }
 
-export interface Ward {
-  id: string;
-  ward_number: number;
-  name: string;
-  zone_name: string;
-  description?: string;
-  boundary?: any;
-  supervisor_id?: string;
-  supervisor_name?: string;
-}
+
 
 export interface WasteCategory {
   id: string;
@@ -70,9 +58,6 @@ export interface WasteReport {
   ticket_number?: string;
   reporter_id?: string;
   reporter_name?: string;
-  ward_id?: string;
-  ward_name?: string;
-  ward_number?: number;
   category_id?: string;
   category_name?: string;
   category_color?: string;
@@ -141,9 +126,6 @@ export interface CollectionAssignment {
   driver_id: string;
   driver_name?: string;
   driver_phone?: string;
-  ward_id?: string;
-  ward_name?: string;
-  ward_number?: number;
   vehicle_id?: string;
   vehicle_number?: string;
   vehicle_registration?: string;
@@ -187,8 +169,6 @@ export interface CollectionRecord {
   id: string;
   assignment_id: string;
   report_id?: string;
-  ward_id?: string;
-  ward_name?: string;
   assignment_code?: string;
   before_photo_url?: string | null;
   after_photo_url: string;
@@ -214,7 +194,6 @@ export interface CollectionRecord {
 export interface SmartBin {
   id: string;
   bin_code: string;
-  ward_id?: string;
   category_id?: string;
   category_name?: string;
   category_color?: string;
@@ -286,23 +265,11 @@ export interface Worker {
   is_active: boolean;
   vehicle_registration?: string | null;
   vehicle_type?: string | null;
-  ward_id?: string;
-  ward_name?: string;
-  assigned_ward_ids?: string[];
   total_completed?: number;
   created_at?: string;
 }
 
-export interface SupervisorWardAssignment {
-  id: string;
-  supervisor_id: string;
-  supervisor_name?: string;
-  ward_id: string;
-  ward_name?: string;
-  ward_number?: number;
-  reason?: string;
-  assigned_at: string;
-}
+
 
 export interface PaginatedResponse<T> {
   items: T[];
@@ -322,7 +289,6 @@ export interface PublicStats {
   active_patrol_vehicles?: number;
   total_waste_cleared_tons?: number;
   active_cleanups_today?: number;
-  active_wards_count?: number;
   in_progress_count?: number;
   clean_rate_percent?: number;
 }

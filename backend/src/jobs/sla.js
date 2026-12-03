@@ -18,7 +18,7 @@ export async function processSlaBreaches(db = { query, withTransaction }) {
       id,
       report_number,
       reporter_id,
-      ward_id,
+
       status,
       priority,
       sla_deadline
@@ -40,7 +40,7 @@ export async function processSlaBreaches(db = { query, withTransaction }) {
       await execTx(async (client) => {
         // Lock row to prevent race conditions
         const lockRes = await client.query(
-          `SELECT id, is_escalated, status, reporter_id, ward_id, report_number
+          `SELECT id, is_escalated, status, reporter_id, report_number
            FROM waste_reports
            WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
           [report.id]
@@ -110,7 +110,6 @@ export async function processSlaBreaches(db = { query, withTransaction }) {
 /**
  * Detect vehicles that are 'on_route' but have stale GPS updates (> 10 minutes).
  * Inserts a 'stale_gps' vehicle_alert deduplicated within 30 minutes,
- * and notifies ward supervisors.
  *
  * @param {Object} [db] - Database client or pool
  * @returns {Promise<{ checked: number, alerted: number }>}
@@ -123,7 +122,6 @@ export async function detectStaleGps(db = { query, withTransaction }) {
     SELECT
       v.id,
       v.vehicle_number,
-      v.ward_id,
       v.assigned_driver_id,
       v.current_latitude,
       v.current_longitude,

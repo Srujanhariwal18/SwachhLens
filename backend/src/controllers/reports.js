@@ -73,7 +73,7 @@ export async function createReport(req, res, next) {
     }
 
     const {
-      ward_id,
+
       category_id,
       bin_id,
       latitude,
@@ -89,7 +89,7 @@ export async function createReport(req, res, next) {
     const trimmedIdempotency = typeof idempotency_key === 'string' && idempotency_key.trim().length > 0 ? idempotency_key.trim() : null;
     if (trimmedIdempotency) {
       const existing = await query(
-        `SELECT id, report_number, reporter_id, ward_id, bin_id, category_id,
+        `SELECT id, report_number, reporter_id, bin_id, category_id,
                 latitude, longitude, address_description, description, photo_url,
                 status, priority, sla_deadline, is_escalated, created_at, updated_at
          FROM waste_reports
@@ -113,12 +113,7 @@ export async function createReport(req, res, next) {
       }
     }
 
-    // 2. Validate ward_id
-    if (!ward_id || !isValidUUID(ward_id)) {
-      const err = new Error('ward_id is required and must be a valid UUID.');
-      err.statusCode = 400;
-      return next(err);
-    }
+
 
     // 3. Validate coordinates
     const lat = typeof latitude === 'number' ? latitude : parseFloat(latitude);
@@ -203,32 +198,6 @@ export async function createReport(req, res, next) {
 
     // 8. Atomic database transaction with relational checks
     const createdReport = await withTransaction(async (client) => {
-      // Verify ward exists and is active
-      const wardCheck = await client.query(
-        'SELECT id, is_active, boundary_geojson FROM wards WHERE id = $1',
-        [ward_id]
-      );
-      if (wardCheck.rows.length === 0) {
-        const err = new Error('Referenced ward does not exist.');
-        err.statusCode = 400;
-        throw err;
-      }
-      if (!wardCheck.rows[0].is_active) {
-        const err = new Error('Referenced ward is inactive.');
-        err.statusCode = 400;
-        throw err;
-      }
-
-      // Check boundary if configured
-      if (process.env.ENFORCE_WARD_BOUNDARY === 'true' && wardCheck.rows[0].boundary_geojson) {
-        const isInside = isPointInGeoJSON([lon, lat], wardCheck.rows[0].boundary_geojson);
-        if (!isInside) {
-          const err = new Error('Report coordinates fall outside the boundaries of the selected ward.');
-          err.statusCode = 400;
-          throw err;
-        }
-      }
-
       // Verify category exists and is active
       if (category_id) {
         const catCheck = await client.query(
@@ -247,10 +216,9 @@ export async function createReport(req, res, next) {
         }
       }
 
-      // Verify bin belongs to ward_id
       if (bin_id) {
         const binCheck = await client.query(
-          'SELECT id, ward_id, status FROM bins WHERE id = $1',
+          'SELECT id, status FROM bins WHERE id = $1',
           [bin_id]
         );
         if (binCheck.rows.length === 0) {
@@ -258,18 +226,13 @@ export async function createReport(req, res, next) {
           err.statusCode = 400;
           throw err;
         }
-        if (binCheck.rows[0].ward_id !== ward_id) {
-          const err = new Error('Referenced bin does not belong to the specified ward.');
-          err.statusCode = 400;
-          throw err;
-        }
+
       }
 
       const insertSql = `
         INSERT INTO waste_reports (
           report_number,
           reporter_id,
-          ward_id,
           bin_id,
           category_id,
           latitude,
@@ -282,12 +245,12 @@ export async function createReport(req, res, next) {
           sla_deadline,
           idempotency_key
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
         RETURNING
           id,
           report_number,
           reporter_id,
-          ward_id,
+
           bin_id,
           category_id,
           latitude,
@@ -309,7 +272,7 @@ export async function createReport(req, res, next) {
       const insertParams = [
         reportNumber,
         reporterId,
-        ward_id,
+
         bin_id || null,
         category_id || null,
         lat,
@@ -367,7 +330,7 @@ export async function createReport(req, res, next) {
       const idempotencyKey = req.body?.idempotency_key?.trim();
       if (idempotencyKey) {
         const existing = await query(
-          `SELECT id, report_number, reporter_id, ward_id, bin_id, category_id,
+          `SELECT id, report_number, reporter_id, bin_id, category_id,
                   latitude, longitude, address_description, description, photo_url,
                   status, priority, sla_deadline, is_escalated, created_at, updated_at
            FROM waste_reports
@@ -391,9 +354,7 @@ export async function createReport(req, res, next) {
 
     if (err.code === '23503') {
       let message = 'Referenced entity does not exist.';
-      if (err.constraint?.includes('ward')) {
-        message = 'Referenced ward does not exist.';
-      } else if (err.constraint?.includes('reporter')) {
+      if (err.constraint?.includes('reporter')) {
         message = 'Referenced reporter profile does not exist.';
       } else if (err.constraint?.includes('category')) {
         message = 'Referenced waste category does not exist.';
@@ -414,7 +375,6 @@ export async function createReport(req, res, next) {
  * Scoped reports listing:
  * - Citizen: sees only own reports
  * - Driver: sees only reports tied to their assignments
- * - Supervisor: sees only reports in their assigned wards
  * - Admin: sees all
  * Excludes reporter_id for non-staff roles.
  */
@@ -430,7 +390,7 @@ export async function getReports(req, res, next) {
     const {
       page: rawPage = '1',
       limit: rawLimit = '20',
-      ward_id,
+
       category_id,
       status,
       priority,
@@ -457,30 +417,7 @@ export async function getReports(req, res, next) {
     const params = [];
     let paramIdx = 1;
 
-    if (ward_id && ward_id !== 'all' && ward_id !== 'undefined' && ward_id !== 'null' && ward_id !== '') {
-      const rawWardIds = Array.isArray(ward_id)
-        ? ward_id
-        : (typeof ward_id === 'string' && ward_id.includes(',') ? ward_id.split(',').map((s) => s.trim()) : [ward_id]);
-      const wardIds = rawWardIds.filter((id) => id && id !== 'all' && id !== 'undefined' && id !== 'null');
 
-      if (wardIds.length > 0) {
-        for (const wid of wardIds) {
-          if (!isValidUUID(wid)) {
-            const err = new Error('Invalid ward_id filter. Expected a valid UUID.');
-            err.statusCode = 400;
-            return next(err);
-          }
-        }
-
-        if (wardIds.length === 1) {
-          conditions.push(`r.ward_id = $${paramIdx++}`);
-          params.push(wardIds[0]);
-        } else {
-          conditions.push(`r.ward_id = ANY($${paramIdx++}::uuid[])`);
-          params.push(wardIds);
-        }
-      }
-    }
 
     if (category_id && category_id !== 'all' && category_id !== '') {
       if (!isValidUUID(category_id)) {
@@ -538,14 +475,11 @@ export async function getReports(req, res, next) {
     const offset = (page - 1) * limit;
     const dataParams = [...params, limit, offset];
     const dataSql = `
-      SELECT 
+      SELECT
         r.id,
         r.report_number,
         r.reporter_id,
         rep.full_name AS reporter_name,
-        r.ward_id,
-        w.name AS ward_name,
-        w.ward_number,
         r.bin_id,
         b.bin_code,
         r.category_id,
@@ -573,15 +507,14 @@ export async function getReports(req, res, next) {
           WHERE h.report_id = r.id AND h.new_status = 'rejected'
           ORDER BY h.created_at DESC, h.id DESC LIMIT 1) AS rejection_reason
       FROM waste_reports r
-      LEFT JOIN wards w ON r.ward_id = w.id
       LEFT JOIN bins b ON r.bin_id = b.id
       LEFT JOIN waste_categories c ON r.category_id = c.id
       LEFT JOIN profiles rep ON r.reporter_id = rep.id
       LEFT JOIN LATERAL (
-        SELECT id, driver_id, vehicle_id 
-        FROM collection_assignments 
-        WHERE report_id = r.id 
-        ORDER BY created_at DESC 
+        SELECT id, driver_id, vehicle_id
+        FROM collection_assignments
+        WHERE report_id = r.id
+        ORDER BY created_at DESC
         LIMIT 1
       ) ca ON true
       LEFT JOIN profiles dp ON ca.driver_id = dp.id
@@ -641,14 +574,11 @@ export async function getReportById(req, res, next) {
     }
 
     const sql = `
-      SELECT 
+      SELECT
         r.id,
         r.report_number,
         r.reporter_id,
         rep.full_name AS reporter_name,
-        r.ward_id,
-        w.name AS ward_name,
-        w.ward_number,
         r.bin_id,
         b.bin_code,
         r.category_id,
@@ -670,22 +600,21 @@ export async function getReportById(req, res, next) {
         rec.after_photo_url AS proof_photo_url,
         rec.driver_notes AS proof_notes,
         (
-          SELECT reason 
-          FROM report_status_history 
-          WHERE report_id = r.id AND new_status = 'rejected' 
-          ORDER BY created_at DESC 
+          SELECT reason
+          FROM report_status_history
+          WHERE report_id = r.id AND new_status = 'rejected'
+          ORDER BY created_at DESC
           LIMIT 1
         ) AS rejection_reason
       FROM waste_reports r
-      LEFT JOIN wards w ON r.ward_id = w.id
       LEFT JOIN bins b ON r.bin_id = b.id
       LEFT JOIN waste_categories c ON r.category_id = c.id
       LEFT JOIN profiles rep ON r.reporter_id = rep.id
       LEFT JOIN LATERAL (
-        SELECT id, driver_id, vehicle_id 
-        FROM collection_assignments 
-        WHERE report_id = r.id 
-        ORDER BY created_at DESC 
+        SELECT id, driver_id, vehicle_id
+        FROM collection_assignments
+        WHERE report_id = r.id
+        ORDER BY created_at DESC
         LIMIT 1
       ) ca ON true
       LEFT JOIN profiles dp ON ca.driver_id = dp.id
@@ -728,7 +657,6 @@ export async function getReportById(req, res, next) {
 
 /**
  * PATCH /api/v1/reports/:id/status
- * Supervisor (ward-authorized) or admin only.
  * Strictly uses req.user.id for actor tracking; req.body.changed_by is ignored.
  */
 export async function updateReportStatus(req, res, next, { reReview = false } = {}) {
@@ -796,7 +724,7 @@ export async function updateReportStatus(req, res, next, { reReview = false } = 
 
     const updatedReport = await withTransaction(async (client) => {
       const selectSql = `
-        SELECT id, report_number, reporter_id, ward_id, status, deleted_at FROM waste_reports
+        SELECT id, report_number, reporter_id, status, deleted_at FROM waste_reports
         WHERE id = $1
         FOR UPDATE
       `;
@@ -810,7 +738,6 @@ export async function updateReportStatus(req, res, next, { reReview = false } = 
 
       const currentReport = selectResult.rows[0];
 
-      // Ward scoping for supervisors
 
       const currentStatus = currentReport.status;
       const allowedNextStatuses = ALLOWED_STATUS_TRANSITIONS[currentStatus];
@@ -1145,7 +1072,7 @@ export async function reopenReport(req, res, next) {
 
     const reopened = await withTransaction(async (client) => {
       const selectResult = await client.query(
-        'SELECT id, report_number, reporter_id, ward_id, status, resolved_at, updated_at FROM waste_reports WHERE id = $1 AND deleted_at IS NULL FOR UPDATE',
+        'SELECT id, report_number, reporter_id, status, resolved_at, updated_at FROM waste_reports WHERE id = $1 AND deleted_at IS NULL FOR UPDATE',
         [id]
       );
 
@@ -1247,7 +1174,7 @@ export async function escalateReport(req, res, next) {
 
     const escalated = await withTransaction(async (client) => {
       const selectResult = await client.query(
-        'SELECT id, report_number, ward_id, status, is_escalated FROM waste_reports WHERE id = $1 AND deleted_at IS NULL FOR UPDATE',
+        'SELECT id, report_number, status, is_escalated FROM waste_reports WHERE id = $1 AND deleted_at IS NULL FOR UPDATE',
         [id]
       );
 
@@ -1322,7 +1249,7 @@ export async function updateReportPriority(req, res, next) {
 
     const updated = await withTransaction(async (client) => {
       const selectResult = await client.query(
-        'SELECT id, report_number, ward_id, priority, created_at, status FROM waste_reports WHERE id = $1 AND deleted_at IS NULL FOR UPDATE',
+        'SELECT id, report_number, priority, created_at, status FROM waste_reports WHERE id = $1 AND deleted_at IS NULL FOR UPDATE',
         [id]
       );
 
@@ -1451,9 +1378,6 @@ export async function getEscalatedReports(req, res, next) {
       SELECT
         wr.id,
         wr.report_number,
-        wr.ward_id,
-        w.ward_number,
-        w.name AS ward_name,
         wr.category_id,
         c.name AS category_name,
         wr.latitude,
@@ -1467,7 +1391,6 @@ export async function getEscalatedReports(req, res, next) {
         wr.created_at,
         ROUND(EXTRACT(EPOCH FROM (NOW() - COALESCE(wr.sla_deadline, wr.created_at))) / 3600, 1) AS hours_overdue
       FROM waste_reports wr
-      LEFT JOIN wards w ON wr.ward_id = w.id
       LEFT JOIN waste_categories c ON wr.category_id = c.id
       WHERE wr.deleted_at IS NULL
         AND wr.status IN ('submitted', 'verified', 'assigned', 'in_progress')
@@ -1512,7 +1435,7 @@ export async function getReportHistory(req, res, next) {
     }
 
     const reportCheck = await query(
-      'SELECT id, report_number, reporter_id, ward_id, deleted_at FROM waste_reports WHERE id = $1',
+      'SELECT id, report_number, reporter_id, deleted_at FROM waste_reports WHERE id = $1',
       [id]
     );
 
@@ -1594,7 +1517,7 @@ export async function exportReportsCsv(req, res, next) {
       return next(err);
     }
 
-    const { ward_id, status, date_from, date_to } = req.query || {};
+    const { status, date_from, date_to } = req.query || {};
 
     let dateFromParsed = null;
     let dateToParsed = null;
@@ -1637,10 +1560,7 @@ export async function exportReportsCsv(req, res, next) {
     let paramIndex = 1;
 
 
-    if (ward_id && isValidUUID(ward_id)) {
-      conditions.push(`wr.ward_id = $${paramIndex++}`);
-      params.push(ward_id);
-    }
+
 
     if (status && ALLOWED_STATUSES.has(status)) {
       conditions.push(`wr.status = $${paramIndex++}`);
@@ -1664,8 +1584,6 @@ export async function exportReportsCsv(req, res, next) {
         wr.report_number,
         wr.status,
         wr.priority,
-        w.ward_number,
-        w.name AS ward_name,
         c.name AS category_name,
         wr.latitude,
         wr.longitude,
@@ -1673,7 +1591,6 @@ export async function exportReportsCsv(req, res, next) {
         wr.created_at,
         wr.resolved_at
       FROM waste_reports wr
-      LEFT JOIN wards w ON wr.ward_id = w.id
       LEFT JOIN waste_categories c ON wr.category_id = c.id
       ${whereClause}
       ORDER BY wr.created_at DESC
@@ -1686,8 +1603,6 @@ export async function exportReportsCsv(req, res, next) {
       'Report Number',
       'Status',
       'Priority',
-      'Ward Number',
-      'Ward Name',
       'Category',
       'Latitude',
       'Longitude',
@@ -1703,8 +1618,6 @@ export async function exportReportsCsv(req, res, next) {
         sanitizeCsvField(r.report_number),
         sanitizeCsvField(r.status),
         sanitizeCsvField(r.priority),
-        sanitizeCsvField(r.ward_number),
-        sanitizeCsvField(r.ward_name),
         sanitizeCsvField(r.category_name),
         sanitizeCsvField(r.latitude),
         sanitizeCsvField(r.longitude),
@@ -1740,7 +1653,7 @@ export async function getCurrentProfile(req, res, next) {
     }
 
     const result = await query(
-      'SELECT id, clerk_user_id, email, full_name, phone_number, role, ward_id, preferred_language, is_active, created_at, updated_at FROM profiles WHERE id = $1',
+      'SELECT id, clerk_user_id, email, full_name, phone_number, role, preferred_language, is_active, created_at, updated_at FROM profiles WHERE id = $1',
       [actor.id]
     );
 
@@ -1819,7 +1732,7 @@ export async function updateProfile(req, res, next) {
       UPDATE profiles
       SET ${updates.join(', ')}
       WHERE id = $${paramIndex}
-      RETURNING id, clerk_user_id, email, full_name, phone_number, role, ward_id, preferred_language, is_active, created_at, updated_at
+      RETURNING id, clerk_user_id, email, full_name, phone_number, role, preferred_language, is_active, created_at, updated_at
     `;
 
     const result = await query(updateSql, params);

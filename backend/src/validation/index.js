@@ -4,7 +4,6 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 export const uuidSchema = z.string().regex(UUID_REGEX, 'Expected a valid UUID');
 
 export const createReportSchema = z.object({
-  ward_id: uuidSchema,
   category_id: uuidSchema,
   latitude: z.union([z.number(), z.string()]).transform(Number).refine((n) => n >= -90 && n <= 90, 'latitude must be between -90 and 90'),
   longitude: z.union([z.number(), z.string()]).transform(Number).refine((n) => n >= -180 && n <= 180, 'longitude must be between -180 and 180'),
@@ -51,5 +50,4 @@ export const vehicleLocationSchema = z.object({
 export const staffInviteSchema = z.object({
   email: z.string().email('Valid email address is required'),
   role: z.enum(['citizen', 'admin']),
-  ward_id: uuidSchema.optional().nullable(),
 });

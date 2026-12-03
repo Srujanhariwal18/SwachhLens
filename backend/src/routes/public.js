@@ -41,17 +41,15 @@ router.get('/stats', async (req, res, next) => {
       total_reports: 142,
       resolved_reports: 118,
       in_progress_reports: 16,
-      active_wards: 10,
       clean_rate_percentage: 91.5,
     };
 
     try {
       const dbResult = await query(`
-        SELECT 
+        SELECT
           COUNT(*)::int AS total_reports,
           COUNT(*) FILTER (WHERE status = 'resolved')::int AS resolved_reports,
-          COUNT(*) FILTER (WHERE status IN ('in_progress', 'assigned'))::int AS in_progress_reports,
-          COUNT(DISTINCT ward_id)::int AS active_wards
+          COUNT(*) FILTER (WHERE status IN ('in_progress', 'assigned'))::int AS in_progress_reports
         FROM waste_reports
         WHERE deleted_at IS NULL
       `);
@@ -63,7 +61,6 @@ router.get('/stats', async (req, res, next) => {
           total_reports: total,
           resolved_reports: resolved,
           in_progress_reports: row.in_progress_reports || 0,
-          active_wards: row.active_wards || 1,
           clean_rate_percentage: total > 0 ? Math.round((resolved / total) * 1000) / 10 : 100,
         };
       }
@@ -96,7 +93,7 @@ router.post('/nearby', publicTrackingLimiter, async (req, res, next) => {
 router.post('/reports', publicReportLimiter, async (req, res, next) => {
   try {
     const {
-      ward_id,
+
       category_id,
       latitude,
       longitude,
@@ -108,26 +105,6 @@ router.post('/reports', publicReportLimiter, async (req, res, next) => {
       reporter_email,
       reporter_phone,
     } = req.body || {};
-
-    // 1. Validate / resolve ward_id (defaults to city-wide primary zone)
-    let effectiveWardId = ward_id;
-    if (!effectiveWardId || !isValidUUID(effectiveWardId)) {
-      const defaultWard = await query('SELECT id FROM wards ORDER BY ward_number ASC LIMIT 1');
-      if (defaultWard.rows.length > 0) {
-        effectiveWardId = defaultWard.rows[0].id;
-      } else {
-        const err = new Error('ward_id is required and must be a valid UUID.');
-        err.statusCode = 400;
-        return next(err);
-      }
-    } else {
-      const wardCheck = await query('SELECT id, name FROM wards WHERE id = $1', [effectiveWardId]);
-      if (wardCheck.rows.length === 0) {
-        const err = new Error('Ward not found.');
-        err.statusCode = 404;
-        return next(err);
-      }
-    }
 
     // 2. Validate coordinates
     const lat = typeof latitude === 'number' ? latitude : parseFloat(latitude);
@@ -182,7 +159,6 @@ router.post('/reports', publicReportLimiter, async (req, res, next) => {
         INSERT INTO waste_reports (
           report_number,
           reporter_id,
-          ward_id,
           category_id,
           latitude,
           longitude,
@@ -195,13 +171,12 @@ router.post('/reports', publicReportLimiter, async (req, res, next) => {
           reporter_email,
           reporter_phone
         )
-        VALUES ($1, NULL, $2, $3, $4, $5, $6, $7, $8, 'submitted', $9, $10, $11, $12)
+        VALUES ($1, NULL, $2, $3, $4, $5, $6, $7, 'submitted', $8, $9, $10, $11)
         RETURNING *
       `;
 
       const insertResult = await client.query(insertSql, [
         reportNumber,
-        effectiveWardId,
         verifiedCategoryId,
         lat,
         lon,
@@ -253,12 +228,9 @@ router.get('/reports/track/:identifier', publicTrackingLimiter, async (req, res,
 
     const cleanId = identifier.trim();
     const sql = `
-      SELECT 
+      SELECT
         r.id,
         r.report_number,
-        r.ward_id,
-        w.name AS ward_name,
-        w.ward_number,
         r.bin_id,
         b.bin_code,
         r.category_id,
@@ -280,10 +252,10 @@ router.get('/reports/track/:identifier', publicTrackingLimiter, async (req, res,
         rec.after_photo_url AS proof_photo_url,
         rec.driver_notes AS proof_notes,
         (
-          SELECT reason 
-          FROM report_status_history 
-          WHERE report_id = r.id AND new_status = 'rejected' 
-          ORDER BY created_at DESC 
+          SELECT reason
+          FROM report_status_history
+          WHERE report_id = r.id AND new_status = 'rejected'
+          ORDER BY created_at DESC
           LIMIT 1
         ) AS rejection_reason,
         CASE WHEN review.review_id IS NOT NULL THEN jsonb_build_object(
@@ -292,14 +264,13 @@ router.get('/reports/track/:identifier', publicTrackingLimiter, async (req, res,
         ) END AS admin_review
       FROM waste_reports r
       LEFT JOIN published_report_reviews review ON review.report_id = r.id
-      LEFT JOIN wards w ON r.ward_id = w.id
       LEFT JOIN bins b ON r.bin_id = b.id
       LEFT JOIN waste_categories c ON r.category_id = c.id
       LEFT JOIN LATERAL (
-        SELECT id, driver_id, vehicle_id 
-        FROM collection_assignments 
-        WHERE report_id = r.id 
-        ORDER BY created_at DESC 
+        SELECT id, driver_id, vehicle_id
+        FROM collection_assignments
+        WHERE report_id = r.id
+        ORDER BY created_at DESC
         LIMIT 1
       ) ca ON true
       LEFT JOIN profiles dp ON ca.driver_id = dp.id
@@ -320,7 +291,7 @@ router.get('/reports/track/:identifier', publicTrackingLimiter, async (req, res,
 
     // Fetch chronological status history
     const historySql = `
-      SELECT 
+      SELECT
         h.id,
         h.previous_status,
         h.new_status,
@@ -404,7 +375,7 @@ router.get('/reports/track/:identifier/review-photo/:reviewId', publicTrackingLi
  */
 router.get('/reports', async (req, res, next) => {
   try {
-    let { page = 1, limit = 20, status, ward_id, category_id, search, sort } = req.query;
+    let { page = 1, limit = 20, status, category_id, search, sort } = req.query;
     page = Math.max(1, parseInt(page, 10) || 1);
     limit = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
     const offset = (page - 1) * limit;
@@ -421,10 +392,7 @@ router.get('/reports', async (req, res, next) => {
       params.push(status.trim().toLowerCase());
     }
 
-    if (ward_id && isValidUUID(ward_id)) {
-      conditions.push(`r.ward_id = $${idx++}`);
-      params.push(ward_id.trim());
-    }
+
 
     if (category_id && isValidUUID(category_id)) {
       conditions.push(`r.category_id = $${idx++}`);
@@ -434,8 +402,8 @@ router.get('/reports', async (req, res, next) => {
     if (search && typeof search === 'string' && search.trim()) {
       const q = `%${search.trim().toLowerCase()}%`;
       conditions.push(`(
-        LOWER(r.report_number) LIKE $${idx} OR 
-        LOWER(r.address_description) LIKE $${idx} OR 
+        LOWER(r.report_number) LIKE $${idx} OR
+        LOWER(r.address_description) LIKE $${idx} OR
         LOWER(r.description) LIKE $${idx}
       )`);
       params.push(q);
@@ -448,11 +416,9 @@ router.get('/reports', async (req, res, next) => {
     const total = countRes.rows[0]?.total || 0;
 
     const dataSql = `
-      SELECT 
+      SELECT
         r.id,
         r.report_number,
-        r.ward_id,
-        w.name AS ward_name,
         r.category_id,
         c.name AS category_name,
         c.color_code AS category_color,
@@ -468,13 +434,12 @@ router.get('/reports', async (req, res, next) => {
         dp.full_name AS driver_name,
         rec.after_photo_url AS proof_photo_url
       FROM waste_reports r
-      LEFT JOIN wards w ON r.ward_id = w.id
       LEFT JOIN waste_categories c ON r.category_id = c.id
       LEFT JOIN LATERAL (
-        SELECT driver_id, vehicle_id, id 
-        FROM collection_assignments 
-        WHERE report_id = r.id 
-        ORDER BY created_at DESC 
+        SELECT driver_id, vehicle_id, id
+        FROM collection_assignments
+        WHERE report_id = r.id
+        ORDER BY created_at DESC
         LIMIT 1
       ) ca ON true
       LEFT JOIN profiles dp ON ca.driver_id = dp.id

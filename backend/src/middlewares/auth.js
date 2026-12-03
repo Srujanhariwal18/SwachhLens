@@ -18,7 +18,7 @@ export async function extractAuth(req, res, next) {
     if (clerkAuthEnabled()) {
       return res.status(401).json({ message: 'Please sign in through Clerk.' });
     }
-    const result = await query(`SELECT p.id, p.email, p.full_name, p.role, p.ward_id, p.is_active FROM auth_sessions s JOIN profiles p ON p.id=s.profile_id WHERE token_hash=$1 AND expires_at>NOW()`, [hashToken(match[1])]);
+    const result = await query(`SELECT p.id, p.email, p.full_name, p.role, p.is_active FROM auth_sessions s JOIN profiles p ON p.id=s.profile_id WHERE token_hash=$1 AND expires_at>NOW()`, [hashToken(match[1])]);
     const user = result.rows[0];
     if (!user) return res.status(401).json({ message: 'Session expired. Please sign in.' });
     if (!user.is_active || !['admin','citizen'].includes(user.role)) return res.status(403).json({ message: 'Account disabled.' });

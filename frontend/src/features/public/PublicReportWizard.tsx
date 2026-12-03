@@ -5,7 +5,7 @@ import { clerkEnabled } from '@/features/auth/clerkConfig';
 import React,{ useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getWards,getCategories,submitPublicReport,FALLBACK_WASTE_CATEGORIES,FALLBACK_WARDS } from '@/lib/api';
+import { getCategories,submitPublicReport,FALLBACK_WASTE_CATEGORIES } from '@/lib/api';
 import { Button } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Input';
 import { Textarea } from '@/shared/ui/Textarea';
@@ -40,7 +40,6 @@ export const PublicReportWizard: React.FC = () => {
   const [photoUrl, setPhotoUrl] = useState<string>('');
   const [photoPreview, setPhotoPreview] = useState<string>('');
   const [categoryId, setCategoryId] = useState<string>('');
-  const [wardId, setWardId] = useState<string>('');
   const [coordinates, setCoordinates] = useState<{ lat: number; lng: number }>({
     lat: 12.9716, // Bengaluru Central
     lng: 77.5946,
@@ -53,16 +52,13 @@ export const PublicReportWizard: React.FC = () => {
   const [submittedTicket, setSubmittedTicket] = useState<{
     ticketNumber: string;
     trackingUrl: string;
-    wardName?: string;
   } | null>(null);
   const [isCopied, setIsCopied] = useState<boolean>(false);
 
   // Queries with reliable fallback data
-  const { data: wards = [] } = useQuery({ queryKey: ['wards'], queryFn: getWards });
   const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: getCategories });
 
   const availableCategories = categories && categories.length > 0 ? categories : FALLBACK_WASTE_CATEGORIES;
-  const availableWards = wards && wards.length > 0 ? wards : FALLBACK_WARDS;
 
   // Handle Photo selection/drag
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -162,9 +158,7 @@ export const PublicReportWizard: React.FC = () => {
       return;
     }
     setErrorMessage(null);
-    if (!wardId && availableWards.length > 0) {
-      setWardId(availableWards[0].id);
-    }
+
     if (!addressDescription.trim()) {
       setErrorMessage('Enter a street address or nearby landmark.');
       return;
@@ -183,7 +177,6 @@ export const PublicReportWizard: React.FC = () => {
     setIsSubmitting(true);
     try {
       const response = await submitPublicReport({
-        ward_id: wardId || (wards.length > 0 ? wards[0].id : undefined) as any,
         category_id: categoryId || undefined,
         latitude: coordinates.lat,
         longitude: coordinates.lng,
@@ -247,7 +240,7 @@ export const PublicReportWizard: React.FC = () => {
       <div className="max-w-md mx-auto px-4">
         <div className="relative flex items-center justify-between">
           <div className="absolute top-1/2 left-0 w-full -translate-y-1/2 h-0.5 bg-secondary -z-0" />
-          <div 
+          <div
             className="absolute top-1/2 left-0 -translate-y-1/2 h-0.5 bg-emerald-600 transition-all duration-300 -z-0"
             style={{ width: step === 1 ? '0%' : step === 2 ? '50%' : '100%' }}
           />
@@ -490,11 +483,11 @@ export const PublicReportWizard: React.FC = () => {
                 Pinpoint the incident on the Bengaluru map and provide the landmark street address.
               </p>
             </div>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              type="button" 
-              onClick={detectLocation} 
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              onClick={detectLocation}
               className="text-xs gap-1.5 rounded-xl border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer self-start sm:self-auto"
             >
               <Navigation className="w-3.5 h-3.5 text-emerald-600" /> Detect My GPS
@@ -590,10 +583,10 @@ export const PublicReportWizard: React.FC = () => {
           {errorMessage && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{errorMessage}</p>}
           {/* Action Row */}
           <div className="pt-4 border-t border-border/60 flex items-center justify-between">
-            <Button 
-              variant="outline" 
-              type="button" 
-              onClick={() => setStep(1)} 
+            <Button
+              variant="outline"
+              type="button"
+              onClick={() => setStep(1)}
               className="gap-1.5 text-xs rounded-xl cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" /> Back to Photo
@@ -653,9 +646,9 @@ export const PublicReportWizard: React.FC = () => {
             <div>
               <span className="text-[10px] uppercase font-mono text-muted-foreground block font-bold">Category</span>
               <span className="font-bold text-foreground text-sm flex items-center gap-1.5 mt-0.5">
-                <span 
-                  className="w-2.5 h-2.5 rounded-full" 
-                  style={{ backgroundColor: selectedCategory?.color_code || '#10b981' }} 
+                <span
+                  className="w-2.5 h-2.5 rounded-full"
+                  style={{ backgroundColor: selectedCategory?.color_code || '#10b981' }}
                 />
                 {selectedCategory?.name || 'Municipal Waste'}
               </span>
@@ -711,10 +704,10 @@ export const PublicReportWizard: React.FC = () => {
           {errorMessage && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{errorMessage}</p>}
           {/* Action Row */}
           <div className="pt-4 border-t border-border/60 flex items-center justify-between">
-            <Button 
-              variant="outline" 
-              type="button" 
-              onClick={() => setStep(2)} 
+            <Button
+              variant="outline"
+              type="button"
+              onClick={() => setStep(2)}
               className="gap-1.5 text-xs rounded-xl cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" /> Back to Location

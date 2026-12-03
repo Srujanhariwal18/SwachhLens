@@ -1,6 +1,5 @@
 import { apiClient } from './client';
 import {
-Ward,
 WasteCategory,
 WasteReport,
 ReportStatus,
@@ -104,19 +103,12 @@ export const FALLBACK_WASTE_CATEGORIES: WasteCategory[] = [
   },
 ];
 
-export const FALLBACK_WARDS: Ward[] = [
-  { id: 'af3f21c1-da81-46c1-9eb4-0634ef660b3c', ward_number: 101, name: 'Ward 101 - Central Market', zone_name: 'Central Zone' },
-  { id: 'bb222222-2222-2222-2222-222222222222', ward_number: 102, name: 'Ward 102 - Tech Corridor', zone_name: 'North Zone' },
-  { id: 'cc333333-3333-3333-3333-333333333333', ward_number: 103, name: 'Ward 103 - Green Valley', zone_name: 'South Zone' },
-  { id: 'dd444444-4444-4444-4444-444444444444', ward_number: 104, name: 'Ward 104 - Industrial Estate', zone_name: 'West Zone' },
-  { id: 'ee555555-5555-5555-5555-555555555555', ward_number: 105, name: 'Ward 105 - Lakeside Residency', zone_name: 'East Zone' },
-];
+
 
 export const FALLBACK_SMART_BINS: SmartBin[] = [
   {
     id: 'bin-101-01',
     bin_code: 'BLR-BIN-101',
-    ward_id: 'af3f21c1-da81-46c1-9eb4-0634ef660b3c',
     category_id: '152f21d5-7af1-41f5-b845-cebbdee5175b',
     category_name: 'Organic / Wet Waste',
     category_color: '#22c55e',
@@ -132,7 +124,6 @@ export const FALLBACK_SMART_BINS: SmartBin[] = [
   {
     id: 'bin-102-02',
     bin_code: 'BLR-BIN-102',
-    ward_id: 'bb222222-2222-2222-2222-222222222222',
     category_id: '5c84d21a-3ea4-4ac3-8b57-1a6211e46b13',
     category_name: 'Dry / Recyclable Waste',
     category_color: '#3b82f6',
@@ -148,7 +139,6 @@ export const FALLBACK_SMART_BINS: SmartBin[] = [
   {
     id: 'bin-103-03',
     bin_code: 'BLR-BIN-103',
-    ward_id: 'cc333333-3333-3333-3333-333333333333',
     category_id: '20977008-d714-43ff-a45e-a487eb19d384',
     category_name: 'General Mixed Waste',
     category_color: '#6b7280',
@@ -164,7 +154,6 @@ export const FALLBACK_SMART_BINS: SmartBin[] = [
   {
     id: 'bin-104-04',
     bin_code: 'BLR-BIN-104',
-    ward_id: 'dd444444-4444-4444-4444-444444444444',
     category_id: 'acb0138d-e119-488a-8b0a-423b738e8c71',
     category_name: 'Construction & Debris',
     category_color: '#f59e0b',
@@ -180,7 +169,6 @@ export const FALLBACK_SMART_BINS: SmartBin[] = [
   {
     id: 'bin-105-05',
     bin_code: 'BLR-BIN-105',
-    ward_id: 'ee555555-5555-5555-5555-555555555555',
     category_id: '0f0c6439-a314-4243-9b54-6d3295429c2b',
     category_name: 'Hazardous & E-Waste',
     category_color: '#ef4444',
@@ -196,7 +184,6 @@ export const FALLBACK_SMART_BINS: SmartBin[] = [
   {
     id: 'bin-106-06',
     bin_code: 'BLR-BIN-106',
-    ward_id: 'af3f21c1-da81-46c1-9eb4-0634ef660b3c',
     category_id: '20977008-d714-43ff-a45e-a487eb19d384',
     category_name: 'General Mixed Waste',
     category_color: '#6b7280',
@@ -222,16 +209,7 @@ export async function getCategories(): Promise<WasteCategory[]> {
   }
 }
 
-export async function getWards(): Promise<Ward[]> {
-  try {
-    const res = await apiClient<Ward[]>('/wards');
-    if (Array.isArray(res) && res.length > 0) return res;
-    return FALLBACK_WARDS;
-  } catch (err) {
-    console.warn('Backend wards endpoint unavailable, falling back to municipal coverage zones', err);
-    return FALLBACK_WARDS;
-  }
-}
+
 
 export interface PublicReportSubmission {
   category_id?: string;
@@ -244,7 +222,6 @@ export interface PublicReportSubmission {
   reporter_name?: string;
   reporter_email?: string;
   reporter_phone?: string;
-  ward_id?: string;
 }
 
 export async function submitPublicReport(
