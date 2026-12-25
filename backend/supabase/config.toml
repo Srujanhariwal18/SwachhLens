@@ -1,11 +1,8 @@
 # Supabase configuration for Public Waste Collection Monitoring System Edge Functions
-# All functions verify Clerk JWTs or Svix webhook signatures programmatically,
+# Express verifies forwarded sessions. The webhook verifies its signature.
 # so Supabase gateway JWT verification is disabled.
 
 [functions.reports]
-verify_jwt = false
-
-[functions.wards]
 verify_jwt = false
 
 [functions.categories]

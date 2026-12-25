@@ -1,152 +1,95 @@
-import { test, describe, before, after, beforeEach } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import app from '../src/app.js';
-import { setPool, closePool } from '../src/config/database.js';
-
-let server;
-let baseUrl;
-
-before(async () => {
-  server = app.listen(0);
-  await new Promise((resolve) => server.once('listening', resolve));
-  const address = server.address();
-  baseUrl = `http://127.0.0.1:${address.port}`;
+import { fixture, report, missing } from './helpers/fixture.js';
+const f = fixture();
+test('vehicle registration, optional capacity and telemetry', async () => {
+  const r = f.request;
+  const v = await r('officer', '/vehicles', 201, 'POST', {
+    vehicle_type: 'mini_truck',
+    vehicle_number: 'T-1',
+    capacity_kg: 150,
+  });
+  const p = '/vehicles/' + v.id;
+  assert.equal(+v.capacity_kg, 150);
+  await r('officer', p, 400, 'PATCH', { capacity_kg: -1 });
+  await r('officer', p, 200, 'PATCH', { capacity_kg: 120 });
+  await r('resident', p + '/location', 403, 'POST', report);
+  await r('officer', p + '/location', 400, 'POST', { latitude: 91, longitude: 0 });
+  await r('officer', p + '/location', 200, 'POST', report);
+  await r('worker', p + '/location', 403, 'POST', report);
+  await r('officer', p + '/driver', 200, 'PATCH', { driver_id: f.worker.id });
+  await r('worker', p + '/location', 200, 'POST', report);
+  const item = await f.create();
+  await r('officer', '/reports/' + item.id + '/status', 200, 'PATCH', { status: 'verified' });
+  await r('officer', '/reports/field/' + item.id + '/assign', 200, 'POST', { worker_id: f.worker.id });
+  const breach = await r('officer', p + '/geofence-check', 200, 'POST', { ...report, latitude: 13 });
+  assert.equal(breach.within_geofence, false);
+  assert.equal(+(await r('officer', p)).current_latitude, 12);
+  await r('officer', '/vehicles/locations');
+  await r('officer', p + '/history');
+  await r('officer', p + '/geofence-check', 200, 'POST', report);
+  assert.equal((await f.db.query('SELECT * FROM vehicle_locations')).rows.length, 2);
+});
+test('nearest stop first and correct distance', async () => {
+  const result = await f.request('worker', '/routes/optimize', 200, 'POST', {
+    start_location: { latitude: 0, longitude: 0 },
+    waypoints: [3, 1, 2].map((longitude) => ({ latitude: 0, longitude })),
+  });
+  assert.deepEqual(
+    result.waypoints.map((x) => x.longitude),
+    [1, 2, 3],
+  );
+  assert.ok(Math.abs(result.total_distance_km - 333.6) < 0.1);
+});
+for (const stops of [[], [{}], [{ latitude: 91, longitude: 1 }], Array(101).fill(report)])
+  test('reject invalid stops ' + JSON.stringify(stops).slice(0, 22), () =>
+    f.request('resident', '/routes/optimize', 400, 'POST', { waypoints: stops }),
+  );
+for (const path of ['/routes/optimize', '/ai/classify-waste'])
+  test('private ' + path, () => f.request(null, path, 401, 'POST'));
+test('classifier rejects links', () =>
+  f.request('worker', '/ai/classify-waste', 400, 'POST', { photo_url: 'food.jpg' }));
+test('image bytes reach configured model and scores are ranked', async (t) => {
+  const fetch = globalThis.fetch;
+  process.env.WASTE_MODEL_URL = 'https://classifier.invalid';
+  t.after(() => {
+    delete process.env.WASTE_MODEL_URL;
+  });
+  const image = Buffer.from('89504e470d0a1a0a', 'hex');
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url !== process.env.WASTE_MODEL_URL) return fetch(url, init);
+    assert.deepEqual(init.body, image);
+    return Response.json([
+      { label: 'paper', score: 0.1 },
+      { label: 'glass', score: 0.9 },
+    ]);
+  });
+  assert.equal((await f.request('worker', '/ai/classify-waste', 200, 'POST', image)).category, 'glass');
 });
 
-after(async () => {
-  await closePool();
-  await new Promise((resolve, reject) => {
-    server.close((err) => (err ? reject(err) : resolve()));
+test('classification is explicit when no service is configured', async (t) => {
+  const previous = process.env.WASTE_MODEL_URL;
+  delete process.env.WASTE_MODEL_URL;
+  t.after(() => {
+    if (previous) process.env.WASTE_MODEL_URL = previous;
   });
+  await f.request('worker', '/ai/classify-waste', 503, 'POST', Buffer.from('89504e470d0a1a0a', 'hex'));
 });
-
-beforeEach(async () => {
-  await closePool();
-});
-
-const sampleDriverId = '11111111-1111-1111-1111-111111111111';
-const sampleCitizenId = '22222222-2222-2222-2222-222222222222';
-const sampleVehicleId = '33333333-3333-3333-3333-333333333333';
-
-describe('Vehicle Live GPS Telemetry API', () => {
-  test('POST /api/v1/vehicles/:id/location rejects citizen with 403', async () => {
-    const res = await fetch(`${baseUrl}/api/v1/vehicles/${sampleVehicleId}/location`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${sampleCitizenId}`,
-        'x-test-role': 'citizen',
-      },
-      body: JSON.stringify({ latitude: 12.9716, longitude: 77.5946 }),
-    });
-
-    assert.equal(res.status, 403);
+test('disabled field workers lose vehicle reporting access', async () => {
+  await f.request('officer', '/reports/field/workers', 200, 'POST', {
+    email: f.resident.email,
+    enabled: true,
   });
-
-  test('POST /api/v1/vehicles/:id/location rejects invalid coordinates with 400', async () => {
-    const res = await fetch(`${baseUrl}/api/v1/vehicles/${sampleVehicleId}/location`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${sampleDriverId}`,
-        'x-test-role': 'driver',
-      },
-      body: JSON.stringify({ latitude: 95.0, longitude: 77.5946 }),
-    });
-
-    assert.equal(res.status, 400);
-    const body = await res.json();
-    assert.match(body.message, /latitude/i);
+  const v = await f.request('officer', '/vehicles', 201, 'POST', {
+    vehicle_number: 'T-2',
+    vehicle_type: 'compactor',
   });
-
-  test('POST /api/v1/vehicles/:id/location updates coordinates and logs telemetry', async () => {
-    const queries = [];
-    const mockClient = {
-      async query(text, params) {
-        queries.push({ text, params });
-        if (text === 'BEGIN' || text === 'COMMIT') return { rows: [] };
-        if (text.includes('SELECT id, vehicle_number, status FROM collection_vehicles')) {
-          return { rows: [{ id: sampleVehicleId, vehicle_number: 'KA-01-EA-1234', status: 'active' }] };
-        }
-        if (text.includes('UPDATE collection_vehicles')) {
-          return {
-            rows: [
-              {
-                id: sampleVehicleId,
-                vehicle_number: 'KA-01-EA-1234',
-                current_latitude: '12.9716000',
-                current_longitude: '77.5946000',
-                last_gps_at: new Date().toISOString(),
-              },
-            ],
-          };
-        }
-        if (text.includes('INSERT INTO vehicle_locations')) {
-          return { rows: [] };
-        }
-        return { rows: [] };
-      },
-      release() {},
-    };
-
-    setPool({
-      end: async () => {},
-      connect: async () => mockClient,
-    });
-
-    const res = await fetch(`${baseUrl}/api/v1/vehicles/${sampleVehicleId}/location`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${sampleDriverId}`,
-        'x-test-role': 'driver',
-      },
-      body: JSON.stringify({
-        latitude: 12.9716,
-        longitude: 77.5946,
-        speed_kmh: 32.5,
-        heading: 180,
-      }),
-    });
-
-    assert.equal(res.status, 200);
-    const body = await res.json();
-    assert.equal(body.status, 'success');
-    assert.equal(body.data.current_latitude, '12.9716000');
+  await f.request('officer', '/vehicles/' + v.id + '/driver', 200, 'PATCH', {
+    driver_id: f.resident.id,
   });
-
-  test('GET /api/v1/vehicles/locations returns active vehicle locations', async () => {
-    setPool({
-      end: async () => {},
-      async query(text) {
-        if (text.includes('SELECT') && text.includes('FROM collection_vehicles')) {
-          return {
-            rows: [
-              {
-                id: sampleVehicleId,
-                vehicle_number: 'KA-01-EA-1234',
-                vehicle_type: 'compactor',
-                current_latitude: '12.9716000',
-                current_longitude: '77.5946000',
-                last_gps_at: new Date().toISOString(),
-              },
-            ],
-          };
-        }
-        return { rows: [] };
-      },
-    });
-
-    const res = await fetch(`${baseUrl}/api/v1/vehicles/locations`, {
-      headers: {
-        Authorization: `Bearer ${sampleDriverId}`,
-        'x-test-role': 'driver',
-      },
-    });
-
-    assert.equal(res.status, 200);
-    const body = await res.json();
-    assert.equal(body.data.length, 1);
-    assert.equal(body.data[0].vehicle_number, 'KA-01-EA-1234');
+  await f.request('officer', '/reports/field/workers', 200, 'POST', {
+    email: f.resident.email,
+    enabled: false,
   });
+  await f.request('resident', '/vehicles/' + v.id + '/location', 403, 'POST', report);
 });

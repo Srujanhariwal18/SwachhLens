@@ -1,3 +1,4 @@
+import {LiveCamera} from '@/shared/LiveCamera';
 import { PhotoAdvice } from '@/shared/PhotoAdvice';
 import { mockMode } from '@/lib/mocks/mockMode';
 import { apiClient } from '@/lib/api/client';
@@ -60,19 +61,37 @@ export const PublicReportWizard: React.FC = () => {
 
   const availableCategories = categories && categories.length > 0 ? categories : FALLBACK_WASTE_CATEGORIES;
 
-  // Handle Photo selection/drag
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = reader.result as string;
-        setPhotoPreview(result);
-        setPhotoUrl(result);
-        setErrorMessage(null);
-      };
-      reader.readAsDataURL(file);
+  // Keep the public JSON payload within the API limit and discard embedded metadata.
+  async function preparePhoto(file: File) {
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>10*1024*1024) {
+      setErrorMessage('Choose a JPEG, PNG or WebP photo up to 10MB.');
+      return;
     }
+    try {
+      const image=await createImageBitmap(file);
+      try {
+        const canvas=document.createElement('canvas');
+        let scale=Math.min(1,1600/Math.max(image.width,image.height));
+        for (let i=0;i<6;i++,scale*=.75) {
+          canvas.width=Math.max(1,Math.round(image.width*scale));
+          canvas.height=Math.max(1,Math.round(image.height*scale));
+          const context=canvas.getContext('2d');
+          if(!context)break;
+          context.drawImage(image,0,0,canvas.width,canvas.height);
+          const result=canvas.toDataURL('image/jpeg',.84);
+          if(result.startsWith('data:image/jpeg;') && result.length<900000){
+            setPhotoPreview(result);setPhotoUrl(result);setErrorMessage(null);
+            return;
+          }
+        }
+      } finally {image.close();}
+    } catch { /* Show the same guidance for malformed or unsupported photos. */ }
+    setErrorMessage('Could not prepare the photo. Choose another image.');
+  }
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file=e.target.files?.[0];
+    if(file)void preparePhoto(file);
+    e.target.value='';
   };
 
   // Sample photo picker for instant frictionless testing
@@ -337,10 +356,10 @@ export const PublicReportWizard: React.FC = () => {
                   </div>
                   <div className="flex justify-center gap-2">
                     <label className="focus-within:ring-2 focus-within:ring-primary cursor-pointer">
-                      <Button variant="outline" size="sm" type="button" className="text-xs rounded-xl">
+                      <Button variant="outline" size="sm" type="button" onClick={()=>document.getElementById("replace-waste-photo")?.click()} className="text-xs rounded-xl">
                         Replace Photo
                       </Button>
-                      <input
+                      <input id="replace-waste-photo"
                         type="file"
                         accept="image/*"
                         onChange={handlePhotoUpload}
@@ -350,7 +369,8 @@ export const PublicReportWizard: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <label className="focus-within:ring-2 focus-within:ring-primary cursor-pointer block space-y-3 py-4">
+                <div className="space-y-3 py-4">
+                <label htmlFor="waste-photo" className="cursor-pointer block space-y-3">
                   <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mx-auto group-hover:scale-105 group-hover:bg-emerald-500/20 transition-all">
                     <Upload className="w-7 h-7" />
                   </div>
@@ -358,17 +378,18 @@ export const PublicReportWizard: React.FC = () => {
                     <span className="text-sm font-bold text-foreground block">
                       Add a photo
                     </span>
-                    <span className="text-xs text-muted-foreground block">
-                      Take a photo or choose one from your device
-                    </span>
                   </div>
-                  <input
+                  </label>
+                  <div className="text-xs text-muted-foreground">
+                    <LiveCamera inline onCapture={preparePhoto}/> or <label htmlFor="waste-photo" className="cursor-pointer hover:underline">choose one from your device</label>
+                  </div>
+                  <input id="waste-photo"
                     type="file"
                     accept="image/*"
                     onChange={handlePhotoUpload}
-                    className="hidden"
+                    className="sr-only"
                   />
-                </label>
+                </div>
               )}
             </div>
 

@@ -1,3 +1,4 @@
+import { enablePush } from '@/lib/push';
 import React,{ useState,useRef,useEffect } from 'react';
 import { useQuery,useMutation,useQueryClient } from '@tanstack/react-query';
 import { getNotifications,markNotificationRead,markAllNotificationsRead } from '@/lib/api';
@@ -49,7 +50,7 @@ export const NotificationBell: React.FC = () => {
     <div className="relative" ref={containerRef}>
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => { setIsOpen(!isOpen); if (!isOpen) void enablePush().catch(() => {}); }}
         className="relative p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary/70 transition-all focus:outline-hidden focus:ring-2 focus:ring-primary/40 cursor-pointer"
         aria-label="View notifications"
         title="In-App Notifications"

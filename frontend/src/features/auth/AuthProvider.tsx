@@ -1,3 +1,4 @@
+import { stopPush } from '@/lib/push';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { ClerkProvider, useAuth as useClerkAuth, useClerk } from '@clerk/react';
 import type { AuthResponse, UserProfile } from '@/types';
@@ -89,6 +90,7 @@ function SessionProvider({ children, clerk }: React.PropsWithChildren<{ clerk?: 
   const signUp: AuthContext['signUp'] = async data => acceptLocalSession(await signUpApi(data));
 
   const signOut = async () => {
+    await stopPush().catch(() => {});
     try {
       if (!clerkEnabled && sessionStore.getItem(tokenKey)) await apiClient('/auth/sign-out', { method: 'POST' });
     } catch {

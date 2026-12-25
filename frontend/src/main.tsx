@@ -1,3 +1,4 @@
+import {startLive} from './lib/live';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
@@ -21,6 +22,7 @@ const queryClient = new QueryClient({
 async function bootstrap() {
   // Initialize MSW Mock Service Worker in browser
   await initMocks();
+  void startLive(queryClient).catch(() => console.warn('Live refresh unavailable.'));
 
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import {startDelivery} from './services/delivery/index.js';
 import app, { mountReadiness } from './app.js';
 import { closePool, checkConnection } from './config/database.js';
 import { createShutdownHandler } from './shutdown.js';
@@ -28,6 +29,7 @@ try {
   console.warn('Warning: Database connectivity check failed:', err.message);
 }
 
+startDelivery();
 const server = app.listen(PORT, HOST, () => {
   console.log('\x1b[32m%s\x1b[0m', '=====================================================');
   console.log('\x1b[32m%s\x1b[0m', '  CleanCity - Public Waste Monitoring System');

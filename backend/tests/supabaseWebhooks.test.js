@@ -386,7 +386,7 @@ describe('Supabase Edge Function: clerk-webhook', () => {
         type: 'user.created',
         data: {
           id: 'user_clerk_admin_test',
-          email_addresses: [{ id: 'email_admin', email_address: 'admin@example.com' }],
+          email_addresses: [{ id: 'email_admin', verification: {status:'verified'}, email_address: 'admin@example.com' }],
           primary_email_address_id: 'email_admin',
           first_name: 'System',
           last_name: 'Admin',

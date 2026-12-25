@@ -56,7 +56,7 @@ graph LR
     end
 
     subgraph Data["PostgreSQL / Supabase"]
-        DB[("21 Schema Migrations\nReports, Bins, Vehicles, Profiles, Audits")]
+        DB[("30 Schema Migrations\nReports, Bins, Vehicles, Profiles, Audits")]
     end
 
     Public -->|Vite Proxy /api/v1| Middleware
@@ -74,7 +74,7 @@ graph LR
 | :--- | :--- |
 | **Frontend** | React 18, TypeScript, Vite, Tailwind CSS, TanStack React Query, React Router v6, Leaflet, Recharts, Lucide Icons, i18next |
 | **Backend** | Node.js (ESM), Express 5, Zod, Pino Logger, Helmet, CORS, Prom-client (Prometheus `/metrics`) |
-| **Database** | PostgreSQL (`pg` pool) / Supabase, 21 versioned SQL migrations, transactional state machine |
+| **Database** | PostgreSQL (`pg` pool) / Supabase, 30 versioned SQL migrations, transactional state machine |
 | **Auth** | Clerk (`@clerk/backend`, `@clerk/react`) and PostgreSQL roles |
 
 ---
@@ -86,7 +86,6 @@ Public-Waste-collection-Monitoring-System/
 ├── backend/                  # Express 5 REST API & background jobs
 │   ├── bin/                  # CLI tools (migrate, seed, user management)
 │   ├── certs/                # SSL certificates for PostgreSQL TLS
-│   ├── database/             # Backend copy of migrations & seeds
 │   ├── scripts/              # Verification & demo scripts
 │   ├── src/
 │   │   ├── config/           # Environment & database pool setup
@@ -116,22 +115,26 @@ Public-Waste-collection-Monitoring-System/
 │   └── package.json
 │
 └── database/                 # Canonical PostgreSQL SQL migrations & seeds
-    ├── migrations/           # 001 through 021 SQL migrations
+    ├── migrations/           # 001 through 030 SQL migrations
     └── seeds/                # dev_seed.sql
 ```
 
 ---
 
+## Collection services
+
+See [setup and API details](docs/collection-services.md) for field assignments, live updates, vehicle measurements, browser push, email, routing, on-device and server classification, and the optional administrator city view at `/admin/city`.
+
 ## Getting Started
 
 ### Prerequisites
-- **Node.js** `>= 20.x`
+- **Node.js** `24.x`
 - **npm** `>= 10.x`
 - A **PostgreSQL** or **Supabase** database instance
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/srujanhariwal/Public-Waste-collection-Monitoring-System.git
+git clone https://github.com/Srujanhariwal18/Public-Waste-collection-Monitoring-System.git
 cd Public-Waste-collection-Monitoring-System
 ```
 
@@ -206,9 +209,9 @@ All API endpoints are served under `/api/v1` (plus `/health`, `/ready`, and `/me
 | **Public** | `/api/v1/public` | Anonymous report submission, live ticket tracking, public feed, citywide stats |
 | **Reports** | `/api/v1/reports` | Paginated report queries, status updates, CSV export, report details |
 | **Smart Bins** | `/api/v1/bins` | IoT bin telemetry & fill-level status |
-| **Categories & Wards** | `/api/v1/categories`, `/api/v1/wards` | Waste classification streams and municipal ward metadata |
+| **Categories** | `/api/v1/categories` | Active waste categories |
 | **Vehicles & Analytics** | `/api/v1/vehicles`, `/api/v1/analytics` | Fleet status and operational overview metrics |
-| **Admin** | `/api/v1/admin` | User role/status management, audit logs, category & ward administration |
+| **Admin** | `/api/v1/admin` | User role/status management, audit logs, category administration |
 | **Auth & Users** | `/api/v1/auth`, `/api/v1/users` | Sign-in, sign-up, current profile, session management |
 | **Observability** | `/health`, `/ready`, `/metrics` | Service liveness, database readiness, Prometheus metrics |
 

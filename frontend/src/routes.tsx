@@ -42,6 +42,8 @@ const InactiveAccountPage = lazy(() =>
   import('@/features/auth/InactiveAccountPage').then((m) => ({ default: m.InactiveAccountPage }))
 );
 
+const CityView = lazy(() => import('@/features/admin/CityView'));
+
 // Admin Operations Views (Head of Operations)
 const AdminOverview = lazy(() =>
   import('@/features/admin/AdminOverview').then((m) => ({ default: m.AdminOverview }))
@@ -129,6 +131,7 @@ export const AppRoutes: React.FC = () => {
             }
           />
 
+          <Route path="/admin/city" element={<RouteGuard allowedRoles={['admin']}><CityView /></RouteGuard>} />
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

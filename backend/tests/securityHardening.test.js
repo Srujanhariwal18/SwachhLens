@@ -1,5 +1,6 @@
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import {setPool} from '../src/config/database.js';
 import app, { sanitizeLogMessage } from '../src/app.js';
 import { createRateLimiter, resetRateLimits } from '../src/middlewares/rateLimiter.js';
 import { getAdminEmails as getReportsAdminEmails } from '../src/controllers/reports.js';
@@ -8,6 +9,7 @@ let server;
 let baseUrl;
 
 before(async () => {
+  setPool({query:async()=>({rows:[]})});
   server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   const address = server.address();
@@ -148,7 +150,7 @@ describe('Security Hardening & Rate Limiting', () => {
   });
 
   test('Cache-Control headers: public reference GET routes allow public caching', async () => {
-    const res = await fetch(`${baseUrl}/api/v1/wards`);
+    const res = await fetch(`${baseUrl}/api/v1/categories`);
     const cacheControl = res.headers.get('cache-control');
     assert.ok(cacheControl?.includes('public'), 'Public reference routes should allow public caching');
   });

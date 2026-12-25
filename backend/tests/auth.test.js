@@ -92,8 +92,6 @@ test('local admin sign-in is limited to the configured address', async t => {
 test('retired workflows no longer expose API endpoints', async () => {
   for (const [method, path] of [
     ['POST', '/auth/forgot-password'],
-    ['POST', '/ai/classify-waste'],
-    ['POST', '/routes/optimize'],
     ['POST', '/assignments'],
     ['GET', '/verification/pending'],
   ]) {

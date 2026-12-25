@@ -1,21 +1,18 @@
-/**
- * SMTP Delivery Provider
- */
-export async function sendSmtpEmail({ to, subject, html: _html, text: _text }) {
-  if (process.env.EMAIL_DELIVERY_ENABLED !== 'true') {
-    return { delivered: false, reason: 'EMAIL_DELIVERY_ENABLED is not true' };
-  }
-
-  // Pluggable transport (e.g. nodemailer or HTTP gateway)
-  // Safely logs or delegates if SMTP credentials are provided
-  const host = process.env.SMTP_HOST;
-  const _port = process.env.SMTP_PORT || 587;
-  const user = process.env.SMTP_USER;
-
-  if (!host || !user) {
-    return { delivered: false, reason: 'SMTP credentials not configured' };
-  }
-
-  // Delivery simulation / pluggable hook
-  return { delivered: true, provider: 'smtp', to, subject };
+import nodemailer from 'nodemailer';
+export async function sendSmtpEmail({ to, subject, text }) {
+  const { EMAIL_FROM: from, SMTP_HOST: host, SMTP_USER: user, SMTP_PASS: pass } = process.env;
+  const port = Number(process.env.SMTP_PORT || 587);
+  if (!from || !host || !user || !pass) throw Error('Missing SMTP configuration');
+  const transport = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    requireTLS: true,
+    auth: { user, pass },
+    connectionTimeout: 10000,
+    socketTimeout: 15000,
+  });
+  const info = await transport.sendMail({ from, to: { address: to, name: '' }, subject, text });
+  if (!info.accepted.length) throw Error('SMTP rejected');
+  return { delivered: true, provider: 'smtp' };
 }

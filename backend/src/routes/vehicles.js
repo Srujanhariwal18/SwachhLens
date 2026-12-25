@@ -15,6 +15,8 @@ import {
 const router = Router();
 
 router.use(requireAuth);
+router.post('/:id/location', updateVehicleLocation);
+router.use(requireRole('admin'));
 
 router.get('/locations', requireRole('admin'), getVehicleLocations);
 router.get('/', getVehicles);
@@ -23,7 +25,7 @@ router.get('/:id', getVehicleById);
 router.patch('/:id', requireRole('admin'), updateVehicle);
 router.patch('/:id/driver', requireRole('admin'), assignVehicleDriver);
 router.get('/:id/history', getVehicleHistory);
-router.post('/:id/location', updateVehicleLocation);
+
 router.post('/:id/geofence-check', checkVehicleGeofence);
 
 export default router;

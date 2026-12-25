@@ -1118,7 +1118,7 @@ export async function reopenReport(req, res, next) {
              resolved_at = NULL,
              is_escalated = TRUE,
              escalated_at = NOW(),
-             worker_id=NULL, proof_version=NULL, worker_note=NULL, reopened_count = reopened_count + 1,
+             worker_id=NULL, proof_version=NULL, weight_collected_kg=NULL, worker_note=NULL, reopened_count = reopened_count + 1,
              sla_deadline = NOW() + INTERVAL '24 hours',
              updated_at = NOW()
          WHERE id = $1 AND status = 'resolved'

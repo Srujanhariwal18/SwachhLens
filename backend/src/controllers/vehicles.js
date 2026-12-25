@@ -1,3 +1,5 @@
+const numeric = value => typeof value === 'number' || (typeof value === 'string' && value.trim()) ? Number(value) : NaN;
+const validCapacity = value => Number.isFinite(value) && value >= 0.01 && value <= 99999999.99;
 import { query, withTransaction } from '../config/database.js';
 import { calculateDistanceMeters } from '../services/duplicateDetection.js';
 import { isValidUUID } from '../utils/validation.js';
@@ -68,7 +70,7 @@ export async function getVehicles(req, res, next) {
       SELECT
         v.id,
         v.vehicle_number,
-        v.vehicle_type,
+        v.vehicle_type, v.capacity_kg,
         v.assigned_driver_id,
         p.full_name AS driver_name,
         p.phone_number AS driver_phone,
@@ -125,7 +127,7 @@ export async function getVehicleById(req, res, next) {
       `SELECT
          v.id,
          v.vehicle_number,
-         v.vehicle_type,
+         v.vehicle_type, v.capacity_kg,
          v.assigned_driver_id,
          p.full_name AS driver_name,
          p.phone_number AS driver_phone,
@@ -209,30 +211,32 @@ export async function createVehicle(req, res, next) {
         return next(err);
       }
       const driverCheck = await query(
-        'SELECT id, role, is_active FROM profiles WHERE id = $1',
+        'SELECT id, role, field_worker, is_active FROM profiles WHERE id = $1',
         [assigned_driver_id]
       );
-      if (driverCheck.rows.length === 0 || driverCheck.rows[0].role !== 'admin' || !driverCheck.rows[0].is_active) {
-        const err = new Error('assigned_driver_id must refer to an active administrator.');
+      if (driverCheck.rows.length === 0 || (driverCheck.rows[0].role !== 'admin' && !driverCheck.rows[0].field_worker) || !driverCheck.rows[0].is_active) {
+        const err = new Error('assigned_driver_id must refer to an active field worker or administrator.');
         err.statusCode = 400;
         return next(err);
       }
     }
 
+    const capacity = req.body.capacity_kg ?? null;
+    if(capacity!==null && !validCapacity(capacity)) return res.status(400).json({message:'Invalid capacity in kg.'});
     const insertSql = `
       INSERT INTO collection_vehicles (
         vehicle_number,
         vehicle_type,
-        assigned_driver_id
+        assigned_driver_id, capacity_kg
       )
-      VALUES ($1, $2, $3)
+      VALUES ($1, $2, $3, $4)
       RETURNING *
     `;
 
     const result = await query(insertSql, [
       vehicle_number.trim(),
       normType,
-      assigned_driver_id || null,
+      assigned_driver_id || null, capacity,
     ]);
 
     res.status(201).json({
@@ -287,6 +291,12 @@ export async function updateVehicle(req, res, next) {
     const params = [];
     let paramIdx = 1;
 
+    const capacity = req.body?.capacity_kg;
+    if(capacity!==undefined){
+      if(capacity!==null && !validCapacity(capacity)) return res.status(400).json({message:'Invalid capacity in kg.'});
+      updates.push('capacity_kg = $'+paramIdx++);
+      params.push(capacity);
+    }
     if (vehicle_type !== undefined) {
       const normType = String(vehicle_type).trim().toLowerCase();
       if (!ALLOWED_VEHICLE_TYPES.has(normType)) {
@@ -382,7 +392,7 @@ export async function assignVehicleDriver(req, res, next) {
       }
 
       const driverCheck = await query(
-        'SELECT id, role, is_active FROM profiles WHERE id = $1',
+        'SELECT id, role, field_worker, is_active FROM profiles WHERE id = $1',
         [driver_id]
       );
 
@@ -392,8 +402,8 @@ export async function assignVehicleDriver(req, res, next) {
         return next(err);
       }
 
-      if (driverCheck.rows[0].role !== 'admin') {
-        const err = new Error('The assigned operator must be an administrator.');
+      if ((driverCheck.rows[0].role !== 'admin' && !driverCheck.rows[0].field_worker)) {
+        const err = new Error('The assigned operator must be a field worker or administrator.');
         err.statusCode = 400;
         return next(err);
       }
@@ -511,7 +521,7 @@ export async function updateVehicleLocation(req, res, next) {
       return next(err);
     }
 
-    if (!['driver', 'admin'].includes(actor.role)) {
+    if (!['citizen', 'admin'].includes(actor.role)) {
       const err = new Error('Forbidden. Only drivers and administrators can report vehicle location.');
       err.statusCode = 403;
       return next(err);
@@ -524,22 +534,10 @@ export async function updateVehicleLocation(req, res, next) {
       return next(err);
     }
 
-    // Per-vehicle rate limit (min 5s between pings), disabled in test unless explicitly testing
-    const now = Date.now();
-    if (process.env.NODE_ENV !== 'test' || req.headers['x-test-rate-limit'] === 'true') {
-      const lastPing = vehicleLocationPings.get(id);
-      if (lastPing && now - lastPing < 5000) {
-        const err = new Error('Rate limit exceeded. Minimum 5 seconds required between location pings for this vehicle.');
-        err.statusCode = 429;
-        return next(err);
-      }
-      vehicleLocationPings.set(id, now);
-    }
-
     const { latitude, longitude, speed_kmh, heading } = req.body || {};
 
-    const lat = parseFloat(latitude);
-    const lon = parseFloat(longitude);
+    const lat = numeric(latitude);
+    const lon = numeric(longitude);
 
     if (isNaN(lat) || lat < -90 || lat > 90) {
       const err = new Error('latitude must be a valid number between -90 and 90.');
@@ -555,8 +553,8 @@ export async function updateVehicleLocation(req, res, next) {
 
     let speed = null;
     if (speed_kmh !== undefined && speed_kmh !== null) {
-      speed = parseFloat(speed_kmh);
-      if (isNaN(speed) || speed < 0) {
+      speed = numeric(speed_kmh);
+      if (!Number.isFinite(speed) || speed < 0) {
         const err = new Error('speed_kmh must be a non-negative number.');
         err.statusCode = 400;
         return next(err);
@@ -565,7 +563,7 @@ export async function updateVehicleLocation(req, res, next) {
 
     let hdg = null;
     if (heading !== undefined && heading !== null) {
-      hdg = parseFloat(heading);
+      hdg = numeric(heading);
       if (isNaN(hdg) || hdg < 0 || hdg > 360) {
         const err = new Error('heading must be between 0 and 360 degrees.');
         err.statusCode = 400;
@@ -576,16 +574,31 @@ export async function updateVehicleLocation(req, res, next) {
     const updated = await withTransaction(async (client) => {
       // 1. Verify vehicle exists and driver authorization
       const vehicleCheck = await client.query(
-        'SELECT id, vehicle_number, status FROM collection_vehicles WHERE id = $1',
-        [id]
+        `SELECT id, vehicle_number, status FROM collection_vehicles WHERE id = $1
+         AND ($2 OR (assigned_driver_id=$3 AND EXISTS (SELECT FROM profiles WHERE id=$3 AND is_active AND field_worker)))
+         FOR UPDATE`,
+        [id,actor.role==='admin',actor.id]
       );
 
+      if (!vehicleCheck.rows.length && actor.role !== 'admin') throw Object.assign(new Error('No assigned vehicle.'),{statusCode:403});
       if (vehicleCheck.rows.length === 0) {
         const err = new Error('Collection vehicle not found.');
         err.statusCode = 404;
         throw err;
       }
 
+
+      // Per-vehicle rate limit (min 5s between pings), disabled in test unless explicitly testing
+      const now = Date.now();
+      if (process.env.NODE_ENV !== 'test' || req.headers['x-test-rate-limit'] === 'true') {
+        const lastPing = vehicleLocationPings.get(id);
+        if (lastPing && now - lastPing < 5000) {
+          const err = new Error('Rate limit exceeded. Minimum 5 seconds required between location pings for this vehicle.');
+          err.statusCode = 429;
+          throw err;
+        }
+        vehicleLocationPings.set(id, now);
+      }
 
       // 2. Update current coordinates on collection_vehicles
       const updateResult = await client.query(
@@ -697,10 +710,10 @@ export async function checkVehicleGeofence(req, res, next) {
       return next(err);
     }
 
-    const { latitude, longitude, target_latitude, target_longitude, max_deviation_meters = 1000, radius_meters } = req.body || {};
-    const lat = parseFloat(latitude !== undefined ? latitude : target_latitude);
-    const lon = parseFloat(longitude !== undefined ? longitude : target_longitude);
-    const maxDev = parseFloat(max_deviation_meters !== undefined ? max_deviation_meters : (radius_meters || 1000));
+    const { latitude, longitude, target_latitude, target_longitude, max_deviation_meters, radius_meters } = req.body || {};
+    const lat = numeric(latitude !== undefined ? latitude : target_latitude);
+    const lon = numeric(longitude !== undefined ? longitude : target_longitude);
+    const maxDev = numeric(max_deviation_meters !== undefined ? max_deviation_meters : (radius_meters ?? 1000));
 
     if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
       const err = new Error('Valid latitude and longitude numbers are required.');
@@ -708,7 +721,7 @@ export async function checkVehicleGeofence(req, res, next) {
       return next(err);
     }
 
-    if (isNaN(maxDev) || maxDev <= 0) {
+    if (!Number.isFinite(maxDev) || maxDev <= 0) {
       const err = new Error('max_deviation_meters must be a positive number.');
       err.statusCode = 400;
       return next(err);
@@ -731,7 +744,9 @@ export async function checkVehicleGeofence(req, res, next) {
        LEFT JOIN waste_reports wr ON ca.report_id = wr.id
        LEFT JOIN bins b ON ca.bin_id = b.id
        WHERE ca.vehicle_id = $1 AND ca.status IN ('assigned', 'in_progress')
-         AND (wr.latitude IS NOT NULL OR b.latitude IS NOT NULL)`,
+         AND (wr.latitude IS NOT NULL OR b.latitude IS NOT NULL)
+       UNION ALL SELECT r.id,r.latitude,r.longitude FROM waste_reports r JOIN collection_vehicles v ON v.assigned_driver_id=r.worker_id
+       WHERE v.id=$1 AND r.deleted_at IS NULL AND r.status IN ('assigned','in_progress')`,
       [id]
     );
 

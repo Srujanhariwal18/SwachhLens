@@ -37,7 +37,7 @@ export async function processSlaBreaches(db = { query, withTransaction }) {
 
   for (const report of reports) {
     try {
-      await execTx(async (client) => {
+      const changed = await execTx(async (client) => {
         // Lock row to prevent race conditions
         const lockRes = await client.query(
           `SELECT id, is_escalated, status, reporter_id, report_number
@@ -46,7 +46,7 @@ export async function processSlaBreaches(db = { query, withTransaction }) {
           [report.id]
         );
 
-        if (lockRes.rows.length === 0 || lockRes.rows[0].is_escalated) {
+        if (lockRes.rows.length === 0 || lockRes.rows[0].is_escalated || ['resolved','rejected'].includes(lockRes.rows[0].status)) {
           return;
         }
 
@@ -96,8 +96,9 @@ export async function processSlaBreaches(db = { query, withTransaction }) {
             entity_id: report.id,
           });
         }
+        return true;
       });
-      escalated++;
+      if (changed) escalated++;
     } catch (err) {
       console.error(`[job:sla] Failed to escalate report ${report.id}:`, err.message);
       errors++;

@@ -1,3 +1,4 @@
+import planning from './routes/planning.js';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -155,7 +156,7 @@ app.use('/api/v1', (req, res, next) => {
 });
 
 // API Routes
-app.use('/api/v1', apiLimiter);
+app.use('/api/v1', apiLimiter, planning);
 app.use('/api/v1/categories', categoriesRouter);
 app.use('/api/v1/reports', reportsRouter);
 app.use('/api/v1/admin', adminRouter);
@@ -204,7 +205,7 @@ export function errorHandler(err, req, res, next) {
 
   // Safe logging: log internal server errors (5xx) only; 4xx are normal client responses
   if (statusCode >= 500) {
-    console.error('Unhandled server error:', err.message || 'Internal Server Error');
+    console.error('Server error', statusCode, req.id ?? '');
   }
 
   res.status(statusCode).json({

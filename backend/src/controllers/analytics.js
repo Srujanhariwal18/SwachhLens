@@ -63,11 +63,8 @@ export async function getOverviewAnalytics(req, res, next) {
     let collectionSql = `
       SELECT
         cr.verification_status,
-        COUNT(cr.id)::int AS count
-      FROM collection_records cr
-      JOIN collection_assignments ca ON cr.assignment_id = ca.id
-      LEFT JOIN waste_reports wr ON ca.report_id = wr.id
-      LEFT JOIN bins b ON ca.bin_id = b.id
+        COUNT(*)::int AS count
+      FROM collection_outcomes cr
     `;
     const collectionParams = [];
     collectionSql += ' GROUP BY cr.verification_status';
@@ -88,7 +85,11 @@ export async function getOverviewAnalytics(req, res, next) {
       if (row.verification_status === 'pending') pendingRecords = c;
     }
 
-    const personnel = { active_drivers: 0, active_supervisors: 0 };
+    const {rows:[personnel]} = await query(`
+      SELECT COUNT(*) FILTER (WHERE field_worker AND role='citizen')::int AS active_workers,
+        COUNT(*) FILTER (WHERE role='admin')::int AS active_admins,
+        COUNT(*) FILTER (WHERE id IN (SELECT assigned_driver_id FROM collection_vehicles))::int AS active_drivers,
+        0 AS active_supervisors FROM profiles WHERE is_active`);
     res.status(200).json({
       status: 'success',
       data: {
@@ -205,7 +206,7 @@ export async function getPerformanceInsights(req, res, next) {
         COUNT(*) FILTER (WHERE status = 'resolved')::int AS resolved_count,
         COUNT(*) FILTER (WHERE is_escalated = TRUE)::int AS escalated_count,
         COALESCE(SUM(reopened_count), 0)::int AS total_reopened,
-        COALESCE(AVG(EXTRACT(EPOCH FROM (updated_at - created_at))/3600) FILTER (WHERE status = 'resolved'), 0)::numeric(10,2) AS avg_resolution_hours
+        COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(resolved_at,updated_at) - created_at))/3600) FILTER (WHERE status = 'resolved'), 0)::numeric(10,2) AS avg_resolution_hours
       FROM waste_reports
       WHERE deleted_at IS NULL
     `;
@@ -222,11 +223,8 @@ export async function getPerformanceInsights(req, res, next) {
     // 2. Verified task counts
     let collSql = `
       SELECT
-        COUNT(cr.id)::int AS total_collections
-      FROM collection_records cr
-      JOIN collection_assignments ca ON cr.assignment_id = ca.id
-      LEFT JOIN waste_reports wr ON ca.report_id = wr.id
-      LEFT JOIN bins b ON ca.bin_id = b.id
+        COUNT(*)::int AS total_collections, SUM(weight_collected_kg) AS collected_kg
+      FROM collection_outcomes cr
       WHERE cr.verification_status = 'approved'
     `;
     const collParams = [];
@@ -251,6 +249,7 @@ export async function getPerformanceInsights(req, res, next) {
         average_resolution_hours: parseFloat(repStats.avg_resolution_hours) || 0,
         escalation_rate_percent: escalationRate,
         reopened_reports_count: repStats.total_reopened || 0,
+        collected_kg: Number(collStats.collected_kg || 0),
         total_collections_approved: collStats.total_collections || 0,
         average_satisfaction_rating: avgSatisfaction,
       },

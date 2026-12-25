@@ -263,6 +263,7 @@ export async function createCategory(req, res, next) {
   try {
     await verifyAdminActor({ query }, req);
     const { code, name, description, color_code, name_kn, name_hi } = req.body || {};
+    if(color_code !== undefined && color_code !== null && (typeof color_code !== 'string' || !/^#[a-f0-9]{6}$/i.test(color_code))) return res.status(400).json({message:'Use a six-digit hex color.'});
 
     if (!code || typeof code !== 'string' || !code.trim()) {
       const err = new Error('Category code is required.');
@@ -289,7 +290,7 @@ export async function createCategory(req, res, next) {
         cleanCode,
         name.trim(),
         description ? description.trim() : null,
-        color_code ? color_code.trim() : null,
+        color_code ? color_code.trim() : '#808080',
         name_kn ? name_kn.trim() : null,
         name_hi ? name_hi.trim() : null,
       ]);
@@ -326,6 +327,7 @@ export async function updateCategory(req, res, next) {
     }
 
     const { name, description, color_code, is_active, name_kn, name_hi } = req.body || {};
+    if(color_code !== undefined && color_code !== null && (typeof color_code !== 'string' || !/^#[a-f0-9]{6}$/i.test(color_code))) return res.status(400).json({message:'Use a six-digit hex color.'});
     const updates = [];
     const params = [];
     let paramIndex = 1;
@@ -347,7 +349,7 @@ export async function updateCategory(req, res, next) {
 
     if (color_code !== undefined) {
       updates.push(`color_code = $${paramIndex++}`);
-      params.push(typeof color_code === 'string' ? color_code.trim() : null);
+      params.push(color_code ?? '#808080');
     }
 
     if (typeof is_active === 'boolean') {

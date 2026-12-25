@@ -156,10 +156,7 @@ export function resolvePrimaryEmail(data: Record<string, any>): string | null {
 }
 
 export function getAdminEmails(envOverrides?: Record<string, string>): string[] {
-  const envVal =
-    envOverrides?.ADMIN_EMAILS ||
-    (typeof Deno !== 'undefined' && (Deno as any).env ? (Deno as any).env.get('ADMIN_EMAILS') : undefined) ||
-    (typeof process !== 'undefined' ? process.env.ADMIN_EMAILS : undefined);
+  const envVal = getEnv('ADMIN_EMAIL',envOverrides) || getEnv('ADMIN_EMAILS',envOverrides);
   if (envVal) {
     return envVal
       .split(',')
@@ -168,7 +165,11 @@ export function getAdminEmails(envOverrides?: Record<string, string>): string[] 
   }
   return [];
 }
-export const ADMIN_EMAILS = getAdminEmails();
+function verifiedAdmin(data: Record<string,any>, email:string, env?: Record<string,string>){
+  return getAdminEmails(env).includes(email) && Array.isArray(data.email_addresses) &&
+    data.email_addresses.some((entry:any)=>entry.id && entry.id===data.primary_email_address_id &&
+      entry.verification?.status==='verified' && entry.email_address?.trim().toLowerCase()===email);
+}
 
 export function extractClerkUserData(data: Record<string, any>): {
   clerkUserId: string;
@@ -231,8 +232,7 @@ async function handleUserCreated(
 ) {
   const { clerkUserId, email, fullName, phoneNumber } = extractClerkUserData(data);
   const db = await getDb();
-  const adminList = getAdminEmails(envOverrides);
-  const isAdmin = adminList.includes(email.toLowerCase());
+  const isAdmin = verifiedAdmin(data,email,envOverrides);
 
   if (isAdmin) {
     const insertAdminSql = `
@@ -252,7 +252,7 @@ async function handleUserCreated(
         phone_number = COALESCE(EXCLUDED.phone_number, profiles.phone_number),
         role = 'admin',
         updated_at = NOW()
-      RETURNING id, clerk_user_id, email, full_name, role, ward_id, is_active
+      RETURNING id, clerk_user_id, email, full_name, role, is_active
     `;
     const result = await db.query(insertAdminSql, [clerkUserId, email, fullName, phoneNumber]);
     return result.rows[0];
@@ -276,18 +276,18 @@ async function handleUserCreated(
       full_name = EXCLUDED.full_name,
       phone_number = COALESCE(EXCLUDED.phone_number, profiles.phone_number),
       updated_at = NOW()
-    -- Security: NEVER overwrite role, ward_id, or is_active on conflict
-    RETURNING id, clerk_user_id, email, full_name, role, ward_id, is_active
+    -- Security: NEVER overwrite role, or is_active on conflict
+    RETURNING id, clerk_user_id, email, full_name, role, is_active
   `;
 
   const result = await db.query(insertSql, [clerkUserId, email, fullName, phoneNumber]);
   return result.rows[0];
 }
 
-async function handleUserUpdated(getDb: () => Promise<DbClient>, data: Record<string, any>) {
+async function handleUserUpdated(getDb: () => Promise<DbClient>, data: Record<string, any>, envOverrides?: Record<string,string>) {
   const { clerkUserId, email, fullName, phoneNumber } = extractClerkUserData(data);
   const db = await getDb();
-  const isAdmin = ADMIN_EMAILS.includes(email.toLowerCase());
+  const isAdmin = verifiedAdmin(data,email,envOverrides);
 
   if (isAdmin) {
     const updateAdminSql = `
@@ -299,11 +299,11 @@ async function handleUserUpdated(getDb: () => Promise<DbClient>, data: Record<st
         role = 'admin',
         updated_at = NOW()
       WHERE clerk_user_id = $1
-      RETURNING id, clerk_user_id, email, full_name, role, ward_id, is_active
+      RETURNING id, clerk_user_id, email, full_name, role, is_active
     `;
     const result = await db.query(updateAdminSql, [clerkUserId, email, fullName, phoneNumber]);
     if (result.rows.length === 0) {
-      return handleUserCreated(getDb, data);
+      return handleUserCreated(getDb, data, envOverrides);
     }
     return result.rows[0];
   }
@@ -315,15 +315,15 @@ async function handleUserUpdated(getDb: () => Promise<DbClient>, data: Record<st
       full_name = $3,
       phone_number = COALESCE($4, phone_number),
       updated_at = NOW()
-    -- Security: role and ward_id are never touched by profile update events
+    -- Security: role are never touched by profile update events
     WHERE clerk_user_id = $1
-    RETURNING id, clerk_user_id, email, full_name, role, ward_id, is_active
+    RETURNING id, clerk_user_id, email, full_name, role, is_active
   `;
 
   const result = await db.query(updateSql, [clerkUserId, email, fullName, phoneNumber]);
 
   if (result.rows.length === 0) {
-    return handleUserCreated(getDb, data);
+    return handleUserCreated(getDb, data, envOverrides);
   }
 
   return result.rows[0];
@@ -396,7 +396,7 @@ export async function handleRequest(
         resultData = await handleUserCreated(getDb, event.data || {}, envOverrides);
         break;
       case 'user.updated':
-        resultData = await handleUserUpdated(getDb, event.data || {});
+        resultData = await handleUserUpdated(getDb, event.data || {}, envOverrides);
         break;
       case 'user.deleted':
         resultData = await handleUserDeleted(getDb, event.data || {});

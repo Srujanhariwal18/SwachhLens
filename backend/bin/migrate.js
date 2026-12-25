@@ -17,6 +17,7 @@
  */
 
 import 'dotenv/config';
+import { migrationSql } from '../src/config/migrationSql.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -209,7 +210,7 @@ export async function runMigrations(options = {}) {
       await client.query('BEGIN');
       inTransaction = true;
       try {
-        await client.query(migration.sql);
+        await client.query(migrationSql(migration.file, migration.sql));
         await client.query(
           'INSERT INTO schema_migrations (version, name, checksum) VALUES ($1, $2, $3)',
           [migration.version, migration.name, migration.checksum]
