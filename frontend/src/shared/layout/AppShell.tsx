@@ -1,16 +1,18 @@
 import React from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { Toaster } from 'sonner';
 import { Navbar } from './Navbar';
 import { PublicNavbar } from '@/features/public/PublicNavbar';
 import { DesktopSidebar } from './DesktopSidebar';
 import { MobileBottomNav } from './MobileBottomNav';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useThemeMode } from '@/lib/useThemeMode';
 
 export const AppShell: React.FC = () => {
   const { isSignedIn } = useAuth();
+  const { isDark } = useThemeMode();
   const location = useLocation();
 
-  // Public route check
   const isPublicRoute =
     location.pathname === '/' ||
     location.pathname.startsWith('/report') ||
@@ -31,17 +33,12 @@ export const AppShell: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary">
-      {/* 
-        NO DEMO QUICK-SWITCHER BAR!
-        Use PublicNavbar on public routes; Navbar on authenticated application routes.
-      */}
+      <Toaster richColors position="top-right" theme={isDark ? 'dark' : 'light'} closeButton />
       {isPublicRoute ? <PublicNavbar /> : <Navbar />}
 
       <div className="flex-1 flex">
-        {/* Role-Specific Desktop Sidebar only on authenticated non-public routes */}
         {isSignedIn && !isPublicRoute && <DesktopSidebar />}
 
-        {/* Main Content Area */}
         <main
           id="main-content"
           className={`min-w-0 flex-1 transition-all duration-200 ${
@@ -58,7 +55,6 @@ export const AppShell: React.FC = () => {
         </main>
       </div>
 
-      {/* Role-Specific Mobile Bottom Navigation Bar */}
       {isSignedIn && !isPublicRoute && <MobileBottomNav />}
     </div>
   );

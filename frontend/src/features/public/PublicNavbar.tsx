@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useThemeMode } from '@/lib/useThemeMode';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { Button } from '@/shared/ui/Button';
@@ -22,31 +23,15 @@ export const PublicNavbar: React.FC = () => {
   const { isSignedIn, role, signOut } = useAuth();
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-
-  const [isDark, setIsDark] = useState<boolean>(() => {
-    return (
-      document.documentElement.classList.contains('dark') ||
-      window.matchMedia('(prefers-color-scheme: dark)').matches
-    );
-  });
+  const { isDark, toggleTheme } = useThemeMode();
 
   const [lang, setLang] = useState<'en' | 'kn'>(() => {
     return (localStorage.getItem('cleancity_lang') as 'en' | 'kn') || 'en';
   });
 
   useEffect(() => {
-    if (isDark) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  }, [isDark]);
-
-  useEffect(() => {
     setIsMobileMenuOpen(false);
   }, [location.pathname]);
-
-  const toggleTheme = () => setIsDark(!isDark);
 
   const toggleLanguage = () => {
     const nextLang = lang === 'en' ? 'kn' : 'en';

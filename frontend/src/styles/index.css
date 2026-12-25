@@ -4,68 +4,72 @@
 
 @layer base {
   :root {
-    --background: 44 26% 97%;
-    --foreground: 153 24% 14%;       /* #1C1917 Deep Stone */
+    /* Clean Environmental SaaS — Light Mode */
+    --background: 210 40% 98%;       /* #F8FAFC */
+    --foreground: 222 47% 11%;       /* #0F172A */
 
-    --card: 0 0% 100%;              /* #FFFFFF Pure Surface */
-    --card-foreground: 153 24% 14%;
+    --card: 0 0% 100%;               /* #FFFFFF */
+    --card-foreground: 222 47% 11%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 153 24% 14%;
+    --popover-foreground: 222 47% 11%;
 
-    --primary: 153 51% 25%;
+    --primary: 142 76% 36%;          /* #16A34A Primary Green */
     --primary-foreground: 0 0% 100%;
-    --primary-hover: 153 56% 19%;
+    --primary-hover: 142 72% 29%;    /* #15803D */
 
-    --secondary: 36 16% 94%;        /* #F3F1ED Soft Stone */
-    --secondary-foreground: 24 10% 15%;
+    --secondary: 210 40% 95%;        /* #EEF2F6 */
+    --secondary-foreground: 222 47% 15%;
 
-    --muted: 36 16% 94%;
-    --muted-foreground: 146 8% 36%;
+    --muted: 210 40% 95%;
+    --muted-foreground: 215 16% 47%; /* #64748B Secondary Text */
 
-    --accent: 199 89% 48%;          /* #0EA5E9 Telemetry Sky */
+    --accent: 217 91% 60%;           /* #3B82F6 Information */
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 347 77% 44%;     /* #BE123C Crimson */
+    --destructive: 0 84% 60%;        /* #EF4444 Danger */
     --destructive-foreground: 0 0% 100%;
 
-    --border: 85 12% 84%;
-    --input: 36 14% 86%;
-    --ring: 153 51% 25%;
+    --border: 214 32% 91%;           /* #E2E8F0 */
+    --input: 214 32% 88%;
+    --ring: 142 76% 36%;
 
     --radius: 0.75rem;
+    color-scheme: light;
   }
 
   .dark {
-    /* Deep Obsidian & Luminous Emerald */
-    --background: 222 47% 6%;       /* #080C14 Deep Obsidian */
-    --foreground: 210 40% 98%;      /* #F8FAFC Crisp Slate */
+    /* Deep Forest Smart-City Command Center — Dark Mode */
+    --background: 160 58% 6%;        /* #071A14 */
+    --foreground: 210 40% 96%;       /* #F1F5F9 */
 
-    --card: 222 40% 10%;            /* #0F1623 Elevated Surface */
-    --card-foreground: 210 40% 98%;
+    --card: 160 52% 10%;             /* #0C261D */
+    --card-foreground: 210 40% 96%;
 
-    --popover: 222 40% 10%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 160 52% 10%;
+    --popover-foreground: 210 40% 96%;
 
-    --primary: 160 72% 46%;         /* #10B981 Luminous Emerald */
-    --primary-foreground: 160 100% 5%;
-    --primary-hover: 160 75% 54%;
+    --primary: 160 84% 39%;          /* #10B981 Emerald */
+    --primary-foreground: 160 58% 6%;
+    --primary-hover: 158 64% 52%;    /* #34D399 */
 
-    --secondary: 217 30% 15%;       /* #1B2433 */
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 161 52% 13%;        /* #103227 */
+    --secondary-foreground: 152 76% 90%;
 
-    --muted: 217 30% 15%;
-    --muted-foreground: 215 20% 65%;
+    --muted: 161 52% 13%;
+    --muted-foreground: 153 18% 64%; /* #94B3A5 */
 
-    --accent: 199 89% 52%;
-    --accent-foreground: 222 47% 6%;
+    --accent: 217 91% 65%;
+    --accent-foreground: 160 58% 6%;
 
-    --destructive: 347 77% 55%;
+    --destructive: 0 72% 58%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 217 28% 18%;          /* #222D3D */
-    --input: 217 28% 20%;
-    --ring: 160 72% 46%;
+    --border: 158 34% 18%;
+    --input: 158 34% 21%;
+    --ring: 160 84% 39%;
+
+    color-scheme: dark;
   }
 }
 
@@ -74,20 +78,20 @@ html {
 }
 
 body {
-  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: Inter, 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   overflow-x: hidden;
   letter-spacing: -0.005em;
   line-height: 1.55;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  transition: background-color 220ms ease, color 220ms ease;
 }
 
-h1, h2, h3, .font-display {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+h1, h2, h3, h4, .font-display {
+  font-family: 'Plus Jakarta Sans', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   letter-spacing: -0.025em;
 }
 
 code, kbd, samp, pre, .font-mono {
-  font-family: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   font-variant-numeric: tabular-nums;
 }
 
@@ -100,17 +104,13 @@ code, kbd, samp, pre, .font-mono {
   outline-offset: 2px;
 }
 
-/* Architectural Civic Dot Grid with soft radial fade */
 .bg-civic-grid {
-  background-image: radial-gradient(hsl(var(--foreground) / 0.08) 1px, transparent 1px);
-  background-size: 24px 24px;
+  background-image:
+    linear-gradient(to right, hsl(var(--border) / 0.65) 1px, transparent 1px),
+    linear-gradient(to bottom, hsl(var(--border) / 0.65) 1px, transparent 1px);
+  background-size: 40px 40px;
 }
 
-.dark .bg-civic-grid {
-  background-image: radial-gradient(hsl(var(--foreground) / 0.1) 1px, transparent 1px);
-}
-
-/* Subtle interactive elevation */
 .hover-lift {
   transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
               box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -121,7 +121,6 @@ code, kbd, samp, pre, .font-mono {
   transform: translateY(-2px);
 }
 
-/* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 0.01ms !important;
@@ -134,14 +133,12 @@ code, kbd, samp, pre, .font-mono {
   }
 }
 
-/* Touch targets guarantee for mobile */
 @media (max-width: 640px) {
   button:not(.no-min-touch), a:not(.no-min-touch) {
     min-height: 44px;
   }
 }
 
-/* Leaflet container fixes */
 .leaflet-container {
   width: 100%;
   height: 100%;
@@ -149,10 +146,27 @@ code, kbd, samp, pre, .font-mono {
   z-index: 10;
 }
 
+.dark .leaflet-tile-pane {
+  filter: brightness(0.75) invert(1) contrast(1.6) hue-rotate(175deg) saturate(0.55);
+}
+
 .service-title {
   margin: .35rem 0;
-  font-family: Georgia, serif;
-  font-size: clamp(2.15rem, 4vw, 3.45rem);
-  line-height: 1.12;
-  letter-spacing: -.045em;
+  font-family: 'Plus Jakarta Sans', Inter, sans-serif;
+  font-weight: 800;
+  font-size: clamp(2rem, 4vw, 3.1rem);
+  line-height: 1.1;
+  letter-spacing: -.035em;
+}
+
+@media print {
+  header, aside, nav, .no-print {
+    display: none !important;
+  }
+  body, main {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
 }

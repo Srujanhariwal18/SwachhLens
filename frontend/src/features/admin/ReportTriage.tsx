@@ -159,7 +159,7 @@ export const ReportTriage: React.FC = () => {
           title={`${mode === 'verify' ? 'Verify' : 'Reject'} ${selectedReport.report_number}`}
           description={
             mode === 'verify'
-              ? 'Approve this report so it moves forward for municipal handling.'
+              ? 'Accept this report for municipal collection (final cleanup resolution happens only after photo review).'
               : 'Provide a clear reason why this report cannot be accepted.'
           }
         >

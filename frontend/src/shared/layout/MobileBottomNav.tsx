@@ -1,12 +1,7 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
-import {
-Home,
-PlusCircle,ShieldAlert,
-BarChart3,
-Layers
-} from 'lucide-react';
+import { Home, PlusCircle, ShieldAlert, BarChart3, Layers, Compass } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export const MobileBottomNav: React.FC = () => {
@@ -19,19 +14,20 @@ export const MobileBottomNav: React.FC = () => {
     citizen: [
       { to: '/feed', label: 'Feed', icon: <Layers className="w-5 h-5" />, end: true },
       { to: '/report', label: 'Report', icon: <PlusCircle className="w-5 h-5" /> },
-      { to: '/bins', label: 'Smart Bins', icon: <Home className="w-5 h-5" /> },
+      { to: '/bins', label: 'Bins', icon: <Home className="w-5 h-5" /> },
     ],
     admin: [
-      { to: '/admin', label: 'Command', icon: <BarChart3 className="w-5 h-5" />, end: true },
+      { to: '/admin', label: 'Overview', icon: <BarChart3 className="w-5 h-5" />, end: true },
       { to: '/admin/triage', label: 'Triage', icon: <ShieldAlert className="w-5 h-5" /> },
       { to: '/admin/reports', label: 'Reports', icon: <Layers className="w-5 h-5" /> },
+      { to: '/admin/city', label: '3D City', icon: <Compass className="w-5 h-5" /> },
     ],
   };
 
   const currentNav = role ? navConfigs[role] || [] : [];
 
   return (
-    <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur-md border-t border-border px-2 py-1 shadow-lg">
+    <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur-md border-t border-border px-2 py-1 shadow-lg no-print">
       <div className="flex items-center justify-around h-14">
         {currentNav.map((item) => (
           <NavLink
@@ -55,4 +51,3 @@ export const MobileBottomNav: React.FC = () => {
     </nav>
   );
 };
-
