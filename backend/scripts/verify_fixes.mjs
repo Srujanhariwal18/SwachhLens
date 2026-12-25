@@ -142,7 +142,7 @@ async function main() {
 
   // TEST 2: Admin Field Workforce Roster
   console.log('\n--- VERIFYING FIX 2: Admin Workforce Roster ---');
-  await loginAs('srujanhariwal464@gmail.com', '/admin');
+  await loginAs(process.env.ADMIN_EMAIL || 'admin@example.com', '/admin');
   console.log('Logged in as Admin. URL:', page.url());
 
   // Go to /admin/workers

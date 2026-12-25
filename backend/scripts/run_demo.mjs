@@ -283,7 +283,7 @@ async function run() {
     // STEP 5: ADMINISTRATOR ROSTER & ANALYTICS
     // =========================================================================
     log('=== STEP 5: Admin Analytics & Workforce Overview ===');
-    await loginAs('srujanhariwal464@gmail.com', '/admin', 'Municipal Administrator');
+    await loginAs(process.env.ADMIN_EMAIL || 'admin@example.com', '/admin', 'Municipal Administrator');
     await page.goto('http://localhost:5173/admin', { waitUntil: 'networkidle0' });
     await new Promise((r) => setTimeout(r, 1800));
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '20_admin_overview.png') });

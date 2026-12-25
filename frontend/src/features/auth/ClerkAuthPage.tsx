@@ -6,7 +6,6 @@ import { useAuth } from './AuthProvider';
 const adminPath = '/sign-in';
 const citizenPath = '/citizen/sign-in';
 const sessionPath = '/auth/session';
-const adminEmail = import.meta.env.VITE_ADMIN_EMAIL?.trim();
 
 export function ClerkAuthPage({ mode }: { mode: 'admin' | 'citizen' | 'sign-up' | 'session' }) {
   const { role, authError, signOut } = useAuth();
@@ -22,8 +21,7 @@ export function ClerkAuthPage({ mode }: { mode: 'admin' | 'citizen' | 'sign-up' 
         <>
           <h1 className="text-2xl font-bold">{mode === 'admin' ? 'Admin sign-in' : 'Citizen sign-in'}</h1>
           <SignIn routing="hash" signUpUrl="/sign-up" forceRedirectUrl={sessionPath}
-            signUpForceRedirectUrl={sessionPath} transferable={mode !== 'admin'}
-            initialValues={mode === 'admin' ? { emailAddress: adminEmail } : undefined} />
+            signUpForceRedirectUrl={sessionPath} transferable={mode !== 'admin'} />
         </>
       )}
       {mode === 'sign-up' && (
