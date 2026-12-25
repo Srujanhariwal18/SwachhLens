@@ -8,9 +8,9 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"IBM Plex Sans"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
-        display: ['"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-        mono: ['"JetBrains Mono"', '"IBM Plex Mono"', 'ui-monospace', 'monospace'],
+        sans: ['Inter', '"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+        display: ['"Plus Jakarta Sans"', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
         border: 'hsl(var(--border))',
@@ -28,10 +28,11 @@ export default {
           300: '#6EE7B7',
           400: '#34D399',
           500: '#10B981',
-          600: '#059669',
-          700: '#047857',
+          600: '#16A34A',
+          700: '#15803D',
           800: '#065F46',
           900: '#064E3B',
+          950: '#071A14',
         },
         secondary: {
           DEFAULT: 'hsl(var(--secondary))',
@@ -70,9 +71,10 @@ export default {
       },
       boxShadow: {
         none: '0 0 #0000',
-        xs: '0 1px 2px 0 rgba(0, 0, 0, 0.04)',
-        sm: '0 1px 3px 0 rgba(0, 0, 0, 0.06)',
-        md: '0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.04)',
+        xs: '0 1px 2px 0 rgba(15, 23, 42, 0.04)',
+        sm: '0 1px 3px 0 rgba(15, 23, 42, 0.06)',
+        md: '0 8px 24px -8px rgba(15, 23, 42, 0.1)',
+        elevated: '0 18px 44px -16px rgba(6, 78, 59, 0.18)',
       },
     },
   },
