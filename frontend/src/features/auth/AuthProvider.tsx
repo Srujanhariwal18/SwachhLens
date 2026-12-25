@@ -23,6 +23,7 @@ interface AuthContext {
   isLoaded: boolean;
   isSignedIn: boolean;
   authError: string | null;
+  retrySession: () => void;
   signIn: (email: string, password: string) => Promise<UserProfile>;
   signUp: (data: { name: string; email: string; password: string }) => Promise<UserProfile>;
   signOut: () => Promise<void>;
@@ -34,6 +35,7 @@ function SessionProvider({ children, clerk }: React.PropsWithChildren<{ clerk?: 
   const [user, setUser] = useState<UserProfile | null>(null);
   const [isLoaded, setLoaded] = useState(false);
   const [authError, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const clerkGetToken = clerk?.getToken;
   const clerkSessionId = clerk?.sessionId;
   const clerkLoaded = clerk?.isLoaded ?? true;
@@ -42,6 +44,12 @@ function SessionProvider({ children, clerk }: React.PropsWithChildren<{ clerk?: 
     return clerkSessionId && clerkGetToken ? clerkGetToken() : null;
   }, [clerkSessionId, clerkGetToken]);
   registerAuthTokenGetter(getToken);
+
+  const retrySession = useCallback(() => {
+    setError(null);
+    setLoaded(false);
+    setAttempt((n) => n + 1);
+  }, []);
 
   const acceptLocalSession = useCallback((result: AuthResponse) => {
     if (!result.token) throw new Error('Missing session token.');
@@ -67,7 +75,18 @@ function SessionProvider({ children, clerk }: React.PropsWithChildren<{ clerk?: 
             sessionStore.removeItem(tokenKey);
           }
         }
-        const profile = clerkSessionId ? await getMeApi() : null;
+        let profile: UserProfile | null = null;
+        if (clerkSessionId) {
+          let token = await getToken();
+          if (!token && !cancelled) {
+            await new Promise((resolve) => setTimeout(resolve, 250));
+            token = await getToken();
+          }
+          if (!token) {
+            throw new Error('Could not obtain a Clerk session token. Please try signing in again.');
+          }
+          profile = await getMeApi();
+        }
         if (!cancelled) {
           setUser(profile);
           setError(null);
@@ -83,7 +102,7 @@ function SessionProvider({ children, clerk }: React.PropsWithChildren<{ clerk?: 
     }
     void restoreSession();
     return () => { cancelled = true; };
-  }, [clerkLoaded, clerkSessionId, getToken]);
+  }, [clerkLoaded, clerkSessionId, getToken, attempt]);
 
   const signIn: AuthContext['signIn'] = async (email, password) =>
     acceptLocalSession(await signInApi({ email, password }));
@@ -104,7 +123,7 @@ function SessionProvider({ children, clerk }: React.PropsWithChildren<{ clerk?: 
   };
 
   return (
-    <Context.Provider value={{ user, role: user?.role, isLoaded, isSignedIn: !!user, authError, signIn, signUp, signOut }}>
+    <Context.Provider value={{ user, role: user?.role, isLoaded, isSignedIn: !!user, authError, retrySession, signIn, signUp, signOut }}>
       {children}
     </Context.Provider>
   );

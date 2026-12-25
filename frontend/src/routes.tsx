@@ -2,7 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AppShell } from '@/shared/layout/AppShell';
 import { RouteGuard } from '@/features/auth/RouteGuard';
-import { clerkEnabled } from '@/features/auth/clerkConfig';
+import { clerkConfigError, clerkEnabled } from '@/features/auth/clerkConfig';
 import { Loader2 } from 'lucide-react';
 
 // Public Views
@@ -84,11 +84,11 @@ export const AppRoutes: React.FC = () => {
           <Route path="/how-it-works" element={<HowItWorksPage />} />
 
           {/* Auth Routes */}
-          <Route path="/sign-in" element={clerkEnabled ? <ClerkAuthPage mode="admin" /> : <SignInPage />} />
-          <Route path="/sign-up" element={clerkEnabled ? <ClerkAuthPage mode="sign-up" /> : <SignUpPage />} />
-          {clerkEnabled && <Route path="/citizen/sign-in" element={<ClerkAuthPage mode="citizen" />} />}
-          {clerkEnabled && <Route path="/auth/session" element={<ClerkAuthPage mode="session" />} />}
-          {clerkEnabled && <Route path="/citizen/session" element={<Navigate to="/auth/session" replace />} />}
+          <Route path="/sign-in" element={clerkEnabled || clerkConfigError ? <ClerkAuthPage mode="admin" /> : <SignInPage />} />
+          <Route path="/sign-up" element={clerkEnabled || clerkConfigError ? <ClerkAuthPage mode="sign-up" /> : <SignUpPage />} />
+          {(clerkEnabled || clerkConfigError) && <Route path="/citizen/sign-in" element={<ClerkAuthPage mode="citizen" />} />}
+          {(clerkEnabled || clerkConfigError) && <Route path="/auth/session" element={<ClerkAuthPage mode="session" />} />}
+          {(clerkEnabled || clerkConfigError) && <Route path="/citizen/session" element={<Navigate to="/auth/session" replace />} />}
           <Route path="/inactive-account" element={<InactiveAccountPage />} />
 
           {/* Citizen Routes - Redirected to Public Frictionless Views */}
