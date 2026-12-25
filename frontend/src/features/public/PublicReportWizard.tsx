@@ -1,12 +1,11 @@
 import {LiveCamera} from '@/shared/LiveCamera';
 import { PhotoAdvice } from '@/shared/PhotoAdvice';
-import { mockMode } from '@/lib/mocks/mockMode';
 import { apiClient } from '@/lib/api/client';
 import { clerkEnabled } from '@/features/auth/clerkConfig';
 import React,{ useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getCategories,submitPublicReport,FALLBACK_WASTE_CATEGORIES } from '@/lib/api';
+import { getCategories, submitPublicReport } from '@/lib/api';
 import { Button } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Input';
 import { Textarea } from '@/shared/ui/Textarea';
@@ -56,10 +55,13 @@ export const PublicReportWizard: React.FC = () => {
   } | null>(null);
   const [isCopied, setIsCopied] = useState<boolean>(false);
 
-  // Queries with reliable fallback data
-  const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: getCategories });
+  // Load active waste categories from the live backend API
+  const { data: categories = [], isLoading: categoriesLoading, isError: categoriesError, refetch: refetchCategories } = useQuery({
+    queryKey: ['categories'],
+    queryFn: getCategories,
+  });
 
-  const availableCategories = categories && categories.length > 0 ? categories : FALLBACK_WASTE_CATEGORIES;
+  const availableCategories = categories;
 
   // Keep the public JSON payload within the API limit and discard embedded metadata.
   async function preparePhoto(file: File) {
@@ -92,31 +94,6 @@ export const PublicReportWizard: React.FC = () => {
     const file=e.target.files?.[0];
     if(file)void preparePhoto(file);
     e.target.value='';
-  };
-
-  // Sample photo picker for instant frictionless testing
-  const selectSamplePhoto = (sampleName: string) => {
-    const svg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="%230f172a"/><circle cx="300" cy="200" r="120" fill="%23059669" opacity="0.2"/><text x="50%" y="45%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="24" fill="%2334d399">CIVIC EVIDENCE PHOTO</text><text x="50%" y="55%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-size="16" fill="%2394a3b8">${sampleName.toUpperCase()} WASTE OVERFLOW</text><text x="50%" y="65%" dominant-baseline="middle" text-anchor="middle" font-family="monospace" font-size="12" fill="%2364748b">GEOTAGGED: 12.9716 N, 77.5946 E</text></svg>`;
-    setPhotoPreview(svg);
-    setPhotoUrl(svg);
-    setErrorMessage(null);
-
-    // Auto-select matching category to make demo flow smooth
-    const codeMap: Record<string, string> = {
-      'Organic Waste': 'ORGANIC',
-      'Construction Debris': 'CONSTRUCTION',
-      'Hazardous / Chemical': 'HAZARDOUS',
-      'Mixed Litter': 'GENERAL',
-    };
-    const targetCode = codeMap[sampleName];
-    if (targetCode) {
-      const match = availableCategories.find(
-        (c) => c.code.toUpperCase() === targetCode || c.name.toLowerCase().includes(sampleName.toLowerCase().split(' ')[0])
-      );
-      if (match) {
-        setCategoryId(match.id);
-      }
-    }
   };
 
   // Geolocation detector
@@ -163,16 +140,12 @@ export const PublicReportWizard: React.FC = () => {
       setErrorMessage('Please select a waste category.');
       return;
     }
-    if (!photoUrl) {
-      const cat = availableCategories.find((c) => c.id === currentCategoryId);
-      selectSamplePhoto(cat?.name || 'Municipal Waste');
-    }
     setStep(2);
   };
 
   // Step 2 Validation
   const handleNextStep2 = () => {
-    if (!pinSet && !mockMode) {
+    if (!pinSet) {
       setErrorMessage('Tap the map to place the pin, use GPS, or confirm the displayed pin below the map.');
       return;
     }
@@ -226,7 +199,7 @@ export const PublicReportWizard: React.FC = () => {
 
   const nearbyBody = JSON.stringify({latitude:coordinates?.lat, longitude:coordinates?.lng, category_id:categoryId});
   const nearby = useQuery({
-    queryKey:['nearby', nearbyBody], enabled:step === 3 && !mockMode, retry:false,
+    queryKey:['nearby', nearbyBody], enabled:step === 3, retry:false,
     queryFn:()=>apiClient<{id:string; report_number:string; distance_meters:number; status:string}[]>('/public/nearby',{method:'POST',body:nearbyBody})
   });
   const selectedCategory = availableCategories.find((c) => c.id === categoryId);
@@ -395,21 +368,6 @@ export const PublicReportWizard: React.FC = () => {
 
             {/* Quick Sample Selector */}
             {photoPreview && <PhotoAdvice key={photoPreview} source={photoPreview} labels={[...availableCategories.map(c=>c.name),'No visible waste']} />}
-            {mockMode && !photoPreview && (
-              <div className="pt-2 flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-muted-foreground text-[11px] font-medium">Quick Test Photos:</span>
-                {['Organic Waste', 'Construction Debris', 'Hazardous / Chemical', 'Mixed Litter'].map((samp) => (
-                  <button
-                    key={samp}
-                    type="button"
-                    onClick={() => selectSamplePhoto(samp)}
-                    className="text-[11px] px-2.5 py-1 rounded-xl border border-border bg-secondary/80 hover:bg-emerald-500/15 hover:border-emerald-500/50 hover:text-emerald-700 dark:hover:text-emerald-300 transition-all cursor-pointer font-medium"
-                  >
-                    + {samp}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
 
           {/* Category Selector Grid */}
@@ -434,6 +392,19 @@ export const PublicReportWizard: React.FC = () => {
               )}
             </label>
 
+            {categoriesLoading && (
+              <p className="text-xs text-muted-foreground flex items-center gap-2">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading waste categories from backend...
+              </p>
+            )}
+            {categoriesError && (
+              <div className="p-3 rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3">
+                <span>Could not load waste categories from the backend API.</span>
+                <Button type="button" variant="outline" size="sm" onClick={() => void refetchCategories()}>
+                  Retry
+                </Button>
+              </div>
+            )}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {availableCategories.map((cat) => {
                 const isSelected = categoryId === cat.id;
@@ -624,7 +595,7 @@ export const PublicReportWizard: React.FC = () => {
       )}
 
       {/* STEP 3: REVIEW & SUBMIT */}
-      {step === 3 && !mockMode && <Card className="p-5 space-y-3 mb-4" aria-live="polite">
+      {step === 3 && <Card className="p-5 space-y-3 mb-4" aria-live="polite">
         <h2 className="font-bold">Nearby reports within 50 m</h2>
         <p className="text-sm">{nearby.isPending ? 'Checking nearby reports...' : nearby.isError ? 'Nearby search unavailable.' : nearby.data?.length ? 'Same issue? Join with a citizen account. Only your support is added. For a separate issue, continue below.' : 'No matching active reports.'}</p>
          {!!nearby.data?.length && clerkEnabled && <a className="underline text-sm" target="_blank" rel="noreferrer" href="/citizen/sign-in">Citizen sign-in</a>}

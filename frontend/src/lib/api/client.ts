@@ -1,11 +1,8 @@
 /**
  * Unified Typed API Client
- * Makes standard HTTP calls intercepted by MSW (mock mode) or handled by real backend.
+ * Makes standard HTTP calls to the Express backend API.
  * All requests enforce envelope format: { status: "success", data } | { status: "error", message }
  */
-
-// BACKEND-SWAP: In production, points to Express or Supabase Edge Functions URL
-import { mockMode } from '@/lib/mocks/mockMode';
 
 const configuredBase = (import.meta.env.VITE_API_URL || '/api/v1').replace(/\/+$/, '');
 const apiBase = /^https?:\/\/[^/]+$/i.test(configuredBase)
@@ -13,8 +10,8 @@ const apiBase = /^https?:\/\/[^/]+$/i.test(configuredBase)
   : configuredBase || '/api/v1';
 
 // The development server forwards API calls so local previews use the same origin.
-export const API_BASE_URL = mockMode ? '/api/v1'
-  : import.meta.env.DEV && /^https?:\/\//i.test(apiBase)
+export const API_BASE_URL =
+  import.meta.env.DEV && /^https?:\/\//i.test(apiBase)
     ? '/api/v1'
     : apiBase;
 

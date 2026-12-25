@@ -1,7 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { mockMode } from './mocks/mockMode';
 export async function startLive(cache: QueryClient) {
-  if (mockMode) return;
   let pending = false;
   const refresh = () => {
     if (pending || document.hidden) return;

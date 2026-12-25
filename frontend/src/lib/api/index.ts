@@ -5,7 +5,6 @@ WasteReport,
 ReportStatus,
 PaginatedResponse,
 UserProfile,
-AuthResponse,
 PublicTrackedReport,
 SmartBin,
 CollectionVehicle,
@@ -14,29 +13,8 @@ OverviewAnalytics
 } from '@/types';
 
 // -------------------------------------------------------------
-// Authentication & Session APIs
+// Authentication & Session APIs (Clerk-backed)
 // -------------------------------------------------------------
-export async function signInApi(credentials: {
-  email: string;
-  password: string;
-}): Promise<AuthResponse> {
-  return apiClient<AuthResponse>('/auth/sign-in', {
-    method: 'POST',
-    body: JSON.stringify(credentials),
-  });
-}
-
-export async function signUpApi(data: {
-  name: string;
-  email: string;
-  password: string;
-}): Promise<AuthResponse> {
-  return apiClient<AuthResponse>('/auth/sign-up', {
-    method: 'POST',
-    body: JSON.stringify(data),
-  });
-}
-
 export async function getMeApi(): Promise<UserProfile> {
   return apiClient<UserProfile>('/auth/me');
 }
@@ -60,153 +38,9 @@ export async function getPublicStats() {
   return { resolved_reports_count: data.resolved_reports ?? data.resolved_reports_count };
 }
 
-export const FALLBACK_WASTE_CATEGORIES: WasteCategory[] = [
-  {
-    id: 'acb0138d-e119-488a-8b0a-423b738e8c71',
-    code: 'CONSTRUCTION',
-    name: 'Construction & Debris',
-    description: 'Broken bricks, cement fragments, tile pieces, and inert aggregate rubble.',
-    color_code: '#f59e0b',
-    sla_hours: 12,
-  },
-  {
-    id: '5c84d21a-3ea4-4ac3-8b57-1a6211e46b13',
-    code: 'RECYCLABLE',
-    name: 'Dry / Recyclable Waste',
-    description: 'Cardboard, clean plastics, aluminum cans, glass bottles, and dry paper.',
-    color_code: '#3b82f6',
-    sla_hours: 6,
-  },
-  {
-    id: '20977008-d714-43ff-a45e-a487eb19d384',
-    code: 'GENERAL',
-    name: 'General Mixed Waste',
-    description: 'Non-recyclable municipal solid waste and daily street sweeping residue.',
-    color_code: '#6b7280',
-    sla_hours: 8,
-  },
-  {
-    id: '0f0c6439-a314-4243-9b54-6d3295429c2b',
-    code: 'HAZARDOUS',
-    name: 'Hazardous & E-Waste',
-    description: 'Batteries, electronics, chemicals, paint cans, and medical/sanitary items.',
-    color_code: '#ef4444',
-    sla_hours: 4,
-  },
-  {
-    id: '152f21d5-7af1-41f5-b845-cebbdee5175b',
-    code: 'ORGANIC',
-    name: 'Organic / Wet Waste',
-    description: 'Food scraps, kitchen waste, garden trimmings, and biodegradable matter.',
-    color_code: '#22c55e',
-    sla_hours: 4,
-  },
-];
-
-
-
-export const FALLBACK_SMART_BINS: SmartBin[] = [
-  {
-    id: 'bin-101-01',
-    bin_code: 'BLR-BIN-101',
-    category_id: '152f21d5-7af1-41f5-b845-cebbdee5175b',
-    category_name: 'Organic / Wet Waste',
-    category_color: '#22c55e',
-    address_description: 'Near Koramangala 80ft Road Junction, 4th Block',
-    latitude: 12.9344,
-    longitude: 77.6201,
-    fill_level_percentage: 45,
-    status: 'active',
-    last_cleaned_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'bin-102-02',
-    bin_code: 'BLR-BIN-102',
-    category_id: '5c84d21a-3ea4-4ac3-8b57-1a6211e46b13',
-    category_name: 'Dry / Recyclable Waste',
-    category_color: '#3b82f6',
-    address_description: 'Opposite Indiranagar 100ft Road Metro Pillar 142',
-    latitude: 12.9784,
-    longitude: 77.6408,
-    fill_level_percentage: 88,
-    status: 'full',
-    last_cleaned_at: new Date(Date.now() - 3600000 * 6).toISOString(),
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'bin-103-03',
-    bin_code: 'BLR-BIN-103',
-    category_id: '20977008-d714-43ff-a45e-a487eb19d384',
-    category_name: 'General Mixed Waste',
-    category_color: '#6b7280',
-    address_description: 'HSR Layout Sector 2 Main Market Entrance',
-    latitude: 12.9121,
-    longitude: 77.6446,
-    fill_level_percentage: 30,
-    status: 'active',
-    last_cleaned_at: new Date(Date.now() - 3600000 * 1).toISOString(),
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'bin-104-04',
-    bin_code: 'BLR-BIN-104',
-    category_id: 'acb0138d-e119-488a-8b0a-423b738e8c71',
-    category_name: 'Construction & Debris',
-    category_color: '#f59e0b',
-    address_description: 'Whitefield Main Road near ITPL Gate 3',
-    latitude: 12.9698,
-    longitude: 77.7499,
-    fill_level_percentage: 65,
-    status: 'active',
-    last_cleaned_at: new Date(Date.now() - 3600000 * 3).toISOString(),
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'bin-105-05',
-    bin_code: 'BLR-BIN-105',
-    category_id: '0f0c6439-a314-4243-9b54-6d3295429c2b',
-    category_name: 'Hazardous & E-Waste',
-    category_color: '#ef4444',
-    address_description: 'Sampige Road Corner, Malleshwaram 8th Cross',
-    latitude: 13.0031,
-    longitude: 77.5643,
-    fill_level_percentage: 92,
-    status: 'full',
-    last_cleaned_at: new Date(Date.now() - 3600000 * 8).toISOString(),
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'bin-106-06',
-    bin_code: 'BLR-BIN-106',
-    category_id: '20977008-d714-43ff-a45e-a487eb19d384',
-    category_name: 'General Mixed Waste',
-    category_color: '#6b7280',
-    address_description: 'MG Road Metro Station North Pedestrian Boulevard',
-    latitude: 12.9716,
-    longitude: 77.5946,
-    fill_level_percentage: 15,
-    status: 'maintenance',
-    last_cleaned_at: new Date(Date.now() - 3600000 * 12).toISOString(),
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: new Date().toISOString(),
-  },
-];
-
 export async function getCategories(): Promise<WasteCategory[]> {
-  try {
-    const res = await apiClient<WasteCategory[]>('/categories');
-    if (Array.isArray(res) && res.length > 0) return res;
-    return FALLBACK_WASTE_CATEGORIES;
-  } catch (err) {
-    console.warn('Backend categories endpoint unavailable, falling back to municipal catalog', err);
-    return FALLBACK_WASTE_CATEGORIES;
-  }
+  const res = await apiClient<WasteCategory[]>('/categories');
+  return Array.isArray(res) ? res : [];
 }
 
 
@@ -276,25 +110,13 @@ export async function getPublicReportsFeed(params?: {
 // Smart IoT Waste Bins APIs
 // -------------------------------------------------------------
 export async function getBins(): Promise<SmartBin[]> {
-  try {
-    const res = await apiClient<any>('/bins');
-    const items = Array.isArray(res) ? res : res.data || [];
-    if (items.length > 0) return items;
-    return FALLBACK_SMART_BINS;
-  } catch (err) {
-    console.warn('Backend bins endpoint unavailable, using smart telemetry catalog', err);
-    return FALLBACK_SMART_BINS;
-  }
+  const res = await apiClient<any>('/bins');
+  return Array.isArray(res) ? res : res?.data || [];
 }
 
 export async function getBin(id: string): Promise<SmartBin> {
-  try {
-    const res = await apiClient<any>(`/bins/${id}`);
-    return res.data || res;
-  } catch (err) {
-    const fallback = FALLBACK_SMART_BINS.find((b) => b.id === id) || FALLBACK_SMART_BINS[0];
-    return fallback;
-  }
+  const res = await apiClient<any>(`/bins/${id}`);
+  return res?.data || res;
 }
 
 // -------------------------------------------------------------
