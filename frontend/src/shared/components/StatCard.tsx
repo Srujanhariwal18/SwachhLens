@@ -29,7 +29,7 @@ export const StatCard: React.FC<StatCardProps> = ({
           {title}
         </span>
         {icon && (
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
+          <div className="ops-icon flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
             {icon}
           </div>
         )}

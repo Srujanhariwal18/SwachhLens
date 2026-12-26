@@ -1,3 +1,4 @@
+import { CityIllustration } from './CityIllustration';
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -122,51 +123,36 @@ export const AdminOverview: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="ops-overview space-y-6 animate-in fade-in duration-200">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-border/60">
+      <section className="ops-hero">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-            Municipal Command Center
-          </p>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-display">
-            Collection overview
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Monitor incoming reports, triage priority, officer cleanup reviews, and live fleet availability.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 no-print">
-          <Link to="/admin/triage">
-            <Button size="sm" className="gap-1.5">
-              <ShieldAlert className="w-4 h-4" />
-              Triage Queue ({statusChartData[0].count})
+          <p className="text-xs font-bold uppercase tracking-widest">Municipal operations</p>
+          <h1 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight font-display">Collection overview</h1>
+          <p className="mt-2 text-sm">Manage reports, review cleanup photos and track the fleet.</p>
+          <div className="ops-actions no-print">
+            <Link to="/admin/triage" className="ops-queue">
+              <ShieldAlert size={17} /> Triage queue ({statusChartData[0].count})
+            </Link>
+            <Link to="/admin/city"><Compass size={17} /> 3D City View</Link>
+            <Button size="sm" variant="outline" onClick={() => window.print()}>
+              <Printer size={16} /> Print / PDF
             </Button>
-          </Link>
-          <Link to="/admin/city">
-            <Button size="sm" variant="outline" className="gap-1.5">
-              <Compass className="w-4 h-4" />
-              3D City View
+            <Button size="sm" variant="outline" onClick={handleExportCsv} disabled={isExporting}>
+              {isExporting ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+              Export CSV
             </Button>
-          </Link>
-          <Button size="sm" variant="outline" onClick={() => window.print()} className="gap-1.5">
-            <Printer className="w-4 h-4" />
-            Print / PDF
-          </Button>
-          <Button size="sm" variant="outline" onClick={handleExportCsv} disabled={isExporting} className="gap-1.5">
-            {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-            Export CSV
-          </Button>
+          </div>
         </div>
-      </div>
+        <CityIllustration />
+      </section>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="ops-metrics grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
           title="Total Reports"
           value={totalReports}
-          subtitle={analytics ? 'Server aggregate total' : 'Latest server page count'}
+          subtitle="Across all statuses"
           icon={<BarChart3 className="w-4 h-4" />}
         />
         <StatCard
@@ -178,7 +164,7 @@ export const AdminOverview: React.FC = () => {
         <StatCard
           title="Awaiting Review"
           value={awaitingReviewCount}
-          subtitle="Officer photo check"
+          subtitle="Photo checks in latest reports"
           icon={<ShieldAlert className="w-4 h-4 text-blue-500" />}
         />
         <StatCard
@@ -188,9 +174,9 @@ export const AdminOverview: React.FC = () => {
           icon={<CheckCircle2 className="w-4 h-4 text-emerald-500" />}
         />
         <StatCard
-          title="In Progress / Assigned"
+          title="Active Cleanups"
           value={statusChartData[2].count + statusChartData[3].count}
-          subtitle="Active cleanups"
+          subtitle="Assigned or underway"
           icon={<Truck className="w-4 h-4 text-indigo-500" />}
         />
         <StatCard
@@ -215,18 +201,23 @@ export const AdminOverview: React.FC = () => {
 
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <Card className="lg:col-span-5 p-5 flex flex-col justify-between">
+        <Card className="lg:col-span-5 min-w-0 p-5 flex flex-col justify-between">
           <CardHeader className="p-0 pb-2">
             <CardTitle className="text-base">Status Breakdown</CardTitle>
             <p className="text-xs text-muted-foreground">
-              Backend &ldquo;verified&rdquo; means accepted for collection, not final cleanup approval.
+              Accepted reports are ready for collection.
             </p>
           </CardHeader>
 
-          <div className="h-56 w-full">
+          <div className="relative h-56 w-full">
+            <div className="absolute inset-0 grid place-content-center text-center pointer-events-none">
+              <strong className="text-xl">{resolutionRate}%</strong>
+              <span className="text-xs text-muted-foreground">Resolved</span>
+            </div>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
+                  isAnimationActive={false}
                   data={statusChartData.filter((d) => d.count > 0)}
                   cx="50%"
                   cy="50%"
@@ -267,11 +258,11 @@ export const AdminOverview: React.FC = () => {
           </div>
         </Card>
 
-        <Card className="lg:col-span-7 p-5 flex flex-col">
+        <Card className="lg:col-span-7 min-w-0 p-5 flex flex-col">
           <CardHeader className="p-0 pb-3">
             <CardTitle className="text-base">Category Distribution</CardTitle>
             <p className="text-xs text-muted-foreground">
-              Across {pageCount} loaded reports from the server queue
+              Based on the latest {pageCount} reports
             </p>
           </CardHeader>
           <div className="h-64 w-full flex-1">
@@ -294,7 +285,7 @@ export const AdminOverview: React.FC = () => {
                       fontSize: '12px',
                     }}
                   />
-                  <Bar dataKey="count" name="Reports" radius={[6, 6, 0, 0]}>
+                  <Bar isAnimationActive={false} dataKey="count" name="Reports" radius={[6, 6, 0, 0]}>
                     {categorySeries.map((entry, idx) => (
                       <Cell key={idx} fill={entry.color} />
                     ))}
