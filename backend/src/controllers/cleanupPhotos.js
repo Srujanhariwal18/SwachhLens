@@ -42,8 +42,8 @@ export async function saveCleanupPhoto(req, res, next, purpose = 'cleanup') {
     if (purpose === 'cleanup') {
       const {lat, lng, accuracy} = req.query || {};
       if (![lat,lng,accuracy].every(v => typeof v === 'string' && v.trim() && Number.isFinite(+v)) ||
-          Math.abs(+lat)>90 || Math.abs(+lng)>180 || +accuracy<0 || +accuracy>50)
-        return res.status(400).json({message:'Enable precise location within 50 m accuracy.'});
+          Math.abs(+lat)>90 || Math.abs(+lng)>180 || +accuracy<0 || +accuracy>2000)
+        return res.status(400).json({message:'Enable location services (within 2000 m accuracy).'});
       const { rows } = await query(`SELECT latitude,longitude FROM waste_reports WHERE id=$1 AND deleted_at IS NULL
         AND worker_id=$2 AND status='in_progress' AND proof_version IS NULL
         AND EXISTS (SELECT 1 FROM profiles WHERE id=$2 AND field_worker AND is_active)`,[req.params.id,req.user.id]);

@@ -69,7 +69,14 @@ function SessionProvider({ children, clerk }: React.PropsWithChildren<{ clerk?: 
       } catch (error) {
         if (!cancelled) {
           setUser(null);
-          setError(error instanceof Error ? error.message : 'Sign-in could not be completed.');
+          const rawMessage = error instanceof Error ? error.message : 'Sign-in could not be completed.';
+          const isNetworkError =
+            error instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(rawMessage);
+          setError(
+            isNetworkError
+              ? 'Could not reach the backend server (it may be waking up, temporarily rate-limited with HTTP 429/Cloudflare, or blocking this origin via CORS). Wait a moment and click Try again.'
+              : rawMessage
+          );
         }
       } finally {
         if (!cancelled) setLoaded(true);

@@ -57,7 +57,7 @@ test('worker uploads on site and officer retrieves evidence', async () => {
   assert.equal((await fetch(url, { headers })).status, 204);
   headers.Authorization='Bearer '+citizenToken;
   assert.equal((await fetch(url, { method: 'PUT', headers, body: 'invalid image' })).status, 415);
-  for (const [suffix, expected] of [['',400], ['?lat=13&lng=77&accuracy=5',400], ['?lat=12&lng=77&accuracy=5',204]]) {
+  for (const [suffix, expected] of [['',400], ['?lat=13&lng=77&accuracy=5',400], ['?lat=12&lng=77&accuracy=2500',400], ['?lat=12&lng=77&accuracy=500',204], ['?lat=12&lng=77&accuracy=5',204]]) {
     assert.equal((await fetch(url+suffix, { method: 'PUT', headers, body: image })).status, expected);
   }
   headers.Authorization='Bearer '+adminToken;

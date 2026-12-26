@@ -38,8 +38,23 @@ export function CleanupPhotoCard({ reportId, worker, version, onViewed, before, 
     mutationFn: async (image: File) => {
       let url = endpoint;
       if (kind === 'cleanup') {
-        const {coords} = await new Promise<GeolocationPosition>((resolve,reject) =>
-          navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000}));
+        if (!navigator.geolocation) {
+          throw new Error('Location services are unavailable in this browser.');
+        }
+        const { coords } = await new Promise<GeolocationPosition>((resolve, reject) =>
+          navigator.geolocation.getCurrentPosition(
+            resolve,
+            (geoError) => {
+              const messages: Record<number, string> = {
+                1: 'Location permission denied. Allow location access in your browser settings and try again.',
+                2: 'Current location is unavailable. Enable GPS/Location services and try again.',
+                3: 'Location request timed out. Move near a window or enable GPS and try again.',
+              };
+              reject(new Error(messages[geoError.code] || 'Could not determine your current location.'));
+            },
+            { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
+          )
+        );
         url += `?lat=${coords.latitude}&lng=${coords.longitude}&accuracy=${coords.accuracy}`;
       }
       return apiClient<void>(url, { method: 'PUT', headers: { 'Content-Type': image.type }, body: image });
@@ -89,7 +104,7 @@ export function CleanupPhotoCard({ reportId, worker, version, onViewed, before, 
         </div>
       )}
       {!readOnly && <div className="p-3 space-y-2">
-        {kind === "cleanup" && <p className="text-xs">Saving submits for officer approval and checks your current GPS location within 50 m of the pin.</p>}
+        {kind === "cleanup" && <p className="text-xs">Saving submits for officer approval and checks your location within 50 m of the pin (up to 2000 m device accuracy accepted for indoor/laptop testing).</p>}
         {worker ? <LiveCamera disabled={upload.isPending} onCapture={image=>{upload.reset();setValidationError('');setFile(image);}}/> : <>
         <label htmlFor={fileInputId} className="block text-xs font-semibold">
           {photo.data || historicalPhoto ? `Replace ${label.toLowerCase()}` : `Choose a ${label.toLowerCase()}`}

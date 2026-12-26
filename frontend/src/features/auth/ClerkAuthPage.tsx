@@ -8,6 +8,7 @@ import { clerkConfigError } from './clerkConfig';
 const adminPath = '/sign-in';
 const citizenPath = '/citizen/sign-in';
 const sessionPath = '/auth/session';
+const primaryAdminEmail = 'srujanhariwal464@gmail.com';
 
 function ConfigErrorCard({ message }: { message: string }) {
   return (
@@ -98,6 +99,7 @@ function ClerkAuthContent({ mode }: { mode: 'admin' | 'citizen' | 'sign-up' | 's
                 forceRedirectUrl={sessionPath}
                 signUpForceRedirectUrl={sessionPath}
                 transferable={mode !== 'admin'}
+                initialValues={mode === 'admin' ? { emailAddress: primaryAdminEmail } : undefined}
               />
             )}
             {mode === 'sign-up' && (

@@ -1,6 +1,7 @@
 import { enablePush } from '@/lib/push';
 import React,{ useState,useRef,useEffect } from 'react';
 import { useQuery,useMutation,useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { getNotifications,markNotificationRead,markAllNotificationsRead } from '@/lib/api';
 import { Bell,Check,CheckCheck,Clock,Sparkles } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
@@ -10,11 +11,14 @@ export const NotificationBell: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
+  const { isSignedIn } = useAuth();
 
   const { data: notifications = [] } = useQuery<SystemNotification[]>({
     queryKey: ['notifications'],
     queryFn: getNotifications,
-    refetchInterval: 15000,
+    enabled: isSignedIn,
+    refetchInterval: isSignedIn ? 60000 : false,
+    retry: false,
   });
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
