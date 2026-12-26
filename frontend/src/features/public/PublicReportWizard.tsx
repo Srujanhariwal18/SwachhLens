@@ -747,14 +747,15 @@ export const PublicReportWizard: React.FC = () => {
                 Municipal Complaint Ticket #
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xl font-black text-emerald-700 dark:text-emerald-400 tracking-tight">
-                  {submittedTicket.ticketNumber}
+                <span className="font-mono text-base sm:text-lg font-black text-emerald-700 dark:text-emerald-400 tracking-tight break-all">
+                  {submittedTicket.ticketNumber || 'Unavailable'}
                 </span>
                 <Button
                   variant="outline"
                   size="sm"
+                  disabled={!submittedTicket.ticketNumber}
                   onClick={copyTicket}
-                  className="h-8 text-xs gap-1.5 rounded-xl cursor-pointer"
+                  className="h-8 shrink-0 text-xs gap-1.5 rounded-xl cursor-pointer"
                 >
                   {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                   {isCopied ? 'Copied!' : 'Copy'}

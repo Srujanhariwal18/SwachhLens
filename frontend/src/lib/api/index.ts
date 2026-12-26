@@ -65,10 +65,12 @@ export async function submitPublicReport(
     method: 'POST',
     body: JSON.stringify(data),
   });
+  const report = res?.data || res;
+  const ticketNumber = res?.ticket_number || report?.report_number || '';
   return {
-    report: res.data || res,
-    ticket_number: res.ticket_number || res.data?.report_number,
-    tracking_url: res.tracking_url || `/track/${res.ticket_number || res.data?.report_number}`,
+    report,
+    ticket_number: ticketNumber,
+    tracking_url: res?.tracking_url || (ticketNumber ? `/track/${encodeURIComponent(ticketNumber)}` : '/track'),
   };
 }
 
