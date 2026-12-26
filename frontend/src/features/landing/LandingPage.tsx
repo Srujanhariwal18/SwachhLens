@@ -54,6 +54,13 @@ const FAQS = [
 
 export function LandingPage() {
   const [kn, setKn] = useState(() => localStorage.getItem('cleancity_lang') === 'kn');
+  const [showCity, setShowCity] = useState(() => {
+    const connection = (navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }).connection;
+    return !connection?.saveData && !['slow-2g', '2g', '3g'].includes(connection?.effectiveType ?? '')
+      && !window.matchMedia('(max-width: 768px), (prefers-reduced-motion: reduce)').matches;
+  });
   const [showMap, setShowMap] = useState(false);
   const [activeStage, setActiveStage] = useState<CityStage | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -172,13 +179,17 @@ export function LandingPage() {
           </p>
         </div>
 
-        <Suspense
+        {showCity ? <Suspense
           fallback={
             <div className="h-[420px] rounded-3xl border border-border bg-secondary/40 animate-pulse" />
           }
         >
           <HeroCity3D activeStage={activeStage} />
-        </Suspense>
+        </Suspense> : (
+          <button type="button" className="city-ghost justify-self-center" onClick={() => setShowCity(true)}>
+            {t('Load interactive 3D city', '3D ನಗರವನ್ನು ನೋಡಿ')}
+          </button>
+        )}
       </section>
 
       {/* Live API-Driven Cleanup Activity */}

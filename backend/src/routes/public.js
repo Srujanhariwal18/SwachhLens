@@ -5,6 +5,13 @@ import { createRateLimiter } from '../middlewares/rateLimiter.js';
 
 const router = Router();
 
+// Keep feed and tracker publication rules identical for current and legacy reports.
+const publicProofSql = `CASE WHEN r.status <> 'resolved' THEN NULL
+             WHEN r.proof_version IS NOT NULL THEN
+               '/public/reports/track/' || r.report_number || '/cleanup-photo/' || r.proof_version
+             WHEN rec.verification_status = 'approved' THEN rec.after_photo_url
+        END AS proof_photo_url`;
+
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function isValidUUID(id) {
   return typeof id === 'string' && UUID_REGEX.test(id.trim());
@@ -247,10 +254,10 @@ router.get('/reports/track/:identifier', publicTrackingLimiter, async (req, res,
         r.created_at,
         r.updated_at,
         ca.id AS assignment_id,
-        dp.full_name AS driver_name,
+        CASE WHEN ca.driver_id IS NOT NULL THEN 'Field worker' END AS driver_name,
         v.vehicle_number AS vehicle_registration,
-        rec.after_photo_url AS proof_photo_url,
-        rec.driver_notes AS proof_notes,
+        ${publicProofSql},
+        CASE WHEN r.status = 'resolved' AND r.proof_version IS NULL AND rec.verification_status = 'approved' THEN rec.driver_notes END AS proof_notes,
         (
           SELECT reason
           FROM report_status_history
@@ -273,7 +280,6 @@ router.get('/reports/track/:identifier', publicTrackingLimiter, async (req, res,
         ORDER BY created_at DESC
         LIMIT 1
       ) ca ON true
-      LEFT JOIN profiles dp ON ca.driver_id = dp.id
       LEFT JOIN collection_vehicles v ON ca.vehicle_id = v.id
       LEFT JOIN collection_records rec ON rec.assignment_id = ca.id
       WHERE UPPER(r.report_number) = UPPER($1)
@@ -297,8 +303,10 @@ router.get('/reports/track/:identifier', publicTrackingLimiter, async (req, res,
         h.new_status,
         h.reason,
         h.created_at,
-        p.full_name AS changed_by_name,
-        p.role AS changed_by_role
+        CASE WHEN h.changed_by IS NULL THEN 'System'
+             WHEN p.role = 'admin' THEN 'Officer'
+             WHEN p.field_worker THEN 'Field worker'
+             ELSE 'Citizen' END AS changed_by_role
       FROM report_status_history h
       LEFT JOIN profiles p ON h.changed_by = p.id
       WHERE h.report_id = $1
@@ -348,6 +356,27 @@ router.get('/reports/track/:identifier', publicTrackingLimiter, async (req, res,
     });
   } catch (err) {
     next(err);
+  }
+});
+
+router.get('/reports/track/:identifier/cleanup-photo/:version', publicTrackingLimiter, async (req, res, next) => {
+  try {
+    const { identifier, version } = req.params;
+    if (!isValidUUID(version)) return res.sendStatus(404);
+    const { rows } = await query(
+      `SELECT p.content_type, p.image_data
+       FROM waste_reports r JOIN report_cleanup_photos p ON p.report_id = r.id
+       WHERE UPPER(r.report_number) = UPPER($1) AND r.proof_version = $2
+         AND r.deleted_at IS NULL AND r.status = 'resolved'
+         AND p.purpose = 'cleanup' AND p.uploaded_by = r.worker_id
+         AND p.distance_m BETWEEN 0 AND 50`,
+      [identifier, version]
+    );
+    if (!rows.length) return res.sendStatus(404);
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin')
+      .set('Cache-Control', 'no-store').type(rows[0].content_type).send(rows[0].image_data);
+  } catch (error) {
+    next(error);
   }
 });
 
@@ -431,8 +460,8 @@ router.get('/reports', async (req, res, next) => {
         r.priority,
         r.created_at,
         r.resolved_at,
-        dp.full_name AS driver_name,
-        rec.after_photo_url AS proof_photo_url
+        CASE WHEN ca.driver_id IS NOT NULL THEN 'Field worker' END AS driver_name,
+        ${publicProofSql}
       FROM waste_reports r
       LEFT JOIN waste_categories c ON r.category_id = c.id
       LEFT JOIN LATERAL (
@@ -442,7 +471,6 @@ router.get('/reports', async (req, res, next) => {
         ORDER BY created_at DESC
         LIMIT 1
       ) ca ON true
-      LEFT JOIN profiles dp ON ca.driver_id = dp.id
       LEFT JOIN collection_records rec ON rec.assignment_id = ca.id
       ${whereClause}
       ORDER BY ${orderBy}

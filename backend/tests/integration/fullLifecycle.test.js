@@ -21,9 +21,16 @@ test('authenticated report to verified cleanup, attendance, review, feedback and
   await r('resident', evidence, 403, 'PUT', image);
   await r('worker', evidence, 204, 'PUT', image);
   const proof = (await r('officer', field)).proof_version;
+  const tracker = '/public/reports/track/' + item.report_number;
+  const pending = await r(null, tracker);
+  assert.equal(pending.proof_photo_url, null);
+  assert.equal(pending.history[0].changed_by_role, 'Citizen');
+  assert.ok(pending.history.every((entry) => !('changed_by_name' in entry)));
+  await r(null, tracker + '/cleanup-photo/' + proof, 404);
   assert.ok(proof);
   await r('officer', field + '/return', 200, 'POST', { proof_version: proof, reason: 'Try again' });
-  await r('worker', evidence, 204, 'PUT', image);
+  await r('worker', evidence + '&kg=-1', 400, 'PUT', image);
+  await r('worker', evidence + '&kg=6.75', 204, 'PUT', image);
   await r('officer', path + '/status', 400, 'PATCH', { status: 'resolved', proof_version: proof });
   await r('officer', path + '/status', 200, 'PATCH', {
     status: 'resolved',
@@ -31,9 +38,17 @@ test('authenticated report to verified cleanup, attendance, review, feedback and
   });
   const stats = await r('officer', '/analytics/performance');
   assert.equal(stats.total_collections_approved, 1);
-  assert.equal(stats.collected_kg, 3.25);
+  assert.equal(stats.collected_kg, 6.75);
+  const approved = await r(null, tracker);
+  assert.ok(approved.proof_photo_url.startsWith(tracker + '/cleanup-photo/'));
+  await r(null, tracker + '/cleanup-photo/' + proof, 404);
+  await r(null, approved.proof_photo_url);
+  const feed = await r(null, '/public/reports');
+  assert.equal(feed.find((row) => row.id === item.id).proof_photo_url, approved.proof_photo_url);
   await r('resident', path + '/feedback', 201, 'POST', { rating: 5 });
   await r('resident', path + '/reopen', 200, 'POST', { reason: 'Waste has returned' });
+  await r(null, approved.proof_photo_url, 404);
+  assert.equal((await r(null, tracker)).proof_photo_url, null);
   assert.equal((await f.db.query('SELECT count(*)::int AS n FROM worker_attendance')).rows[0].n, 1);
 });
 test('SLA breach escalates exactly once', async () => {

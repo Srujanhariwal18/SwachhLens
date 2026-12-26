@@ -1,4 +1,4 @@
-import { apiClient } from './client';
+import { API_BASE_URL, apiClient } from './client';
 import {
 WasteCategory,
 WasteReport,
@@ -74,10 +74,17 @@ export async function submitPublicReport(
   };
 }
 
+function resolveProof<T extends WasteReport>(report: T): T {
+  const url = report.proof_photo_url;
+  return url?.startsWith('/public/reports/track/')
+    ? { ...report, proof_photo_url: API_BASE_URL + url }
+    : report;
+}
+
 export async function trackPublicReport(
   identifier: string
 ): Promise<PublicTrackedReport> {
-  return apiClient<PublicTrackedReport>(`/public/reports/track/${encodeURIComponent(identifier.trim())}`);
+  return resolveProof(await apiClient<PublicTrackedReport>(`/public/reports/track/${encodeURIComponent(identifier.trim())}`));
 }
 
 export async function getPublicReportsFeed(params?: {
@@ -95,10 +102,10 @@ export async function getPublicReportsFeed(params?: {
   type Feed = PaginatedResponse<WasteReport>;
   type Rows = WasteReport[] & { _pagination?: { page: number; limit: number; total: number; totalPages: number } };
   const result = await apiClient<Feed | Rows>(`/public/reports?${query}`);
-  if (!Array.isArray(result)) return result;
+  if (!Array.isArray(result)) return { ...result, items: result.items.map(resolveProof) };
   const pagination = result._pagination;
   return {
-    items: result,
+    items: result.map(resolveProof),
     pagination: {
       page: pagination?.page ?? params?.page ?? 1,
       limit: pagination?.limit ?? params?.limit ?? 20,

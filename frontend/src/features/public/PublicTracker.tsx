@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { ReopenReport } from './ReopenReport';
 import { trackPublicReport } from '@/lib/api';
 import { API_BASE_URL } from '@/lib/api/client';
 import { StatusBadge } from '@/shared/components/StatusBadge';
@@ -533,21 +534,22 @@ export const PublicTracker: React.FC = () => {
                   <Card className="overflow-hidden border-emerald-500/40">
                     <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
                       <span className="flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Driver Cleanup Proof
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Approved cleanup photo
                       </span>
                     </div>
                     <img
                       src={report.proof_photo_url}
-                      alt="Driver cleanup proof"
+                      alt="Approved cleanup photo"
                       className="w-full h-56 object-cover"
                     />
-                    <div className="p-3 text-xs text-muted-foreground leading-relaxed">
-                      <strong className="text-foreground">Driver Report: </strong>
-                      {report.proof_notes || 'Perimeter swept and sanitized by municipal crew.'}
-                    </div>
+                    {report.proof_notes && <p className="p-3 text-xs">{report.proof_notes}</p>}
                   </Card>
                 )}
               </div>
+
+              {report.status === 'resolved' && report.resolved_at &&
+                Date.now() - Date.parse(report.resolved_at) <= 7 * 86400000 &&
+                <ReopenReport key={report.id} id={report.id} />}
 
               {/* Geotagged Map Location */}
               <Card className="overflow-hidden">
@@ -588,7 +590,7 @@ export const PublicTracker: React.FC = () => {
                           </span>
                         </div>
                         <div className="text-[11px] text-muted-foreground">
-                          {h.changed_by_name ? `By ${h.changed_by_name} (${h.changed_by_role || 'Operations'})` : 'System Verified'}
+                          {h.changed_by_role || 'System'}
                         </div>
                       </div>
                     ))}

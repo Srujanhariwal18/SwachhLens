@@ -110,7 +110,6 @@ export interface PublicTrackedReport extends WasteReport {
     new_status: string;
     reason: string | null;
     created_at: string;
-    changed_by_name?: string | null;
     changed_by_role?: string | null;
   }>;
   notifications: StageNotification[];
