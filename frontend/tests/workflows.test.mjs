@@ -206,3 +206,51 @@ test('AI code loads only when a photo analysis is requested', async () => {
   await page.findByText('Clean site');
   assert.equal(loaded.has('ai'), true);
 });
+
+test('citizen dashboard links, worker tasks, filtering and reset work together', async (t) => {
+  globalThis.testSession = { role: 'citizen', user: { id: 'worker' } };
+  const { PublicFeedPage } = await vite.ssrLoadModule('/src/features/public/PublicFeedPage.tsx');
+  t.mock.method(globalThis, 'fetch', async (input) => {
+    const url = new URL(input, 'http://localhost');
+    if (url.pathname.endsWith('/mine')) return success({ enabled: true, tasks: [] });
+    if (url.pathname.endsWith('/categories')) return success([]);
+    const status = url.searchParams.get('status');
+    return Response.json({
+      status: 'success',
+      data: [
+        {
+          id: 'r',
+          report_number: status ? 'REP-2' : 'REP-1',
+          status: status || 'submitted',
+          created_at: '2026-01-01',
+          address_description: 'Market Road',
+        },
+      ],
+      pagination: { page: 1, limit: 12, total: 1, totalPages: 1 },
+    });
+  });
+  const page = mount(MemoryRouter, {
+    future: { v7_startTransition: true, v7_relativeSplatPath: true },
+    children: h(PublicFeedPage),
+  });
+  await page.findByText('My field assignments (0)');
+  for (const [label, href] of [
+    ['Report issue', '/report'],
+    ['Track ticket', '/track'],
+    ['Smart bins', '/bins'],
+    ['Waste guide', '/categories'],
+  ])
+    assert.equal(page.getByRole('link', { name: label }).getAttribute('href'), href);
+  await page.findByText('REP-1');
+  ui.fireEvent.change(page.getByLabelText('Filter by status'), { target: { value: 'resolved' } });
+  const link = await page.findByRole('link', { name: 'Track progress for REP-2' });
+  assert.equal(link.getAttribute('href'), '/track/REP-2');
+  ui.fireEvent.click(page.getByText('Clear filters'));
+  await page.findByText('REP-1');
+  assert.equal(page.getByLabelText('Filter by status').value, 'all');
+  const search = page.getByLabelText('Search reports');
+  ui.fireEvent.change(search, { target: { value: 'Market' } });
+  await page.findByText('Updating reports');
+  await page.findByText('1 matching report, page 1');
+  assert.equal(cache.getQueryData(['public-reports-feed', 1, 'all', 'all', 'Market']).items[0].report_number, 'REP-1');
+});
