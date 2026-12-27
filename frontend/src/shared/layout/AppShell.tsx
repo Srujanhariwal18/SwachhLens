@@ -1,4 +1,4 @@
-import '@/styles/admin.css';
+import '@/styles/dashboard.css';
 import React from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
@@ -42,7 +42,8 @@ export const AppShell: React.FC = () => {
 
         <main
           id="main-content"
-          data-admin={location.pathname.startsWith('/admin') || undefined}
+          data-dashboard={location.pathname.startsWith('/admin') ||
+            ['/feed', '/complaints', '/citizen/reports'].includes(location.pathname.replace(/\/$/, '')) || undefined}
           className={`min-w-0 flex-1 transition-all duration-200 ${
             isSignedIn && !isPublicRoute
               ? 'lg:pl-64 pb-20 lg:pb-8'
